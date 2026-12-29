@@ -19,6 +19,7 @@ DartDeck then opens and an assistant guides you through the rest.
 
 Under “Play”, a tap on a tile starts the app. With “Arrange” you move the tiles on a grid to where you want them; full
 screen and window remember their arrangement separately. DartBridge is built into DartDeck.
+There is more under “Guide” in the sidebar.
 
 Autodarts has its own page: play, set up the board, update and, if you like, add browser extensions (Stylus, Autodarts
 Layouts, Tools for Autodarts). These come from the Chrome Web Store and from other developers. DartDeck adds them as a

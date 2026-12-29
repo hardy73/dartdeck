@@ -1,5 +1,8 @@
 # Neues in DartDeck
 
+## 4.4.0
+- Neu in der Leiste: eine Anleitung zu DartDeck, auf Deutsch und Englisch, mit Suche und auch ohne Internet.
+
 ## 4.3.0
 - DartDeck gibt es jetzt auf Deutsch und Englisch: Einstellungen → Sprache.
 - Mit der Sprache wechseln auch Fedora, die Tastatur, DartBridge und Android.

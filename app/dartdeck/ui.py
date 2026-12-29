@@ -388,7 +388,7 @@ def logo(size):
 
 
 def symbol(name, size=40):
-    """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | plus | gear."""
+    """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | plus | book | gear."""
     icon = QIcon()
     for color, state in ((MUTED, QIcon.Off), (GREEN, QIcon.On)):
         pix = QPixmap(size * 2, size * 2)
@@ -416,6 +416,14 @@ def symbol(name, size=40):
             p.drawRoundedRect(QRectF(5, 5, 30, 30), 8, 8)
             p.drawLine(20, 13, 20, 27)
             p.drawLine(13, 20, 27, 20)
+        elif name == "book":               # aufgeschlagenes Buch
+            for x in (-1, 1):
+                page = QPainterPath(QPointF(20, 11))
+                page.cubicTo(20 + 4 * x, 7, 20 + 10 * x, 7, 20 + 16 * x, 8)
+                page.lineTo(20 + 16 * x, 31)
+                page.cubicTo(20 + 10 * x, 30, 20 + 4 * x, 30, 20, 34)
+                p.drawPath(page)
+            p.drawLine(20, 11, 20, 34)
         elif name == "gear":
             p.drawEllipse(QPointF(20, 20), 6, 6)
             p.drawEllipse(QPointF(20, 20), 12, 12)

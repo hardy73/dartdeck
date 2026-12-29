@@ -1,5 +1,8 @@
 # What's new in DartDeck
 
+## 4.4.0
+- New in the sidebar: a guide to DartDeck, in English and German, with search and available offline.
+
 ## 4.3.0
 - DartDeck is now available in English and German: Settings → Language.
 - Fedora, the keyboard, DartBridge and Android change along with the language.

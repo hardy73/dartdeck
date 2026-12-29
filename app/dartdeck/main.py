@@ -22,7 +22,7 @@ def build_window(cfg):
     from .assistent import Assistent
     from .autodarts_seite import Autodarts
     from .browser import Browser, find
-    from .dartbridge_seite import DartBridge
+    from .dartbridge_seite import DartBridge, Guide
     from .einrichtung import Einrichtung
     from .einstellungen import Einstellungen
     from .neue_apps import NeueApps
@@ -93,8 +93,9 @@ def build_window(cfg):
             self.painting, self.wall, self.paint_problem = threading.Lock(), None, ""
             for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)),
                               ("dartbridge", DartBridge(self)), ("verwalten", Verwalten(self)),
-                              ("neu", NeueApps(self)), ("einstellungen", Einstellungen(self))):
-                if key == "einstellungen":
+                              ("neu", NeueApps(self)), ("anleitung", Guide(self)),
+                              ("einstellungen", Einstellungen(self))):
+                if key == "anleitung":
                     nav.addStretch()
                 b = ui.nav_button(view.title, view.icon)
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
@@ -140,7 +141,7 @@ def build_window(cfg):
             tall = self.height() > self.width()
             self.frame.setDirection(QBoxLayout.BottomToTop if tall else QBoxLayout.LeftToRight)
             self.nav.setDirection(QBoxLayout.LeftToRight if tall else QBoxLayout.TopToBottom)
-            small = self.width() < 860 if tall else self.height() < 760
+            small = self.width() < 860 if tall else self.height() < 840
             self.brand.setHidden(tall or self.height() < 640)
             self.logo.setHidden(tall or self.height() < 740)
             self.nav.setSpacing(4 if small else 10)
@@ -172,7 +173,8 @@ def build_window(cfg):
 
         # ------------------------------------------------------- Aktionen
         def go(self, key):
-            """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | neu | einstellungen."""
+            """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | neu | anleitung |
+            einstellungen."""
             view = self.views[key]
             self.pages.setCurrentWidget(view)
             self.group.button(self.pages.currentIndex()).setChecked(True)

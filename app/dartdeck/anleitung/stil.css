@@ -1,0 +1,35 @@
+/* Anleitung zu DartDeck, in den Farben der Oberflaeche */
+:root { color-scheme: dark; --bg: #0b0e13; --card: #1a2029; --line: #2a3441; --ink: #e8edf3; --mute: #9aa7b5; --acc: #4cc38a }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, sans-serif }
+a { color: var(--acc); text-underline-offset: 3px }
+:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: 6px }
+.page { max-width: 1180px; margin: auto; padding: 0 24px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 52px }
+nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 28px 0 }
+#q { width: 100%; height: 48px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; margin-bottom: 14px }
+nav a { display: block; padding: 9px 14px; border-radius: 10px; color: var(--mute); text-decoration: none }
+nav a[aria-current] { background: var(--card); color: var(--ink); font-weight: 600 }
+nav a mark { display: block; background: none; color: var(--mute); font-size: 14px; font-weight: 400; line-height: 1.35 }
+nav p { color: var(--mute); padding: 0 14px }
+main { padding: 32px 0 60px; max-width: 780px }
+section { display: none; scroll-margin-top: 2000px } section.on { display: block }
+h1 { font-size: 36px; line-height: 1.15; margin: 0 0 12px } h2 { font-size: 24px; line-height: 1.25; margin: 42px 0 8px }
+.lead { font-size: 19px; color: var(--mute); margin: 0 0 24px }
+p { margin: 10px 0 } ul, ol { padding-left: 24px } li { margin: 7px 0 }
+ol { list-style: none; padding: 0; counter-reset: s }
+ol > li { counter-increment: s; position: relative; padding-left: 46px; min-height: 32px; margin: 14px 0 }
+ol > li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 30px; height: 30px; border-radius: 50%; background: var(--acc); color: #06140d; font-weight: 700; font-size: 15px; display: grid; place-items: center }
+.note { background: var(--card); border-radius: 14px; padding: 14px 18px; margin: 18px 0 }
+figure { margin: 22px 0 } img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line) }
+figcaption { font-size: 14px; color: var(--mute); margin-top: 8px }
+table { border-collapse: collapse; width: 100%; margin: 14px 0 }
+td { vertical-align: top; padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line) } td:first-child { white-space: nowrap; font-weight: 600 }
+kbd { font: 600 15px system-ui, sans-serif; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px }
+details { border-bottom: 1px solid var(--line) } summary { cursor: pointer; padding: 14px 0; font-weight: 600 } details[open] { padding-bottom: 12px }
+.go { display: flex; justify-content: space-between; gap: 16px; margin-top: 52px; border-top: 1px solid var(--line); padding-top: 18px }
+.go a { text-decoration: none; font-weight: 600; padding: 10px 0 } .go a:last-child { margin-left: auto }
+@media (max-width: 860px) {
+ .page { display: block } nav { position: static; max-height: none; padding: 18px 0 0 } main { padding-top: 22px }
+ nav div { display: flex; flex-wrap: wrap; gap: 6px } nav a { background: var(--card) } nav a[aria-current] { background: var(--acc); color: #06140d }
+ h1 { font-size: 30px } td, td:first-child { display: block; white-space: normal; border: 0; padding: 2px 0 } tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line) }
+}

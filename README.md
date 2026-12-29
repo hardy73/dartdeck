@@ -20,6 +20,7 @@ Danach öffnet sich DartDeck, ein Assistent führt durch den Rest.
 
 Unter „Spielen“ startet ein Tipp auf die Kachel die App. Mit „Anordnen“ schiebst du die Kacheln auf einem Raster dorthin,
 wo du sie haben willst; Vollbild und Fenster merken sich ihre Anordnung getrennt. DartBridge ist in DartDeck eingebaut.
+Mehr dazu steht in der Leiste unter „Anleitung“.
 
 Autodarts hat eine eigene Seite: spielen, Board einrichten, aktualisieren und auf Wunsch Browser-Erweiterungen (Stylus,
 Autodarts Layouts, Tools for Autodarts). Diese kommen aus dem Chrome Web Store und von anderen Entwicklern. DartDeck
