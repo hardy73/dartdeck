@@ -1,5 +1,13 @@
 # Neues in DartDeck
 
+## 4.3.0
+- DartDeck gibt es jetzt auf Deutsch und Englisch: Einstellungen → Sprache.
+- Mit der Sprache wechseln auch Fedora, die Tastatur, DartBridge und Android.
+- Bei einer neuen Installation lässt sich die Sprache gleich auf der ersten Seite wählen.
+- DartBridge nutzt in DartDeck den ganzen Bildschirm und passt sich in Größe und Farben an.
+- Logos von DartDeck und DartBridge in der Leiste, die Versionsnummer steht in der Titelleiste.
+- DartDeck merkt sich die Fenstergröße. Beim ersten Öffnen von DartBridge springt das Fenster nicht mehr.
+
 ## 4.2.0
 - Spielen → Anordnen: Kacheln auf einem Raster frei verschieben und ausrichten, für Vollbild und Fenster getrennt.
 - DartBridge ist jetzt direkt in DartDeck eingebaut.

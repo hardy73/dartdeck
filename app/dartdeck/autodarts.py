@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import core
 from .core import AppError
+from .sprache import tr
 
 PLAY = "https://play.autodarts.com/"
 INSTALLER = "https://autodarts.sh"
@@ -147,9 +148,9 @@ def _systemctl(*args):
         p = subprocess.run(["systemctl", "--user", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                            timeout=40, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise AppError(f"Der Autodarts-Dienst ließ sich nicht einrichten: {e}") from e
+        raise AppError(tr("Der Autodarts-Dienst ließ sich nicht einrichten: {e}", e=e)) from e
     if p.returncode:
-        raise AppError("Der Autodarts-Dienst ließ sich nicht einrichten:\n" + p.stderr.strip()[-400:])
+        raise AppError(tr("Der Autodarts-Dienst ließ sich nicht einrichten:\n") + p.stderr.strip()[-400:])
 
 
 def start():
@@ -159,36 +160,36 @@ def start():
         if board_url():
             return
         time.sleep(.5)
-    raise AppError("Autodarts antwortet nicht. Starte den Rechner neu und versuche es noch einmal.")
+    raise AppError(tr("Autodarts antwortet nicht. Starte den Rechner neu und versuche es noch einmal."))
 
 
 def install(say):
     """Installieren oder aktualisieren mit dem offiziellen Installer, ohne root; Anmeldung und Kameras bleiben."""
     if OLD_UNIT.exists():
-        raise AppError("Hier ist noch ein altes Autodarts (Version 1) als Systemdienst eingerichtet. Bitte entferne es "
-                       "zuerst, sonst streiten sich beide um die Kameras.")
-    say("Autodarts wird geladen und installiert …")
+        raise AppError(tr("Hier ist noch ein altes Autodarts (Version 1) als Systemdienst eingerichtet. Bitte entferne es "
+                       "zuerst, sonst streiten sich beide um die Kameras."))
+    say(tr("Autodarts wird geladen und installiert …"))
     try:
         with _load(INSTALLER, 20) as r:
             script = r.read(4 << 20)
             safe = r.url.startswith("https://")
     except OSError as e:
-        raise AppError("Der Installer von Autodarts ist nicht erreichbar. Prüfe die Internetverbindung.") from e
+        raise AppError(tr("Der Installer von Autodarts ist nicht erreichbar. Prüfe die Internetverbindung.")) from e
     if not safe or not script.startswith(b"#!"):
-        raise AppError("Unter autodarts.sh liegt gerade kein Installer. Bitte versuche es später noch einmal.")
+        raise AppError(tr("Unter autodarts.sh liegt gerade kein Installer. Bitte versuche es später noch einmal."))
     # eigene Sitzung: ohne Terminal kann der Installer nicht unbemerkt auf eine Antwort warten
     try:
         p = subprocess.run(["bash", "-s", "--", "--headless", "--stable"], input=script, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=900, check=False, start_new_session=True, cwd=Path.home(),
                            env={k: v for k, v in os.environ.items() if k != "XDG_DATA_HOME"})
     except subprocess.TimeoutExpired as e:
-        raise AppError("Der Installer von Autodarts ist nach 15 Minuten nicht fertig geworden.") from e
+        raise AppError(tr("Der Installer von Autodarts ist nach 15 Minuten nicht fertig geworden.")) from e
     out = p.stdout.decode(errors="replace")
     core.LOGS.mkdir(parents=True, exist_ok=True)
     (core.LOGS / "autodarts.log").write_text(out)
     if p.returncode or not installed():
-        raise AppError("Autodarts ließ sich nicht installieren.\n\n" + out.strip()[-500:])
-    say("Autodarts wird gestartet …")
+        raise AppError(tr("Autodarts ließ sich nicht installieren.\n\n") + out.strip()[-500:])
+    say(tr("Autodarts wird gestartet …"))
     if not UNIT.exists():
         UNIT.parent.mkdir(parents=True, exist_ok=True)
         UNIT.write_text(SERVICE)

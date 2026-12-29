@@ -1,0 +1,9 @@
+{
+ "name": "Deutsch",
+ "locale": "de_DE.UTF-8",
+ "keyboard": "de",
+ "android": "de-DE",
+ "android_keyboard": "de",
+ "play_install": "Installieren",
+ "texts": {}
+}

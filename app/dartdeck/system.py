@@ -1,12 +1,15 @@
 """Zustand dieses Rechners lesen und umstellen. Gelesen wird immer der echte Zustand, egal wer ihn gesetzt hat."""
 import ast
 import getpass
+import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from .core import AppError
 from .sys_helper import CONF, GDM, GPU_RULE, touchscreens, video_swaps
+from .sprache import LANGUAGES, tr
 
 AUTOSTART = Path.home() / ".config/autostart/dartdeck.desktop"
 LAUNCHER = "/usr/local/bin/dartdeck"
@@ -33,7 +36,7 @@ def _read(path):
 
 def _set(schema, key, value):
     if _run("gsettings", "set", schema, key, value)[0]:
-        raise AppError("Die Einstellung ließ sich in GNOME nicht ändern.")
+        raise AppError(tr("Die Einstellung ließ sich in GNOME nicht ändern."))
 
 
 WALL = "org.gnome.desktop.background"
@@ -127,6 +130,46 @@ def keyboard_waits():
     return _run("gnome-extensions", "info", KEYBOARD)[0] != 0
 
 
+INPUT = "org.gnome.desktop.input-sources"
+
+
+def _account():
+    return "org.freedesktop.Accounts", f"/org/freedesktop/Accounts/User{os.getuid()}", "org.freedesktop.Accounts.User"
+
+
+def language_fits(code):
+    """Spricht Fedora nach der naechsten Anmeldung diese Sprache? Das Land spielt keine Rolle."""
+    own = re.search(r'"(.+)"', _run("busctl", "get-property", *_account(), "Language")[1])
+    whole = re.search(r"(?m)^LANG=\"?(\w+)", _read("/etc/locale.conf"))
+    return (own or whole or [""] * 2)[1][:2] == code
+
+
+def set_language(code, helper, say=lambda text: None):
+    """Sprache und Tastatur von Fedora umstellen. Die Tastatur gilt sofort, die Sprache ab der naechsten Anmeldung.
+    Ergebnis: Hinweis, falls der Teil mit root-Rechten nicht ging, sonst ""."""
+    info, note = LANGUAGES[code], ""
+    if _run("busctl", "call", *_account(), "SetLanguage", "s", info["locale"])[0]:
+        raise AppError(tr("Fedora hat die neue Sprache nicht angenommen."))
+    layout = ("xkb", info["keyboard"])
+    try:
+        sources = ast.literal_eval(_run("gsettings", "get", INPUT, "sources")[1].removeprefix("@a(ss) "))
+    except (ValueError, SyntaxError):
+        sources = []
+    _set(INPUT, "mru-sources", str([layout]))
+    _set(INPUT, "sources", str([layout]))
+    if others := [s for s in sources if s != layout]:
+        time.sleep(1)                      # erst muss GNOME umgeschaltet haben, sonst bleibt die alte Belegung aktiv
+        _set(INPUT, "sources", str([layout, *others]))         # bleibt waehlbar, auch auf der Bildschirmtastatur
+    folders = Path.home() / ".config/user-dirs.locale"
+    if folders.exists():                   # sonst fragt GNOME nach der Anmeldung, ob es „Bilder“ umbenennen soll
+        folders.write_text(info["locale"].partition(".")[0])
+    try:
+        helper.ask("language", code, say)
+    except AppError as e:
+        note = str(e)
+    return note
+
+
 def _touch_path(device):
     return f"{TOUCH}:/org/gnome/desktop/peripherals/touchscreens/{device}/"
 
@@ -185,6 +228,6 @@ def _extension(name, on):
 def power(action):
     """action: poweroff | reboot"""
     if _run("systemctl", action, timeout=30)[0]:
-        raise AppError("Der Rechner ließ sich nicht " +
-                       ("ausschalten." if action == "poweroff" else "neu starten.") +
-                       "\n\nVielleicht ist noch jemand angemeldet oder eine Aktualisierung läuft.")
+        raise AppError((tr("Der Rechner ließ sich nicht ausschalten.") if action == "poweroff" else
+                        tr("Der Rechner ließ sich nicht neu starten.")) + "\n\n" +
+                       tr("Vielleicht ist noch jemand angemeldet oder eine Aktualisierung läuft."))

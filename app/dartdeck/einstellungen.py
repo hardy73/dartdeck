@@ -7,13 +7,14 @@ from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWi
 
 from . import __version__, anzeige, core, scheibe, schritte, system, ui, updates, waydroid
 from .spielen import SIZES
+from .sprache import CODE, LANGUAGES, tr
 
 WIDE = 820                                 # ab dieser Breite steht die Liste der Bereiche links, sonst eine Auswahl oben
 
-TURNS = (("Quer", 0), ("Kopfüber", 2), ("Hochkant links", 1), ("Hochkant rechts", 3))
+TURNS = ((tr("Quer"), 0), (tr("Kopfüber"), 2), (tr("Hochkant links"), 1), (tr("Hochkant rechts"), 3))
 TEXT = {s.key: (s.title, s.text) for s in schritte.STEPS}
 # (Schalter, Titel, Text, liest den Zustand, stellt um); None = ueber den Root-Helfer
-SYSTEM = (("autostart", "DartDeck startet automatisch", "Öffnet sich nach der Anmeldung von selbst.",
+SYSTEM = (("autostart", tr("DartDeck startet automatisch"), tr("Öffnet sich nach der Anmeldung von selbst."),
            system.autostart, system.set_autostart),
           ("performance", *TEXT["performance"], system.performance, None),
           ("screen", *TEXT["screen"], system.screen, system.set_screen),
@@ -23,16 +24,18 @@ SYSTEM = (("autostart", "DartDeck startet automatisch", "Öffnet sich nach der A
 
 
 class Einstellungen(ui.View):
-    title, icon = "Einstellungen", "gear"
+    title, icon = tr("Einstellungen"), "gear"
     diagnosed = Signal(str, bool)          # Meldung, True = Fehler
     system_read = Signal(object)           # {Schalter: an}
     previewed = Signal(str, str)           # Vorschau: Design, Pfad
+    language_step = Signal(str)            # Zwischenstand beim Umstellen der Sprache
+    language_set = Signal(str, str, bool)  # Sprache, Hinweis oder Fehlertext, umgestellt?
     system_set = Signal(str)               # "" oder Fehlertext
     screens_read = Signal(object, object)  # Bildschirme (anzeige.py), sonst: Touchscreen, Tastatur, Zuordnung
     screens_set = Signal(str)              # "" oder Fehlertext
 
     def __init__(self, win):
-        super().__init__(win, "Einstellungen")
+        super().__init__(win, tr("Einstellungen"))
         self.switches = []                 # [(QButtonGroup, Werte, liest den aktuellen Wert)]
         self.board = win.state.board
         self.busy = False
@@ -47,14 +50,15 @@ class Einstellungen(ui.View):
         names = QVBoxLayout(side)
         names.setContentsMargins(0, 0, 12, 0)
         names.setSpacing(6)
-        sections = (("Anzeige", [[self._tiles], [self._windows]]),
-                    ("Hintergrund", [[self._designs], [self._background]]),
-                    ("Bildschirm und Touch", [[self._screens], [self._keyboard]]),
-                    ("Board", [[self._board]]),
-                    ("Google und Apps", [[self._account]]),
-                    ("System", [[self._system], [self._machine]]),
-                    ("Updates", [[self._updates], [self._older]]),
-                    ("Hilfe", [[self._help], [self._leave]]))
+        sections = ((tr("Sprache"), [[self._language]]),
+                    (tr("Anzeige"), [[self._tiles], [self._windows]]),
+                    (tr("Hintergrund"), [[self._designs], [self._background]]),
+                    (tr("Bildschirm und Touch"), [[self._screens], [self._keyboard]]),
+                    (tr("Board"), [[self._board]]),
+                    (tr("Google und Apps"), [[self._account]]),
+                    (tr("System"), [[self._system], [self._machine]]),
+                    (tr("Updates"), [[self._updates], [self._older]]),
+                    (tr("Hilfe"), [[self._help], [self._leave]]))
         self.pick = ui.combo([(name, i) for i, (name, _) in enumerate(sections)], 0)
         self.pick.activated.connect(self.open_section)
         for i, (name, columns) in enumerate(sections):
@@ -76,6 +80,8 @@ class Einstellungen(ui.View):
         self.diagnosed.connect(self.on_diagnosed)
         self.system_read.connect(self.on_system)
         self.system_set.connect(self.on_system_set)
+        self.language_step.connect(lambda text: self.language_text.setText(text + " …"))
+        self.language_set.connect(self.on_language_set)
         self.screens_read.connect(self.on_screens)
         self.screens_set.connect(self.on_screens_set)
         self.screens_timer = QTimer(self, singleShot=True, interval=700)      # GNOME meldet jede Aenderung mehrfach
@@ -88,85 +94,85 @@ class Einstellungen(ui.View):
 
     # ------------------------------------------------------------ Karten
     def _account(self, lay):
-        lay.addWidget(ui.label("Google-Konto und Play Store", "heading", wrap=True))
-        lay.addWidget(ui.label("Mit einem Google-Konto in Android installiert DartDeck Apps direkt aus dem Play Store. "
-                               "Ein Assistent führt dich durch die Einrichtung.", "muted", wrap=True))
-        self.b_account = ui.button("Einrichten oder Konto prüfen", lambda: self.win.waydroid(), "primary")
+        lay.addWidget(ui.label(tr("Google-Konto und Play Store"), "heading", wrap=True))
+        lay.addWidget(ui.label(tr("Mit einem Google-Konto in Android installiert DartDeck Apps direkt aus dem Play Store. "
+                               "Ein Assistent führt dich durch die Einrichtung."), "muted", wrap=True))
+        self.b_account = ui.button(tr("Einrichten oder Konto prüfen"), lambda: self.win.waydroid(), "primary")
         lay.addWidget(self.b_account)
 
     def _board(self, lay):
-        lay.addWidget(ui.label("Würfe in Android-Apps", "heading", wrap=True))
-        self.board_row = ui.SwitchRow("Virtuelles Board von DartBridge", "DartBridge meldet sich in Android als Bluetooth-"
+        lay.addWidget(ui.label(tr("Würfe in Android-Apps"), "heading", wrap=True))
+        self.board_row = ui.SwitchRow(tr("Virtuelles Board von DartBridge"), tr("DartBridge meldet sich in Android als Bluetooth-"
                                       "Dartboard. Die Apps verbinden sich damit und bekommen deine Würfe, erkannt von "
-                                      "Autodarts oder einem Board mit Bluetooth.",
+                                      "Autodarts oder einem Board mit Bluetooth."),
                                       lambda on: self.set_board("dartbridge" if on else "off"))
         self.board_row.layout().setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.board_row)
-        lay.addWidget(ui.label("Ausgeschaltet findet keine App ein Board, dann gibst du die Würfe in der App von Hand ein. "
-                               "Autodarts im Browser läuft davon unabhängig.", "muted", wrap=True))
+        lay.addWidget(ui.label(tr("Ausgeschaltet findet keine App ein Board, dann gibst du die Würfe in der App von Hand ein. "
+                               "Autodarts im Browser läuft davon unabhängig."), "muted", wrap=True))
         self.board_state = ui.label("", wrap=True)
         lay.addWidget(self.board_state)
-        lay.addWidget(ui.label("Woher die Würfe kommen, stellst du in DartBridge unter „Quelle“ ein.", "muted", wrap=True))
-        lay.addWidget(ui.button("DartBridge öffnen", lambda: self.win.go("dartbridge")))
-        lay.addWidget(ui.button("In eigenem Browser öffnen", lambda: QDesktopServices.openUrl(QUrl(self.cfg.dartbridge))))
+        lay.addWidget(ui.label(tr("Woher die Würfe kommen, stellst du in DartBridge unter „Quelle“ ein."), "muted", wrap=True))
+        lay.addWidget(ui.button(tr("DartBridge öffnen"), lambda: self.win.go("dartbridge")))
+        lay.addWidget(ui.button(tr("In eigenem Browser öffnen"), lambda: QDesktopServices.openUrl(QUrl(self.cfg.dartbridge))))
 
     def _tiles(self, lay):
-        lay.addWidget(ui.label("Apps in „Spielen“", "heading", wrap=True))
-        self._switch(lay, (("Große Kacheln", "big"), ("Kompakt", "compact"), ("Liste", "list")),
+        lay.addWidget(ui.label(tr("Apps in „Spielen“"), "heading", wrap=True))
+        self._switch(lay, ((tr("Große Kacheln"), "big"), (tr("Kompakt"), "compact"), (tr("Liste"), "list")),
                      lambda: self.cfg.tiles, lambda mode: self.win.set_tiles(mode))
         lay.addSpacing(6)
-        lay.addWidget(ui.label("Größe der Kacheln"))
+        lay.addWidget(ui.label(tr("Größe der Kacheln")))
         row = QHBoxLayout()
         row.setSpacing(12)
-        self.smaller = ui.button("−  Kleiner", lambda: self.step_size(-1))
-        self.larger = ui.button("+  Größer", lambda: self.step_size(1))
+        self.smaller = ui.button(tr("−  Kleiner"), lambda: self.step_size(-1))
+        self.larger = ui.button(tr("+  Größer"), lambda: self.step_size(1))
         self.size_text = ui.label("", "heading")
         self.size_text.setAlignment(Qt.AlignCenter)
         for w in (self.smaller, self.size_text, self.larger):
             row.addWidget(w, 1)
         lay.addLayout(row)
         lay.addSpacing(6)
-        lay.addWidget(ui.label("Auf einem Raster verschieben und ausrichten kannst du die Kacheln unter „Spielen“ mit "
-                               "„Anordnen“. Vollbild und Fenster merken sich ihre Anordnung getrennt.", "muted",
+        lay.addWidget(ui.label(tr("Auf einem Raster verschieben und ausrichten kannst du die Kacheln unter „Spielen“ mit "
+                               "„Anordnen“. Vollbild und Fenster merken sich ihre Anordnung getrennt."), "muted",
                                wrap=True))
 
     def _windows(self, lay):
-        modes = (("Vollbild", True), ("Fenster", False))
-        lay.addWidget(ui.label("Vollbild oder Fenster", "heading", wrap=True))
-        lay.addWidget(ui.label("DartDeck selbst (mit Tastatur auch F11)", wrap=True))
+        modes = ((tr("Vollbild"), True), (tr("Fenster"), False))
+        lay.addWidget(ui.label(tr("Vollbild oder Fenster"), "heading", wrap=True))
+        lay.addWidget(ui.label(tr("DartDeck selbst (mit Tastatur auch F11)"), wrap=True))
         self._switch(lay, modes, lambda: self.cfg.window_full, lambda full: self.win.set_window_full(full))
         lay.addSpacing(6)
-        lay.addWidget(ui.label("Android-Apps und Autodarts", wrap=True))
+        lay.addWidget(ui.label(tr("Android-Apps und Autodarts"), wrap=True))
         self._switch(lay, modes, lambda: self.cfg.fullscreen, self.set_fullscreen)
 
     def _designs(self, lay):
-        lay.addWidget(ui.label("Design des Dartboards", "heading", wrap=True))
-        self.designs = ui.Previews([("own", "Wie in DartBridge")] + [(key, d[0]) for key, d in scheibe.DESIGNS.items()],
+        lay.addWidget(ui.label(tr("Design des Dartboards"), "heading", wrap=True))
+        self.designs = ui.Previews([("own", tr("Wie in DartBridge"))] + [(key, d[0]) for key, d in scheibe.DESIGNS.items()],
                                    self.pick_design)
         lay.addWidget(self.designs)
-        lay.addWidget(ui.label("Das erste Bild zeigt das Design, das gerade in DartBridge eingestellt ist. Ist es gewählt, "
-                               "übernimmt DartDeck jede Änderung nach wenigen Sekunden.", "muted", wrap=True))
-        lay.addWidget(ui.button("Design in DartBridge ändern", lambda: self.win.go("dartbridge")))
+        lay.addWidget(ui.label(tr("Das erste Bild zeigt das Design, das gerade in DartBridge eingestellt ist. Ist es gewählt, "
+                               "übernimmt DartDeck jede Änderung nach wenigen Sekunden."), "muted", wrap=True))
+        lay.addWidget(ui.button(tr("Design in DartBridge ändern"), lambda: self.win.go("dartbridge")))
 
     def _background(self, lay):
-        lay.addWidget(ui.label("Dartboard im Hintergrund", "heading", wrap=True))
-        self._switch(lay, (("Kräftig", "strong"), ("Dezent", "normal"), ("Aus", "off")),
+        lay.addWidget(ui.label(tr("Dartboard im Hintergrund"), "heading", wrap=True))
+        self._switch(lay, ((tr("Kräftig"), "strong"), (tr("Dezent"), "normal"), (tr("Aus"), "off")),
                      lambda: self.cfg.background, lambda force: self.win.set_background(force))
-        self.wall_row = ui.SwitchRow("Auch auf dem Schreibtisch", "Legt das Board als Hintergrundbild von Fedora fest. "
-                                     "Ausgeschaltet kommt das vorherige Bild zurück.", self.win.set_wallpaper)
+        self.wall_row = ui.SwitchRow(tr("Auch auf dem Schreibtisch"), tr("Legt das Board als Hintergrundbild von Fedora fest. "
+                                     "Ausgeschaltet kommt das vorherige Bild zurück."), self.win.set_wallpaper)
         self.wall_row.layout().setContentsMargins(0, 6, 0, 0)
         lay.addWidget(self.wall_row)
 
     def _keyboard(self, lay):
-        lay.addWidget(ui.label("Tastatur", "heading"))
+        lay.addWidget(ui.label(tr("Tastatur"), "heading"))
         self.keyboard_row = ui.SwitchRow(*TEXT["keyboard"], self.set_keyboard)
         self.keyboard_row.layout().setContentsMargins(0, 0, 0, 0)
         self.keyboard_row.set(False, False)
         lay.addWidget(self.keyboard_row)
 
     def _screens(self, lay):
-        lay.addWidget(ui.label("Bildschirm", "heading"))
-        self.no_screens = ui.label("Größe und Drehung stellst du hier nur unter GNOME ein.", "muted", wrap=True)
+        lay.addWidget(ui.label(tr("Bildschirm"), "heading"))
+        self.no_screens = ui.label(tr("Größe und Drehung stellst du hier nur unter GNOME ein."), "muted", wrap=True)
         lay.addWidget(self.no_screens)
         self.screens_box = QWidget()
         box = QVBoxLayout(self.screens_box)
@@ -175,26 +181,87 @@ class Einstellungen(ui.View):
         self.which = ui.combo([], None)
         self.which.activated.connect(self.pick_monitor)
         box.addWidget(self.which)
-        box.addWidget(ui.label("Größe von allem auf dem Bildschirm", wrap=True))
+        box.addWidget(ui.label(tr("Größe von allem auf dem Bildschirm"), wrap=True))
         self.size_row = QHBoxLayout()
         self.size_row.setSpacing(12)
         box.addLayout(self.size_row)
         box.addSpacing(6)
-        box.addWidget(ui.label("Bild drehen"))
+        box.addWidget(ui.label(tr("Bild drehen")))
         self.turns = self._switch(box, TURNS, lambda: self.monitor and self.monitor["turn"],
                                   lambda turn: self.change_screen(turn=turn), 2)
-        box.addWidget(ui.label("Nach jeder Änderung fragt Fedora, ob sie bleiben soll. Ohne Antwort ist nach 20 "
-                               "Sekunden alles wie vorher.", "muted", wrap=True))
-        self.b_touch = ui.button("Touchscreen gehört zu diesem Bildschirm", self.set_touch_monitor)
+        box.addWidget(ui.label(tr("Nach jeder Änderung fragt Fedora, ob sie bleiben soll. Ohne Antwort ist nach 20 "
+                               "Sekunden alles wie vorher."), "muted", wrap=True))
+        self.b_touch = ui.button(tr("Touchscreen gehört zu diesem Bildschirm"), self.set_touch_monitor)
         self.b_touch.setCheckable(True)
         box.addWidget(self.b_touch)
-        self.b_login = ui.button("Für die Anmeldung übernehmen", self.set_login_screen)
+        self.b_login = ui.button(tr("Für die Anmeldung übernehmen"), self.set_login_screen)
         box.addWidget(self.b_login)
         self.screens_box.hide()
         lay.addWidget(self.screens_box)
 
+    def _language(self, lay):
+        lay.addWidget(ui.label("Sprache · Language", "heading"))
+        self.languages = self._switch(lay, [(info["name"], code) for code, info in LANGUAGES.items()], lambda: CODE,
+                                      self.set_language, 2)
+        self.language_text = ui.label("", "muted", wrap=True)
+        lay.addWidget(self.language_text)
+        self.b_language = ui.button(tr("Fedora und Android angleichen"), lambda: self.set_language(CODE))
+        lay.addWidget(self.b_language)
+        self.show_language()
+
+    def show_language(self):
+        self.language_text.setText(tr(
+            "Die Sprache gilt für DartDeck, Fedora, DartBridge und Android, die Tastatur wechselt mit. Die bisherige "
+            "Tastatur bleibt in Fedora wählbar. Stimmt etwas nicht überein, hilft der Knopf darunter."))
+
+    def set_language(self, code):
+        if self.setting or not ui.ask(
+                self, tr("Sprache"), tr("Alles auf {name} umstellen?", name=LANGUAGES[code]["name"]),
+                tr("Die Tastatur wechselt sofort. DartDeck startet danach neu, Android wird dabei beendet und kommt beim "
+                   "nächsten Start in der neuen Sprache. Fedora zeigt sie erst nach einem Neustart des Rechners."),
+                tr("Umstellen")):
+            return self.refresh()
+        self.setting = True
+        self.hold_focus()
+        for b in (*self.languages.buttons(), self.b_language, *(row.b for row in self.system_rows.values())):
+            b.setEnabled(False)
+        self.language_step.emit(tr("Sprache und Tastatur werden umgestellt"))
+
+        def run():
+            try:
+                note, good = system.set_language(code, self.system_helper, self.language_step.emit), True
+                core.dartbridge_language(self.cfg, code)
+            except (core.AppError, OSError) as e:
+                note, good = str(e), False
+            try:
+                self.language_set.emit(code, note, good)
+            except RuntimeError:           # Fenster inzwischen geschlossen
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_language_set(self, code, note, good):
+        self.setting = False
+        for b in (*self.languages.buttons(), self.b_language):
+            b.setEnabled(True)
+        self.system_helper.close()
+        self.read_system()
+        self.show_language()
+        if not good:
+            self.refresh()
+            return ui.tell(self.win, tr("Sprache"), note, True)
+        cfg = self.cfg
+        cfg.language, cfg.android_language, cfg.android_keyboard, cfg.dartbridge_language = code, "", "", ""
+        cfg.play = {}                      # Titel und Angebot aus dem Play Store sind je Sprache verschieden
+        cfg.save()
+        text = tr("Die Sprache ist umgestellt. Den Rechner jetzt neu starten?")
+        info = tr("Erst dann zeigt auch Fedora die neue Sprache. Sonst startet nur DartDeck neu.")
+        if note:
+            info = tr("Nicht alles in Fedora ließ sich umstellen: {note}", note=note) + "\n\n" + info
+        self.win.leave_for("reboot" if ui.ask(self, tr("Sprache"), text, info, tr("Rechner neu starten"),
+                                              tr("Nur DartDeck")) else "restart")
+
     def _system(self, lay):
-        lay.addWidget(ui.label("System", "heading"))
+        lay.addWidget(ui.label(tr("System"), "heading"))
         self.system_rows = {}
         for key, title, text, _, _ in SYSTEM:
             self.system_rows[key] = row = ui.SwitchRow(title, text, lambda on, k=key: self.switch_system(k, on))
@@ -203,54 +270,54 @@ class Einstellungen(ui.View):
             lay.addWidget(row)
 
     def _machine(self, lay):
-        lay.addWidget(ui.label("Rechner", "heading"))
-        lay.addWidget(ui.label("Die Einrichtung installiert, was noch fehlt, und lässt alles Fertige in Ruhe.", "muted",
+        lay.addWidget(ui.label(tr("Rechner"), "heading"))
+        lay.addWidget(ui.label(tr("Die Einrichtung installiert, was noch fehlt, und lässt alles Fertige in Ruhe."), "muted",
                                wrap=True))
-        self.b_setup = ui.button("Einrichtung öffnen", lambda: self.win.setup())
+        self.b_setup = ui.button(tr("Einrichtung öffnen"), lambda: self.win.setup())
         lay.addWidget(self.b_setup)
         row = QHBoxLayout()
         row.setSpacing(12)
-        row.addWidget(ui.button("Neu starten", lambda: self.power("reboot")), 1)
-        row.addWidget(ui.button("Ausschalten", lambda: self.power("poweroff"), "danger"), 1)
+        row.addWidget(ui.button(tr("Neu starten"), lambda: self.power("reboot")), 1)
+        row.addWidget(ui.button(tr("Ausschalten"), lambda: self.power("poweroff"), "danger"), 1)
         lay.addLayout(row)
 
     def _updates(self, lay):
-        lay.addWidget(ui.label("Updates", "heading"))
+        lay.addWidget(ui.label(tr("Updates"), "heading"))
         self.update_state = ui.label(f"DartDeck {__version__}", wrap=True)
         lay.addWidget(self.update_state)
         self.update_hint = ui.label("", "muted", wrap=True)
         lay.addWidget(self.update_hint)
-        row = ui.SwitchRow("Automatisch aktualisieren", "DartDeck lädt neue Fassungen selbst und spielt sie ein, wenn "
-                           "gerade niemand spielt oder beim Beenden.", self.set_auto_update)
+        row = ui.SwitchRow(tr("Automatisch aktualisieren"), tr("DartDeck lädt neue Fassungen selbst und spielt sie ein, wenn "
+                           "gerade niemand spielt oder beim Beenden."), self.set_auto_update)
         row.layout().setContentsMargins(0, 0, 0, 0)
         row.set(self.cfg.auto_update)
         lay.addWidget(row)
-        self.b_update = ui.button("Nach Updates suchen", self.update_now)
+        self.b_update = ui.button(tr("Nach Updates suchen"), self.update_now)
         lay.addWidget(self.b_update)
         self.update_asked = False
         self.show_update()
 
     def _older(self, lay):
-        lay.addWidget(ui.label("Vorherige Version", "heading", wrap=True))
+        lay.addWidget(ui.label(tr("Vorherige Version"), "heading", wrap=True))
         self.back_text = ui.label("", "muted", wrap=True)
         lay.addWidget(self.back_text)
-        self.b_back = ui.button("Zurück", self.go_back)
+        self.b_back = ui.button(tr("Zurück"), self.go_back)
         lay.addWidget(self.b_back)
         self.show_older()
 
     def _help(self, lay):
-        lay.addWidget(ui.label("Fehlersuche", "heading"))
+        lay.addWidget(ui.label(tr("Fehlersuche"), "heading"))
         self.android_state = ui.label("", "muted", wrap=True)
         lay.addWidget(self.android_state)
-        lay.addWidget(ui.label("Die Diagnose packt Protokolle zur Fehlersuche in eine Datei in deinem persönlichen "
-                               "Ordner. Sie wird nirgendwohin geschickt.", "muted", wrap=True))
-        self.b_diagnose = ui.button("Diagnose speichern", self.diagnose)
+        lay.addWidget(ui.label(tr("Die Diagnose packt Protokolle zur Fehlersuche in eine Datei in deinem persönlichen "
+                               "Ordner. Sie wird nirgendwohin geschickt."), "muted", wrap=True))
+        self.b_diagnose = ui.button(tr("Diagnose speichern"), self.diagnose)
         lay.addWidget(self.b_diagnose)
 
     def _leave(self, lay):
         lay.addWidget(ui.label(f"DartDeck {__version__}", "heading"))
         lay.addWidget(ui.label("github.com/hardy73/dartdeck", "muted", wrap=True))
-        lay.addWidget(ui.button("DartDeck beenden", self.leave, "danger"))
+        lay.addWidget(ui.button(tr("DartDeck beenden"), self.leave, "danger"))
 
     def _switch(self, lay, options, read, write, columns=0):
         """Umschaltknoepfe nebeneinander; write(Wert) nur, wenn der Benutzer etwas anderes waehlt."""
@@ -311,29 +378,29 @@ class Einstellungen(ui.View):
         offer = self.win.offer
         if self.update_asked and not self.win.seeking:
             self.update_asked = False
-            hint = problem or ("" if offer else "DartDeck ist aktuell.")
+            hint = problem or ("" if offer else tr("DartDeck ist aktuell."))
         else:
             hint = ""
         if offer:
-            hint = f"DartDeck {offer.version} ist da.\n{offer.news}".strip()
+            hint = tr("DartDeck {version} ist da.\n{news}", version=offer.version, news=offer.news).strip()
         self.update_hint.setText(hint)
         self.update_hint.setVisible(bool(hint))
-        self.b_update.setText("Jetzt aktualisieren" if offer else "Nach Updates suchen")
+        self.b_update.setText(tr("Jetzt aktualisieren") if offer else tr("Nach Updates suchen"))
         self.b_update.setEnabled(core.INSTALLED and not self.busy and not self.update_asked)
 
     def show_older(self):
         version = updates.previous()
         self.back_text.setText(
-            f"DartDeck {version} ist noch aufgehoben, falls etwas nicht mehr so läuft wie vorher. Deine Apps und "
-            "Einstellungen bleiben." if version else "Nach dem nächsten Update kannst du hier zur Version davor zurück.")
-        self.b_back.setText(f"Zurück zu {version}")
+            tr("DartDeck {version} ist noch aufgehoben, falls etwas nicht mehr so läuft wie vorher. Deine Apps und "
+            "Einstellungen bleiben.", version=version) if version else tr("Nach dem nächsten Update kannst du hier zur Version davor zurück."))
+        self.b_back.setText(tr("Zurück zu {version}", version=version))
         self.b_back.setVisible(bool(version))
 
     def show_board(self):
         """Nach dem Umschalten ist der letzte Zustand veraltet, bis das Hauptfenster neu gefragt hat."""
         off = self.cfg.bt_mode == "off"
         if not off and self.board == "off":
-            text, color = "Wird geprüft …", ui.MUTED
+            text, color = tr("Wird geprüft …"), ui.MUTED
         else:
             state = ui.State(board="off" if off else self.board)
             text, color = state.board_text, state.board_color
@@ -365,19 +432,19 @@ class Einstellungen(ui.View):
         if not self.win.offer:
             self.update_asked = True
             self.b_update.setEnabled(False)
-            self.b_update.setText("Wird gesucht …")
+            self.b_update.setText(tr("Wird gesucht …"))
             return self.win.seek_update()
-        if ui.ask(self, "Update", f"DartDeck {self.win.offer.version} jetzt installieren?",
-                  "DartDeck startet dabei neu, Android wird beendet.", "Installieren"):
+        if ui.ask(self, tr("Update"), tr("DartDeck {version} jetzt installieren?", version=self.win.offer.version),
+                  tr("DartDeck startet dabei neu, Android wird beendet."), tr("Installieren")):
             self.win.asked_update = True
             self.win.leave_for("update")
 
     def go_back(self):
         version = updates.previous()
-        if version and ui.ask(self, "Vorherige Version", f"Zurück zu DartDeck {version}?",
-                              "DartDeck startet dabei neu, Android wird beendet. Automatische Updates sind danach aus, "
-                              "sonst käme die neue Version gleich wieder. Die Anordnung der Kacheln kann verloren gehen.",
-                              "Zurück"):
+        if version and ui.ask(self, tr("Vorherige Version"), tr("Zurück zu DartDeck {version}?", version=version),
+                              tr("DartDeck startet dabei neu, Android wird beendet. Automatische Updates sind danach aus, "
+                              "sonst käme die neue Version gleich wieder. Die Anordnung der Kacheln kann verloren gehen."),
+                              tr("Zurück")):
             self.win.leave_for("back")
 
     def pick_design(self, key):
@@ -417,13 +484,13 @@ class Einstellungen(ui.View):
 
     def diagnose(self):
         self.b_diagnose.setEnabled(False)
-        self.b_diagnose.setText("Diagnose wird gespeichert …")
+        self.b_diagnose.setText(tr("Diagnose wird gespeichert …"))
 
         def run():
             try:
-                text, bad = f"Diagnose gespeichert\n\n{core.save_diagnosis()}", False
+                text, bad = tr("Diagnose gespeichert\n\n{path}", path=core.save_diagnosis()), False
             except Exception as e:  # noqa: BLE001
-                text, bad = f"Die Diagnose ließ sich nicht speichern.\n\n{e}", True
+                text, bad = tr("Die Diagnose ließ sich nicht speichern.\n\n{e}", e=e), True
             try:
                 self.diagnosed.emit(text, bad)
             except RuntimeError:           # Fenster inzwischen geschlossen
@@ -432,8 +499,8 @@ class Einstellungen(ui.View):
 
     def on_diagnosed(self, text, bad):
         self.b_diagnose.setEnabled(True)
-        self.b_diagnose.setText("Diagnose speichern")
-        ui.tell(self, "Diagnose", text, bad)
+        self.b_diagnose.setText(tr("Diagnose speichern"))
+        ui.tell(self, tr("Diagnose"), text, bad)
 
     # ------------------------------------------------------------ Bildschirm und Touch
     def watch_screens(self):
@@ -530,7 +597,7 @@ class Einstellungen(ui.View):
         def job():
             system.set_keyboard(on)
             if on and system.keyboard_waits():
-                return "Die Tastatur ist eingeschaltet.\n\nVollständig arbeitet sie nach dem nächsten Neustart."
+                return tr("Die Tastatur ist eingeschaltet.\n\nVollständig arbeitet sie nach dem nächsten Neustart.")
             return ""
         self.screens_job(job)
 
@@ -541,7 +608,7 @@ class Einstellungen(ui.View):
     def set_login_screen(self):
         def job():
             self.system_helper.ask("login_screen")
-            return "Bei der Anmeldung sind Größe und Drehung jetzt wie hier."
+            return tr("Bei der Anmeldung sind Größe und Drehung jetzt wie hier.")
         self.screens_job(job)
 
     def screens_job(self, job):
@@ -570,7 +637,7 @@ class Einstellungen(ui.View):
             self.system_helper.close()
         self.read_screens()                # zeigt, was wirklich gilt
         if text:
-            ui.tell(self.win, "Bildschirm und Touch", text)
+            ui.tell(self.win, tr("Bildschirm und Touch"), text)
 
     # ------------------------------------------------------------ System
     def read_system(self):
@@ -590,10 +657,10 @@ class Einstellungen(ui.View):
             self.release_focus()
 
     def switch_system(self, key, on):
-        warn = {"autologin": ("Automatisch anmelden?", "Jeder, der den Rechner einschaltet, kommt dann an deine Daten."),
-                "passwordless": ("Ohne Passwortabfragen?", "DartDeck darf dann ohne Rückfrage diese Systemeinstellungen "
-                                 "ändern und Apps in Android installieren. Für andere Programme ändert sich nichts.")}
-        if on and key in warn and not ui.ask(self, "System", *warn[key], "Einschalten"):
+        warn = {"autologin": (tr("Automatisch anmelden?"), tr("Jeder, der den Rechner einschaltet, kommt dann an deine Daten.")),
+                "passwordless": (tr("Ohne Passwortabfragen?"), tr("DartDeck darf dann ohne Rückfrage diese Systemeinstellungen "
+                                 "ändern und Apps in Android installieren. Für andere Programme ändert sich nichts."))}
+        if on and key in warn and not ui.ask(self, tr("System"), *warn[key], tr("Einschalten")):
             return self.system_rows[key].set(False)
         self.setting = True
         self.hold_focus()
@@ -622,7 +689,7 @@ class Einstellungen(ui.View):
             self.system_helper.close()
         self.read_system()                 # zeigt, was wirklich gilt
         if problem:
-            ui.tell(self.win, "System", problem, True)
+            ui.tell(self.win, tr("System"), problem, True)
 
     def hideEvent(self, e):
         """Der Root-Helfer laeuft nur, solange man die Schalter sieht."""
@@ -632,12 +699,12 @@ class Einstellungen(ui.View):
 
     def power(self, action):
         off = action == "poweroff"
-        if ui.ask(self, "Rechner", "Rechner ausschalten?" if off else "Rechner neu starten?",
-                  "Android und laufende Spiele werden dabei beendet.", "Ausschalten" if off else "Neu starten",
+        if ui.ask(self, tr("Rechner"), tr("Rechner ausschalten?") if off else tr("Rechner neu starten?"),
+                  tr("Android und laufende Spiele werden dabei beendet."), tr("Ausschalten") if off else tr("Neu starten"),
                   danger=True):
             self.win.leave_for(action)
 
     def leave(self):
-        if ui.ask(self, "DartDeck beenden", "DartDeck wirklich beenden?", "Android wird dabei heruntergefahren.",
-                  "Beenden", danger=True):
+        if ui.ask(self, tr("DartDeck beenden"), tr("DartDeck wirklich beenden?"), tr("Android wird dabei heruntergefahren."),
+                  tr("Beenden"), danger=True):
             self.win.close()

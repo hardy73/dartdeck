@@ -14,6 +14,8 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 
+from . import sprache
+
 UA = "Mozilla/5.0 (X11; Linux x86_64) DartDeck/1.0"
 SITES = ("APKPure", "APKCombo", "APKFab", "Aptoide")
 TIMEOUT = 30
@@ -67,7 +69,7 @@ def dart_apps(cfg):
 
 def play_info(package):
     """{"title", "ok"} von Googles Webseite; ok = in diesem Land zu installieren. None = gerade nicht zu klaeren."""
-    req = urllib.request.Request(PLAY + package + "&hl=de", headers={"User-Agent": UA})
+    req = urllib.request.Request(PLAY + package + "&hl=" + sprache.CODE, headers={"User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             page = r.read().decode(errors="replace")
@@ -79,7 +81,7 @@ def play_info(package):
     if not m:
         return None
     title = re.sub(r"\s+[–-]\s+Apps (bei|on|auf) Google Play$", "", html.unescape(m[1])).strip()
-    return {"title": title, "ok": 'aria-label="Installieren"' in page}
+    return {"title": title, "ok": f'aria-label="{sprache.INFO["play_install"]}"' in page}
 
 
 def side_by_side(work, items, limit):

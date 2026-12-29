@@ -8,6 +8,9 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QProgressBar, QVBoxLayout
 from . import ui, waydroid
 from .core import AppError, Cancelled
 from .player import keyboard_layout
+from .sprache import tr
+
+RESTORE = tr("Stelle die bisherige App wieder her …")
 
 PAGE = 45                                  # Sekunden, bis die Seite im Play Store stehen muss
 INSTALL = 20 * 60                          # grosse Apps auf langsamen Leitungen
@@ -40,34 +43,35 @@ class Ablauf(QObject):
     def _run(self):
         ask, problems = self.helper.ask, []
         try:
-            self.text.emit("Android startet …", False)
+            self.text.emit(tr("Android startet …"), False)
             self.helper.open()
             self.android.start(self.stop.is_set)
             while not (state := ask("status"))["boot"]:
                 self._wait(1)
             if self.own:
+                self.helper.language(self.android.cfg)
                 ask("prepare", keyboard_layout()[0])
                 state = ask("status")
             if not state["accounts"]:
                 self.no_account = True
-                raise AppError("In Android ist noch kein Google-Konto angemeldet.")
+                raise AppError(tr("In Android ist noch kein Google-Konto angemeldet."))
             self._wait(0)
             if self.remove:
-                self.text.emit("Entferne die alte App …", False)
+                self.text.emit(tr("Entferne die alte App …"), False)
                 self.helper.clean(self.remove, state.get("apps", {}), self.removed.emit)
             self.android_wanted.emit()
             for i, (package, name, title) in enumerate(self.apps):
-                self.head = f"{name}" + (f"  ({i + 1} von {len(self.apps)})" if len(self.apps) > 1 else "") + "\n"
+                self.head = name + ("  " + tr("({number} von {count})", number=i + 1, count=len(self.apps)) if len(self.apps) > 1 else "") + "\n"
                 if problem := self._one(package, title, ask("status").get("apps", {})):
                     problems.append(f"{name}: {problem}" if len(self.apps) > 1 else problem)
                     if self.stop.is_set():
                         break
         except Cancelled:
-            problems.append("Abgebrochen.")
+            problems.append(tr("Abgebrochen."))
         except AppError as e:
             problems.append(str(e))
         except Exception as e:  # noqa: BLE001
-            problems.append(f"Unerwarteter Fehler: {type(e).__name__}: {e}")
+            problems.append(tr("Unerwarteter Fehler: {name}: {e}", name=type(e).__name__, e=e))
         try:
             if self.helper.proc:
                 self.origins.emit(ask("status").get("apps"))
@@ -83,38 +87,38 @@ class Ablauf(QObject):
         try:
             if apps.get(package):              # ist schon aus dem Play Store
                 return ""
-            self._say("Suche die App im Play Store …")
+            self._say(tr("Suche die App im Play Store …"))
             kind = self._page(package, title, "update", "blocked", "installed" if package in apps else "install")
             if kind == "blocked":
                 self.blocked.emit(package)
-                raise AppError("Der Play Store bietet diese App für dein Land oder dieses Gerät nicht an. "
-                               "Es wurde nichts verändert.")
+                raise AppError(tr("Der Play Store bietet diese App für dein Land oder dieses Gerät nicht an. "
+                               "Es wurde nichts verändert."))
             if kind == "installed":            # neueste Version ist schon da: nur ein Neuinstallieren wechselt
                 self._wait(0)
-                self._say("Sichere die bisherige App …")
+                self._say(tr("Sichere die bisherige App …"))
                 removed = True
                 ask("detach", package)
-                self._say("Öffne die App im Play Store …")
+                self._say(tr("Öffne die App im Play Store …"))
                 if self._page(package, title, "blocked", "install") == "blocked":
                     self.blocked.emit(package)
-                    raise AppError("Der Play Store bietet diese App nicht zum Installieren an.")
+                    raise AppError(tr("Der Play Store bietet diese App nicht zum Installieren an."))
                 kind = "install"
             self._load(package, title, kind)
             removed = False
             ask("rights", package)
             ask("restore", package)            # die App ist da: raeumt nur noch die Sicherung weg
         except Cancelled:
-            result = "Abgebrochen."
+            result = tr("Abgebrochen.")
         except AppError as e:
             result = str(e)
         except Exception as e:  # noqa: BLE001   # auch dann muss eine entfernte App zurueck
-            result = f"Unerwarteter Fehler: {type(e).__name__}: {e}"
+            result = tr("Unerwarteter Fehler: {name}: {e}", name=type(e).__name__, e=e)
         if removed:
-            self._say("Stelle die bisherige App wieder her …")
+            self._say(RESTORE)
             back = ask("restore", package)["done"]
-            result += ("\n\nDie bisherige App ist wieder da." if back else
-                       "\n\nDie bisherige App ließ sich nicht wiederherstellen. Ihre Sicherung liegt noch in "
-                       "Android; DartDeck versucht es erneut, sobald du „Play Store einrichten“ öffnest.")
+            result += (tr("\n\nDie bisherige App ist wieder da.") if back else
+                       tr("\n\nDie bisherige App ließ sich nicht wiederherstellen. Ihre Sicherung liegt noch in "
+                       "Android; DartDeck versucht es erneut, sobald du „Play Store einrichten“ öffnest."))
         return result
 
     def _say(self, text, can_help=False):
@@ -132,24 +136,24 @@ class Ablauf(QObject):
             if now and now == seen:            # zweimal gleich: die Seite ist fertig geladen
                 return now
             seen = now
-        raise AppError("Der Play Store hat die Seite der App nicht gezeigt. Prüfe die Internetverbindung und versuche "
-                       "es noch einmal.")
+        raise AppError(tr("Der Play Store hat die Seite der App nicht gezeigt. Prüfe die Internetverbindung und versuche "
+                       "es noch einmal."))
 
     def _load(self, package, title, kind):
         if not self.helper.ask("play_press", {"title": title, "kind": kind})["pressed"]:
-            raise AppError("Der Knopf im Play Store war plötzlich weg. Bitte versuche es noch einmal.")
+            raise AppError(tr("Der Knopf im Play Store war plötzlich weg. Bitte versuche es noch einmal."))
         start = time.monotonic()
         while time.monotonic() < start + INSTALL:
             loaded = self.helper.ask("play_progress")["text"]
-            step = (f"Der Play Store lädt die App herunter: {loaded}" if loaded else
-                    "Der Play Store bereitet vor oder installiert …")
+            step = (tr("Der Play Store lädt die App herunter: {loaded}", loaded=loaded) if loaded else
+                    tr("Der Play Store bereitet vor oder installiert …"))
             late = time.monotonic() > start + 25 and not loaded
-            self._say(step + ("\nFragt der Play Store etwas? Dann klicke auf „Selbst bedienen“." if late else ""), late)
+            self._say(step + (tr("\nFragt der Play Store etwas? Dann klicke auf „Selbst bedienen“.") if late else ""), late)
             self._wait(1)
             if self.helper.ask("status").get("apps", {}).get(package):
-                self._say("Fertig installiert, richte Bluetooth-Rechte ein …")
+                self._say(tr("Fertig installiert, richte Bluetooth-Rechte ein …"))
                 return
-        raise AppError("Der Play Store ist nach 20 Minuten nicht fertig geworden.")
+        raise AppError(tr("Der Play Store ist nach 20 Minuten nicht fertig geworden."))
 
 
 class Wechsel(QDialog):
@@ -170,7 +174,7 @@ class Wechsel(QDialog):
         bar = QProgressBar()
         bar.setRange(0, 0)
         bar.setTextVisible(False)
-        self.b_cancel = ui.button("Abbrechen", self.reject)
+        self.b_cancel = ui.button(tr("Abbrechen"), self.reject)
         self.b_cancel.setMinimumWidth(150)
         row = QHBoxLayout()
         row.addStretch()
@@ -189,7 +193,7 @@ class Wechsel(QDialog):
         self.job.start()
 
     def show_step(self, text, can_help=False):
-        if self.job.stop.is_set() and "wieder her" not in text:    # nur noch das Zurueckholen ist wichtig
+        if self.job.stop.is_set() and RESTORE not in text:    # nur noch das Zurueckholen ist wichtig
             return
         self.label.setText(text)
         self.player.set_remote(text, can_help)
@@ -226,7 +230,7 @@ class Wechsel(QDialog):
     def reject(self):                          # auch Escape und das Schliessen des Fensters
         if self.running:
             self.b_cancel.setEnabled(False)
-            self.show_step("Wird abgebrochen …")
+            self.show_step(tr("Wird abgebrochen …"))
             self.job.stop.set()
         else:
             super().reject()

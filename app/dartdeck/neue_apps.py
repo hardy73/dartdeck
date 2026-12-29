@@ -6,6 +6,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
 from . import core, finder, ui
+from .sprache import tr
 
 class Row:
     """Karte einer App. found: ... = noch keine Antwort, None = kein Netz, sonst [Found]."""
@@ -18,8 +19,8 @@ class Row:
                                                 [ui.label(maker, "muted", wrap=True)] * bool(maker) + [self.state])
         tools = QHBoxLayout()
         tools.setSpacing(12)
-        self.web = ui.button("Im Browser", lambda: view.browse(self), "quiet")
-        self.get = ui.button("Installieren", lambda: view.get(self))
+        self.web = ui.button(tr("Im Browser"), lambda: view.browse(self), "quiet")
+        self.get = ui.button(tr("Installieren"), lambda: view.get(self))
         self.play = ui.button("Play Store", lambda: view.win.from_play(package, name), "primary")
         for b in (self.web, self.get, self.play):
             tools.addWidget(b, 1)
@@ -41,31 +42,31 @@ class Row:
         offered = not have and cfg.offered(self.package)
         newer = False
         if google:
-            text = "Aus dem Play Store installiert, Updates kommen von dort"
+            text = tr("Aus dem Play Store installiert, Updates kommen von dort")
         elif found is ...:
-            text = "Suche die neueste Version …"
+            text = tr("Suche die neueste Version …")
         elif found is None:
-            text = "Keine Verbindung, neueste Version unbekannt"
+            text = tr("Keine Verbindung, neueste Version unbekannt")
         elif not found:
-            text = ("Installiert, auf" if have else "Auf") + " keinem Portal gefunden"
+            text = tr("Installiert, auf keinem Portal gefunden") if have else tr("Auf keinem Portal gefunden")
         else:
             new = found[0].version
             newer = bool(have) and (not have.version or finder.is_newer(new, have.version))
             sites = ", ".join(dict.fromkeys(f.site for f in found
                                             if finder.version_key(f.version) == finder.version_key(new)))
-            text = f"Neueste Version {new} ({sites})"
+            text = tr("Neueste Version {new} ({sites})", new=new, sites=sites)
             if newer:
-                text += f", installiert {have.version or 'unbekannt'}"
+                text += ", " + tr("installiert {version}", version=have.version or tr("unbekannt"))
             elif have:
-                text = f"Version {have.version} ist aktuell"
+                text = tr("Version {version} ist aktuell", version=have.version)
         if offered:
-            text = f"Im Play Store erhältlich\n{text}"
+            text = tr("Im Play Store erhältlich\n{text}", text=text)
         self.state.setText(text)
         self.play.setVisible(offered)
         self.play.setEnabled(not busy)
         self.web.setEnabled(not busy)
         self.get.setVisible(not google)
-        self.get.setText("Aktualisieren" if have else "Vom Portal" if offered else "Installieren")
+        self.get.setText(tr("Aktualisieren") if have else tr("Vom Portal") if offered else tr("Installieren"))
         self.get.setEnabled(not busy and found not in (..., None, []) and (newer or not have))
         name = "" if offered else "primary"
         if self.get.objectName() != name:
@@ -75,26 +76,26 @@ class Row:
 
 
 class NeueApps(ui.View):
-    title, icon = "Neue Apps", "plus"
+    title, icon = tr("Neue Apps"), "plus"
     listed = Signal(object)                # [(Paketname, Name, Hersteller)]
     offers = Signal(object)                # finder.play_info je Paket
     result = Signal(str, object)
     finished = Signal()
 
     def __init__(self, win):
-        super().__init__(win, "Neue Apps")
+        super().__init__(win, tr("Neue Apps"))
         self.rows, self.busy, self.searching, self.searched, self.started = {}, False, False, False, ""
         self.listed.connect(self.on_listed)
         self.offers.connect(self.on_offers)
         self.result.connect(self.on_result)
         self.finished.connect(self.on_finished)
-        self.top.addWidget(ui.button("Eigene App laden", self.to_own))
-        self.b_again = ui.button("Neu suchen", self.search)
+        self.top.addWidget(ui.button(tr("Eigene App laden"), self.to_own))
+        self.b_again = ui.button(tr("Neu suchen"), self.search)
         self.top.addWidget(self.b_again)
         self.box.setSpacing(14)
         self.box.addWidget(ui.label(
-            "„Play Store“ installiert direkt von Google. Sonst kommt die App von APKPure, APKCombo, APKFab oder "
-            "Aptoide. DartDeck prüft dabei, dass es die richtige App ist, aber nicht, ob das Portal sie verändert hat.",
+            tr("„Play Store“ installiert direkt von Google. Sonst kommt die App von APKPure, APKCombo, APKFab oder "
+            "Aptoide. DartDeck prüft dabei, dass es die richtige App ist, aber nicht, ob das Portal sie verändert hat."),
             "muted", wrap=True))
         self.status = ui.label("", wrap=True)
         self.bar = QProgressBar(textVisible=False)
@@ -106,7 +107,7 @@ class NeueApps(ui.View):
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(12)
         self.parts = {}                    # installiert? -> (Ueberschrift, Karten)
-        for have, text in ((False, "Noch nicht installiert"), (True, "Schon installiert")):
+        for have, text in ((False, tr("Noch nicht installiert")), (True, tr("Schon installiert"))):
             head, part = ui.label(text, "heading"), ui.Cards()
             head.hide()
             page.addWidget(head)
@@ -126,16 +127,16 @@ class NeueApps(ui.View):
         box = QVBoxLayout(self.own)
         box.setContentsMargins(16, 16, 16, 16)
         box.setSpacing(12)
-        box.addWidget(ui.label("Eigene App laden", "heading"))
-        box.addWidget(ui.label("Mit einem direkten Link oder einer Datei auf diesem Rechner (APK, XAPK, APKS, APKM).",
+        box.addWidget(ui.label(tr("Eigene App laden"), "heading"))
+        box.addWidget(ui.label(tr("Mit einem direkten Link oder einer Datei auf diesem Rechner (APK, XAPK, APKS, APKM)."),
                                "muted", wrap=True))
         self.link = QLineEdit(placeholderText="https://…/app.apk")
         self.link.textChanged.connect(self.lock)
         self.link.returnPressed.connect(self.load)
-        self.b_clear = ui.button("Löschen", self.link.clear)
-        self.b_paste = ui.button("Einfügen", self.paste)       # am Touchscreen gibt es keinen Rechtsklick
-        self.b_file = ui.button("Datei wählen …", self.pick)
-        self.b_load = ui.button("Laden und starten", self.load, "primary")
+        self.b_clear = ui.button(tr("Löschen"), self.link.clear)
+        self.b_paste = ui.button(tr("Einfügen"), self.paste)       # am Touchscreen gibt es keinen Rechtsklick
+        self.b_file = ui.button(tr("Datei wählen …"), self.pick)
+        self.b_load = ui.button(tr("Laden und starten"), self.load, "primary")
         for widgets in ((self.link, self.b_clear), (self.b_file, self.b_paste, self.b_load)):
             row = QHBoxLayout()
             row.setSpacing(12)
@@ -190,7 +191,7 @@ class NeueApps(ui.View):
             row.show(self.cfg, self.busy)
         self.bar.setRange(0, 0)            # laeuft hin und her, bis die Liste da ist
         self.bar.show()
-        self.say("Suche Dart-Apps …")
+        self.say(tr("Suche Dart-Apps …"))
         threading.Thread(target=self.find, daemon=True).start()
 
     def find(self):
@@ -255,13 +256,13 @@ class NeueApps(ui.View):
         done = sum(r.found is not ... for r in self.rows.values())
         self.bar.setRange(0, len(self.rows))
         self.bar.setValue(done)
-        self.say(f"Suche die neuesten Versionen … {done} von {len(self.rows)} Apps fertig")
+        self.say(tr("Suche die neuesten Versionen … {done} von {count} Apps fertig", done=done, count=len(self.rows)))
 
     def on_finished(self):
         self.searching = False
         self.bar.hide()
         offline = any(r.found is None for r in self.rows.values())
-        self.say("Keine Verbindung ins Internet. Prüfe das Netzwerk und tippe dann auf „Neu suchen“." if offline else "",
+        self.say(tr("Keine Verbindung ins Internet. Prüfe das Netzwerk und tippe dann auf „Neu suchen“.") if offline else "",
                  ui.AMBER)
         self.lock()
 
@@ -289,7 +290,7 @@ class NeueApps(ui.View):
             self.win.run(source=self.started)
 
     def pick(self):
-        name, _ = QFileDialog.getOpenFileName(self, "App-Datei wählen", "",
-                                              "Android-Apps (*.apk *.xapk *.apks *.apkm)")
+        name, _ = QFileDialog.getOpenFileName(self, tr("App-Datei wählen"), "",
+                                              tr("Android-Apps") + " (*.apk *.xapk *.apks *.apkm)")
         if name:
             self.win.run(source=name)

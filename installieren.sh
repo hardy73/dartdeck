@@ -18,7 +18,7 @@ if [ -n "$W" ]; then
 fi
 if [ "$(id -u)" = 0 ] && [ "${1:-}" = update ]; then
     sudo() { "$@"; }
-elif [ "$(id -u)" = 0 ]; then echo "Bitte ohne sudo aufrufen, das Skript fragt selbst nach dem Passwort." >&2; exit 1; fi
+elif [ "$(id -u)" = 0 ]; then echo "Bitte ohne sudo aufrufen / please run without sudo" >&2; exit 1; fi
 
 NEU=$W/opt/dartdeck
 ALT=$W/opt/apkstation
@@ -34,6 +34,8 @@ ALTDATEN=${HOME:?}/.local/share/apkstation
 stamp=$(date +%Y%m%d-%H%M%S)
 schritt="" b="" getauscht=""
 
+# Text in der Sprache des Benutzers: t "deutsch" "englisch"
+t() { case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) echo "$1" ;; *) echo "$2" ;; esac; }
 fehler() { echo "$*" >&2; exit 1; }
 melde() { schritt=$1; echo "== $1"; }
 
@@ -43,23 +45,23 @@ ende() {
     if [ $rc != 0 ] && [ -n "$schritt" ]; then
         # Tausch der Programmdateien halb fertig: alten Stand zurueckholen
         if [ -n "$b" ] && [ -d "$b/dartdeck" ] && [ ! -e "$NEU/app/dartdeck" ]; then
-            sudo mv "$b/dartdeck" "$NEU/app/dartdeck" && echo "Der vorige Stand von DartDeck ist wieder da." >&2
+            sudo mv "$b/dartdeck" "$NEU/app/dartdeck" && t "Der vorige Stand von DartDeck ist wieder da." "The previous version of DartDeck is back." >&2
         fi
         if [ -z "$getauscht" ] && [ -d "$NEU/venv.alt" ]; then           # Pakete gehoeren zum vorigen Stand
             if [ -d "$NEU/venv" ]; then sudo mv "$NEU/venv" "$NEU/venv.verworfen"; fi
             sudo mv "$NEU/venv.alt" "$NEU/venv"
             sudo rm -rf -- "${NEU:?}/venv.verworfen"
         fi
-        echo "ABGEBROCHEN bei: $schritt" >&2
+        echo "$(t "ABGEBROCHEN bei" "ABORTED at"): $schritt" >&2
         if [ "$aufruf" = umzug ] && [ -d "$ALT" ]; then echo "ApkStation ist weiter benutzbar." >&2; fi
-        echo "Nach dem Beheben einfach erneut aufrufen." >&2
+        t "Nach dem Beheben einfach erneut aufrufen." "Once this is fixed, simply run it again." >&2
     fi
     exit $rc
 }
 
 laeuft_nicht() {
     if pgrep -u "$(id -u)" -f '^[^ ]*python[0-9.]*( -[^ ]+)* -m (apkstation|dartdeck)\.main( |$)' >/dev/null; then
-        fehler "Bitte zuerst ApkStation und DartDeck schließen."
+        fehler "$(t "Bitte zuerst ApkStation und DartDeck schließen." "Please close ApkStation and DartDeck first.")"
     fi
 }
 
@@ -71,11 +73,11 @@ waydroid_aus() {
 
 quelle_pruefen() {
     local f
-    for f in app/dartdeck/{main.py,core.py,upd_helper.py,fenster.qml} app/THIRD_PARTY.txt LICENSE \
+    for f in app/dartdeck/{main.py,core.py,upd_helper.py,fenster.qml,sprachen/en.json} app/THIRD_PARTY.txt LICENSE \
              system/{dartdeck,dartdeck.desktop,dartdeck.svg,de.dartdeck.policy,umgebung.py,pakete.txt} \
              system/{start,tastatur}@dartdeck/{metadata.json,extension.js} android/{dartdeck_waydroid.cil,hwcomposer-korrektur.py} \
              android/overlay/$RC/dartdeck-video.rc; do
-        [ -s "$f" ] || fehler "In der Arbeitskopie fehlt $f."
+        [ -s "$f" ] || fehler "$(t "In der Arbeitskopie fehlt $f." "$f is missing from the package.")"
     done
 }
 
@@ -92,7 +94,7 @@ top = pathlib.Path(dartdeck.__file__).parent
 for f in sorted(top.rglob("*.py")):
     if f.name not in ("__init__.py", "__main__.py"):
         importlib.import_module(".".join(f.relative_to(top.parent).with_suffix("").parts))
-print(f"  DartDeck {dartdeck.__version__}: alle Module laden")
+print(f"  DartDeck {dartdeck.__version__}: OK")
 PY
     )
     if [[ $aufruf = neu || $aufruf = update ]]; then return; fi       # Waydroid und DartBridge kommen erst mit dem Assistenten
@@ -108,7 +110,7 @@ umgebung_gut() {
 # Andere Paketfassungen: daneben aufbauen und erst tauschen, wenn alles geladen ist
 umgebung_erneuern() {
     local n=$NEU/venv.neu
-    echo "  Lade neue Pakete aus dem Netz"
+    t "  Lade neue Pakete aus dem Netz" "  Downloading new packages"
     sudo rm -rf -- "${NEU:?}/venv.neu" "${NEU:?}/venv.alt"
     sudo python3 -I -m venv "$n"
     sudo "$n/bin/python" -I -m pip install --quiet --no-cache-dir --disable-pip-version-check \
@@ -126,7 +128,7 @@ umgebung() {
     if umgebung_gut; then
         # Umgebungen von vor 4.0 haben keine Liste, enthalten aber dieselben Fassungen
         if [ ! -e "$NEU/venv/pakete.txt" ]; then sudo install -m644 system/pakete.txt "$NEU/venv/pakete.txt"; fi
-        if cmp -s system/pakete.txt "$NEU/venv/pakete.txt"; then echo "  schon vorhanden"; else umgebung_erneuern; fi
+        if cmp -s system/pakete.txt "$NEU/venv/pakete.txt"; then t "  schon vorhanden" "  already present"; else umgebung_erneuern; fi
         return
     fi
     sudo rm -rf -- "${NEU:?}/venv"
@@ -138,7 +140,7 @@ umgebung() {
         rc=3
     fi
     if [ $rc = 3 ]; then
-        echo "  Lade die Pakete aus dem Netz"
+        t "  Lade die Pakete aus dem Netz" "  Downloading the packages"
         sudo rm -rf -- "${NEU:?}/venv"
         sudo python3 -I -m venv "$NEU/venv"
         sudo "$NEU/venv/bin/python" -I -m pip install --quiet --no-cache-dir --disable-pip-version-check \
@@ -149,7 +151,7 @@ umgebung() {
     sudo restorecon -R "$NEU/venv"
     sudo install -m644 system/pakete.txt "$NEU/venv/pakete.txt"
     sudo touch "$NEU/venv/vollstaendig"
-    umgebung_gut || fehler "Die neue Python-Umgebung funktioniert nicht."
+    umgebung_gut || fehler "$(t "Die neue Python-Umgebung funktioniert nicht." "The new Python environment does not work.")"
 }
 
 # Neue Fassung erst daneben ablegen und pruefen, dann tauschen
@@ -166,7 +168,7 @@ programm() {
     if [ -d "$NEU/app/dartdeck" ]; then
         if diff -rq -x __pycache__ "$NEU/app/dartdeck" "$NEU/app.neu/dartdeck" >/dev/null; then
             sudo rm -rf -- "${NEU:?}/app.neu"
-            echo "  Programmdateien sind schon aktuell"
+            t "  Programmdateien sind schon aktuell" "  Program files are already up to date"
             return
         fi
         b=$NEU/sicherung-$stamp
@@ -179,7 +181,7 @@ programm() {
     sudo rmdir "$NEU/app.neu"
     sudo restorecon -R "$NEU/app"
     [ -n "$b" ] || return 0
-    echo "  Alter Stand: $b"
+    t "  Alter Stand: $b" "  Previous version: $b"
     # Nur selbst angelegte Sicherungen loeschen, die letzten 3 bleiben
     find "$NEU" -mindepth 1 -maxdepth 1 -type d -name 'sicherung-*' -printf '%f\n' | sort -r |
         while IFS= read -r f; do
@@ -296,28 +298,28 @@ trap 'exit 130' INT TERM HUP
 case "$aufruf" in
 neu|update)
     quelle_pruefen
-    melde "Freigabe für Systemdateien"
+    melde "$(t "Freigabe für Systemdateien" "Permission for system files")"
     sudo mkdir -p "$NEU/app" "$NEU/bin"
-    melde "Python-Umgebung"
+    melde "$(t "Python-Umgebung" "Python environment")"
     umgebung
-    melde "Programmdateien und Startprobe"
+    melde "$(t "Programmdateien und Startprobe" "Program files and start test")"
     programm
-    melde "Startmenü"
+    melde "$(t "Startmenü" "Start menu")"
     system_eintraege
     sudo rm -rf -- "${NEU:?}/venv.alt"
-    echo "DartDeck ist installiert." ;;
+    t "DartDeck ist installiert." "DartDeck is installed." ;;
 umzug)
     quelle_pruefen
     waydroid_aus
-    melde "Freigabe für Systemdateien"
+    melde "$(t "Freigabe für Systemdateien" "Permission for system files")"
     sudo mkdir -p "$NEU/app" "$NEU/bin"
-    melde "Python-Umgebung"
+    melde "$(t "Python-Umgebung" "Python environment")"
     umgebung
-    melde "Programmdateien und Startprobe"
+    melde "$(t "Programmdateien und Startprobe" "Program files and start test")"
     programm
     melde "Einstellungen und App-Liste"
     daten
-    melde "Startmenü"
+    melde "$(t "Startmenü" "Start menu")"
     system_eintraege
     melde "SELinux-Modul"
     selinux_modul
@@ -330,7 +332,7 @@ umzug)
 dartdeck)
     quelle_pruefen
     umgebung_gut || fehler "DartDeck ist noch nicht eingerichtet. Zuerst: installieren.sh umzug"
-    melde "Programmdateien und Startprobe"
+    melde "$(t "Programmdateien und Startprobe" "Program files and start test")"
     programm
     melde "Startmenü und Symbol"
     system_eintraege

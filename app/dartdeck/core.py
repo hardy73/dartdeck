@@ -12,8 +12,8 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-DATA = Path(os.environ.get("DARTDECK_HOME")
-            or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "dartdeck")
+from .sprache import DATA, tr
+
 APKS, LOGS = DATA / "apks", DATA / "logs"
 HERE = Path(__file__).resolve().parent
 INSTALLED = Path(__file__).resolve().parent == Path("/opt/dartdeck/app/dartdeck")      # sonst Arbeitskopie
@@ -28,6 +28,10 @@ PORTALS = (("apkpure", "APKPure"), ("winudf", "APKPure"), ("apkcombo", "APKCombo
 
 class AppError(Exception):
     """Fehler mit einer Meldung, die der Benutzer lesen soll."""
+
+
+class Refused(AppError):
+    """Der Benutzer hat die Freigabe fuer den Root-Helfer abgelehnt."""
 
 
 class Cancelled(Exception):
@@ -49,10 +53,16 @@ class App:
 
 @dataclass
 class Config:
+    language: str = ""               # Schluessel aus sprache.LANGUAGES, "" = noch nie gewaehlt, dann wie Fedora
+    android_language: str = ""       # diese Sprache hat Android schon uebernommen
+    android_keyboard: str = ""       # ebenso seine Tastatur
+    dartbridge_language: str = ""    # ebenso DartBridge im eingebauten Browser
     bt_mode: str = "dartbridge"      # dartbridge | off
     dartbridge: str = "http://127.0.0.1:3190"
     fullscreen: bool = True          # Android-Apps im Vollbild
     window_full: bool = False        # DartDeck selbst im Vollbild
+    window_size: list = field(default_factory=list)        # letzte Groesse des Fensters [Breite, Hoehe]
+    window_max: bool = False         # Fenster war zuletzt maximiert
     autostart_set: bool = False      # Autostart wurde einmal eingeschaltet, ab dann entscheidet der Benutzer
     auto_update: bool = True         # neue Fassungen von DartDeck von selbst einspielen
     update_failed: dict = field(default_factory=dict)      # {"version", "time"} des letzten Fehlschlags
@@ -160,14 +170,14 @@ class Config:
             return ""
         origin = self.origins.get(app.package)
         if origin == "play":
-            return "Aus dem Google Play Store"
+            return tr("Aus dem Google Play Store")
         if not origin and not app.source:
-            return "Quelle noch nicht geprüft"
+            return tr("Quelle noch nicht geprüft")
         host = urllib.parse.urlsplit(app.source).hostname or "" if "://" in app.source else ""
         for part, name in PORTALS:
             if part in host:
-                return f"Von {name}"
-        return f"Von {host}" if host else "Aus einer Datei"
+                return tr("Von {name}", name=name)
+        return tr("Von {host}", host=host) if host else tr("Aus einer Datei")
 
     def sync(self, present, known, icons):
         """Liste an den Stand in Android anpassen: present {Paketname: Name}, known = Dart-Apps, icons = Ordner."""
@@ -196,11 +206,11 @@ def fetch(url, target, progress=lambda f: None, cancelled=lambda: False):
                 done += len(chunk)
                 progress(done / total if total else -1)
             if total and done != total:
-                raise AppError("Der Download wurde unterbrochen. Bitte noch einmal versuchen.")
+                raise AppError(tr("Der Download wurde unterbrochen. Bitte noch einmal versuchen."))
     except urllib.error.HTTPError as e:
-        raise AppError(f"Der Server antwortet mit Fehler {e.code}. Stimmt der Link noch?") from e
+        raise AppError(tr("Der Server antwortet mit Fehler {code}. Stimmt der Link noch?", code=e.code)) from e
     except (OSError, ValueError) as e:
-        raise AppError(f"Download fehlgeschlagen: {getattr(e, 'reason', e)}") from e
+        raise AppError(tr("Download fehlgeschlagen: {reason}", reason=getattr(e, 'reason', e))) from e
 
 
 def obtain(source, workdir, progress=lambda f: None, cancelled=lambda: False):
@@ -210,20 +220,20 @@ def obtain(source, workdir, progress=lambda f: None, cancelled=lambda: False):
     try:
         parts = urllib.parse.urlsplit(source)
     except ValueError as e:
-        raise AppError("Der Link ist ungültig.") from e
+        raise AppError(tr("Der Link ist ungültig.")) from e
     if parts.scheme in ("http", "https"):
         fetch(source, target, progress, cancelled)
     else:
         path = Path(urllib.parse.unquote(parts.path) if parts.scheme == "file" else source).expanduser()
         if not path.is_file():
-            raise AppError("Das ist weder ein Link (https://…) noch eine vorhandene Datei.")
+            raise AppError(tr("Das ist weder ein Link (https://…) noch eine vorhandene Datei."))
         shutil.copyfile(path, target)
     if not zipfile.is_zipfile(target):
         head = target.read_bytes()[:512].lower() if target.stat().st_size < 1 << 26 else b""
         if b"<html" in head or b"<!doctype" in head:
-            raise AppError("Der Link führt zu einer Webseite, nicht direkt zur APK-Datei.\n"
-                           "Lade die Datei im Browser herunter und wähle sie unter „Neue Apps“ über „Datei wählen …“ aus.")
-        raise AppError("Die Datei ist keine gültige APK.")
+            raise AppError(tr("Der Link führt zu einer Webseite, nicht direkt zur APK-Datei.\n"
+                           "Lade die Datei im Browser herunter und wähle sie unter „Neue Apps“ über „Datei wählen …“ aus."))
+        raise AppError(tr("Die Datei ist keine gültige APK."))
     return target
 
 
@@ -278,7 +288,7 @@ def analyse(path, workdir):
                     shutil.copyfileobj(src, dst)
                 (files if out.suffix == ".apk" else obbs).append(out)
             if not files:
-                raise AppError("In der Datei steckt keine Android-App.")
+                raise AppError(tr("In der Datei steckt keine Android-App."))
     base, splits = None, []
     for f in files:
         try:
@@ -287,29 +297,29 @@ def analyse(path, workdir):
                 raise ValueError
             manifest = apk.get_android_manifest_xml()
         except Exception as e:  # noqa: BLE001 - Parser wirft vieles
-            raise AppError("Die APK ist beschädigt oder kann nicht gelesen werden.") from e
+            raise AppError(tr("Die APK ist beschädigt oder kann nicht gelesen werden.")) from e
         if manifest.get("split"):
             splits.append(f)
         elif base is None:
             base = (f, apk, manifest)
     if base is None:
-        raise AppError("Dem Paket fehlt die Haupt-APK (nur Teilpakete gefunden).")
+        raise AppError(tr("Dem Paket fehlt die Haupt-APK (nur Teilpakete gefunden)."))
     f, apk, manifest = base
 
     abis = {s: native_abis(s) for s in [f, *splits]}
     have = set().union(*abis.values())
     best = next((a for a in ABI_RANK if a in have), None)
     if have and not best:
-        raise AppError("Die App unterstützt keinen passenden Prozessortyp: " + ", ".join(sorted(have)))
+        raise AppError(tr("Die App unterstützt keinen passenden Prozessortyp: ") + ", ".join(sorted(have)))
     splits = [s for s in splits if not abis[s] or best in abis[s]]
     if best in ("armeabi-v7a", "armeabi"):
-        raise AppError("Das ist eine reine 32-Bit-ARM-App. Die kann Waydroid nicht ausführen.")
+        raise AppError(tr("Das ist eine reine 32-Bit-ARM-App. Die kann Waydroid nicht ausführen."))
     try:
         min_sdk = int(apk.get_min_sdk_version() or 1)
     except ValueError:
         min_sdk = 1
     if min_sdk > ANDROID_API:
-        raise AppError(f"Die App braucht mindestens Android-API {min_sdk}, Waydroid bietet {ANDROID_API}.")
+        raise AppError(tr("Die App braucht mindestens Android-API {min_sdk}, Waydroid bietet {ANDROID_API}.", min_sdk=min_sdk, ANDROID_API=ANDROID_API))
 
     def quiet(fn, default):
         try:
@@ -320,7 +330,7 @@ def analyse(path, workdir):
     if not icon.startswith((b"\x89PNG", b"RIFF", b"\xff\xd8")):
         icon = b""
     if not re.fullmatch(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+", apk.packagename or ""):
-        raise AppError("Die APK enthält keinen gültigen Paketnamen.")
+        raise AppError(tr("Die APK enthält keinen gültigen Paketnamen."))
     return Package(apk.packagename, quiet(lambda: apk.application, apk.packagename),
                    [f, *splits], obbs, launcher_orientation(manifest), icon,
                    str(quiet(lambda: apk.version_name, "")))
@@ -338,11 +348,23 @@ def dartbridge(cfg, body=None, timeout=0.6):
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         if e.code in (404, 405):
-            return {"ok": False, "old": True, "error": "DartBridge ist zu alt und kann das Board noch nicht "
-                                                       "in Android einblenden. Bitte DartBridge aktualisieren."}
-        return {"ok": False, "error": f"DartBridge meldet Fehler {e.code}."}
+            return {"ok": False, "old": True, "error": tr("DartBridge ist zu alt und kann das Board noch nicht "
+                                                       "in Android einblenden. Bitte DartBridge aktualisieren.")}
+        return {"ok": False, "error": tr("DartBridge meldet Fehler {code}.", code=e.code)}
     except (OSError, ValueError):
         return None
+
+
+def dartbridge_language(cfg, code):
+    """DartBridge und ihre Displays umstellen; kennt sie die Sprache nicht oder laeuft sie nicht, bleibt alles."""
+    if code not in ("de", "en"):
+        return
+    req = urllib.request.Request(cfg.dartbridge.rstrip("/") + "/api/config", data=json.dumps({"lang": code}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5).close()
+    except (OSError, ValueError):
+        pass
 
 
 def save_diagnosis(extra=None):

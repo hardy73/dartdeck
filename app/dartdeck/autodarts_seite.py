@@ -5,6 +5,7 @@ from PySide6.QtCore import Signal
 
 from . import autodarts, browser, erweiterungen, finder, ui, waydroid
 from .core import AppError
+from .sprache import tr
 
 
 class Autodarts(ui.View):
@@ -33,38 +34,38 @@ class Autodarts(ui.View):
 
     # ------------------------------------------------------------ Karten
     def _play(self, lay):
-        lay.addWidget(ui.label("Spielen", "heading"))
-        self.state = ui.label("Wird geprüft …", wrap=True)
+        lay.addWidget(ui.label(tr("Spielen"), "heading"))
+        self.state = ui.label(tr("Wird geprüft …"), wrap=True)
         lay.addWidget(self.state)
         self.hint = ui.label("", "muted", wrap=True)
         lay.addWidget(self.hint)
-        self.b_play = ui.button("Autodarts öffnen", lambda: self.win.open_autodarts(), "primary")
+        self.b_play = ui.button(tr("Autodarts öffnen"), lambda: self.win.open_autodarts(), "primary")
         lay.addWidget(self.b_play)
-        self.b_board = ui.button("Board einrichten", self.open_board)
+        self.b_board = ui.button(tr("Board einrichten"), self.open_board)
         lay.addWidget(self.b_board)
 
     def _program(self, lay):
-        lay.addWidget(ui.label("Programm", "heading"))
+        lay.addWidget(ui.label(tr("Programm"), "heading"))
         self.program = ui.label("", "muted", wrap=True)
         lay.addWidget(self.program)
-        self.b_get = ui.button("Installieren", self.install, "primary")
+        self.b_get = ui.button(tr("Installieren"), self.install, "primary")
         lay.addWidget(self.b_get)
 
     def _extensions(self, lay):
-        lay.addWidget(ui.label("Browser-Erweiterungen", "heading", wrap=True))
+        lay.addWidget(ui.label(tr("Browser-Erweiterungen"), "heading", wrap=True))
         lay.addWidget(ui.label(
-            "Sie kommen aus dem Chrome Web Store von anderen Entwicklern und können mitlesen, was du auf der "
+            tr("Sie kommen aus dem Chrome Web Store von anderen Entwicklern und können mitlesen, was du auf der "
             "Spielseite tust. Der Browser hält sie aktuell. Sie gelten auch für Chromium außerhalb von DartDeck, dort "
-            "steht dann „Wird von deiner Organisation verwaltet“.", "muted", wrap=True))
+            "steht dann „Wird von deiner Organisation verwaltet“."), "muted", wrap=True))
         self.rows = {}
         for key, (title, text) in erweiterungen.TEXT.items():
             self.rows[key] = row = ui.SwitchRow(title, text, lambda on, k=key: self.switch(k, on))
             row.layout().setContentsMargins(0, 0, 0, 0)
             lay.addWidget(row)
-        self.b_plain = ui.button("Erweiterungen einstellen", self.open_plain)
+        self.b_plain = ui.button(tr("Erweiterungen einstellen"), self.open_plain)
         lay.addWidget(self.b_plain)
-        lay.addWidget(ui.label("Öffnet Autodarts in einem Browserfenster mit Leiste. Oben rechts findest du die "
-                               "Symbole der Erweiterungen.", "muted", wrap=True))
+        lay.addWidget(ui.label(tr("Öffnet Autodarts in einem Browserfenster mit Leiste. Oben rechts findest du die "
+                               "Symbole der Erweiterungen."), "muted", wrap=True))
 
     # ------------------------------------------------------------ Zustand
     def refresh(self):
@@ -108,23 +109,24 @@ class Autodarts(ui.View):
         self.b_board.setVisible(have)
         self.b_board.setEnabled(not self.busy)
         if not have:
-            lines, color = ["Wurferkennung nicht installiert"], ui.MUTED
-            hint = "Spielen geht auch ohne, dann gibst du die Würfe auf der Seite von Hand ein."
+            lines, color = [tr("Wurferkennung nicht installiert")], ui.MUTED
+            hint = tr("Spielen geht auch ohne, dann gibst du die Würfe auf der Seite von Hand ein.")
         elif s is None:
             return
         elif not s.running:
-            lines, hint, color = ["Autodarts läuft nicht"], "Ohne Autodarts werden keine Würfe erkannt.", ui.RED
+            lines, hint, color = [tr("Autodarts läuft nicht")], tr("Ohne Autodarts werden keine Würfe erkannt."), ui.RED
         else:
-            lines = ["Board angemeldet" if s.account else "Noch kein Board angemeldet",
-                     f"{s.cams} Kamera{'' if s.cams == 1 else 's'} eingerichtet" if s.cams else "Keine Kamera eingerichtet"]
+            lines = [tr("Board angemeldet") if s.account else tr("Noch kein Board angemeldet"),
+                     tr("Keine Kamera eingerichtet") if not s.cams else tr("1 Kamera eingerichtet") if s.cams == 1 else
+                     tr("{cams} Kameras eingerichtet", cams=s.cams)]
             color = ui.GREEN if s.account and s.cams else ui.AMBER
-            hint = ("Tippe auf „Board einrichten“. Im Fenster, das sich öffnet: oben rechts auf „Sign in“ anmelden, dann "
-                    "beim Kamerasymbol die Kameras auswählen." if color == ui.AMBER else "")
+            hint = (tr("Tippe auf „Board einrichten“. Im Fenster, das sich öffnet: oben rechts auf „Sign in“ anmelden, dann "
+                    "beim Kamerasymbol die Kameras auswählen.") if color == ui.AMBER else "")
             if s.source:
                 hint += ("\n" if hint else "") + (
-                    "DartBridge gibt die Würfe von Autodarts an die Android-Apps weiter." if s.source == "autodarts" else
-                    "DartBridge benutzt gerade ein Bluetooth-Board. Für Würfe von Autodarts dort die Quelle umstellen.")
-        self.b_board.setText("Board einrichten" if s is None or s.running else "Autodarts starten")
+                    tr("DartBridge gibt die Würfe von Autodarts an die Android-Apps weiter.") if s.source == "autodarts" else
+                    tr("DartBridge benutzt gerade ein Bluetooth-Board. Für Würfe von Autodarts dort die Quelle umstellen."))
+        self.b_board.setText(tr("Board einrichten") if s is None or s.running else tr("Autodarts starten"))
         self.state.setText("\n".join(f"●  {x}" for x in lines))
         self.state.setStyleSheet(f"color: {color}")
         self.hint.setText(hint)
@@ -134,7 +136,7 @@ class Autodarts(ui.View):
         if url := autodarts.board_url():
             return self.win.open_autodarts(url)
         self.b_board.setEnabled(False)
-        self.state.setText("●  Autodarts wird gestartet …")
+        self.state.setText(tr("●  Autodarts wird gestartet …"))
 
         def run():
             try:
@@ -160,21 +162,21 @@ class Autodarts(ui.View):
         have = autodarts.installed()
         newer = bool(have and self.have and self.new and finder.is_newer(self.new, self.have))
         if not self.working:
-            self.program.setText(f"Installiert{', Version ' + self.have if self.have else ''}"
-                                 + (f". Neu: Version {self.new}" if newer else ". Das ist die neueste." if
+            self.program.setText((tr("Installiert, Version {have}", have=self.have) if self.have else tr("Installiert"))
+                                 + (tr(". Neu: Version {new}", new=self.new) if newer else tr(". Das ist die neueste.") if
                                     self.have and self.new else "") if have else
-                                 "Automatische Wurferkennung. Sie läuft direkt auf diesem Rechner. Du brauchst dafür "
-                                 "Kameras am Board und ein Autodarts-Konto.")
+                                 tr("Automatische Wurferkennung. Sie läuft direkt auf diesem Rechner. Du brauchst dafür "
+                                 "Kameras am Board und ein Autodarts-Konto."))
         self.b_get.setVisible(newer or not have)
-        self.b_get.setText("Aktualisieren" if have else "Installieren")
+        self.b_get.setText(tr("Aktualisieren") if have else tr("Installieren"))
         self.b_get.setEnabled(not (self.working or self.busy))
 
     def install(self):
         have = autodarts.installed()
-        if not ui.ask(self.win, "Autodarts", "Autodarts jetzt aktualisieren?" if have else "Autodarts jetzt installieren?",
-                      "DartDeck lädt den offiziellen Installer von autodarts.sh und führt ihn aus. Autodarts läuft danach "
+        if not ui.ask(self.win, "Autodarts", tr("Autodarts jetzt aktualisieren?") if have else tr("Autodarts jetzt installieren?"),
+                      tr("DartDeck lädt den offiziellen Installer von autodarts.sh und führt ihn aus. Autodarts läuft danach "
                       "im Hintergrund und startet mit, wenn du dich am Rechner anmeldest. Deine Einstellungen in "
-                      "Autodarts bleiben erhalten.", "Aktualisieren" if have else "Installieren"):
+                      "Autodarts bleiben erhalten."), tr("Aktualisieren") if have else tr("Installieren")):
             return
         self.working = True
         self.show_program()
@@ -186,7 +188,7 @@ class Autodarts(ui.View):
             except AppError as e:
                 problem = str(e)
             except Exception as e:  # noqa: BLE001
-                problem = f"Unerwarteter Fehler: {type(e).__name__}: {e}"
+                problem = tr("Unerwarteter Fehler: {name}: {e}", name=type(e).__name__, e=e)
             self.emit(self.ended, problem)
         threading.Thread(target=run, daemon=False).start()
 
@@ -228,7 +230,7 @@ class Autodarts(ui.View):
             self.helper.close()
         self.show_extensions()             # zeigt, was wirklich gilt
         if problem:
-            ui.tell(self.win, "Browser-Erweiterungen", problem, True)
+            ui.tell(self.win, tr("Browser-Erweiterungen"), problem, True)
 
     def open_plain(self):
         self.win.open_autodarts(plain=True)

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from . import __version__, core, upd_helper, waydroid
 from .core import AppError
+from .sprache import CODE, tr
 
 EVERY = 12 * 3600                          # so oft nachsehen
 AGAIN = 600                                # nach einem Fehlschlag, etwa ohne Netz kurz nach dem Einschalten
@@ -28,11 +29,11 @@ def look():
         info = json.loads(upd_helper.get("dartdeck.json", 100_000))
         if upd_helper.key(info["version"]) <= upd_helper.key(__version__):
             return None
-        return Offer(info["version"], str(info.get("news", ""))[:1500])
+        return Offer(info["version"], str(info.get("news_" + CODE) or info.get("news", ""))[:1500])
     except (OSError, http.client.HTTPException) as e:
-        raise AppError("Die Updates sind gerade nicht erreichbar. Prüfe die Internetverbindung.") from e
+        raise AppError(tr("Die Updates sind gerade nicht erreichbar. Prüfe die Internetverbindung.")) from e
     except (ValueError, KeyError, TypeError) as e:
-        raise AppError("Die Angaben zum Update sind nicht lesbar.") from e
+        raise AppError(tr("Die Angaben zum Update sind nicht lesbar.")) from e
 
 
 def allowed(cfg, offer):
@@ -50,7 +51,7 @@ def previous():
 
 def go_back(cfg):
     """Zur aufgehobenen Fassung. Sie soll bleiben, deshalb sucht DartDeck danach nicht mehr von selbst nach Updates."""
-    problem = work("DartDeck wird zurückgesetzt", "back")
+    problem = work(tr("DartDeck wird zurückgesetzt"), "back")
     if not problem:
         cfg.auto_update = False
         cfg.save()
@@ -59,7 +60,7 @@ def go_back(cfg):
 
 def install(cfg, offer):
     """Neue Fassung einspielen. "" oder Fehlertext."""
-    problem = work("DartDeck wird aktualisiert", "update")
+    problem = work(tr("DartDeck wird aktualisiert"), "update")
     cfg.update_failed = {"version": offer.version, "time": time.time()} if problem else {}
     cfg.save()
     return problem
@@ -85,9 +86,9 @@ def work(title, command):
     box = QVBoxLayout(win)
     box.setContentsMargins(32, 28, 32, 28)
     box.addWidget(ui.label(title, "title"))
-    text = ui.label("Bitte den Rechner nicht ausschalten.", "muted", wrap=True)
+    text = ui.label(tr("Bitte den Rechner nicht ausschalten."), "muted", wrap=True)
     box.addWidget(text)
-    bridge.said.connect(lambda t: text.setText(t + " …\nBitte den Rechner nicht ausschalten."))
+    bridge.said.connect(lambda t: text.setText(t + tr(" …\nBitte den Rechner nicht ausschalten.")))
     bridge.done.connect(lambda t: (result.append(t), QApplication.exit()))
 
     def run():

@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import autodarts, bridge, core, erweiterungen, system
+from . import autodarts, bridge, core, erweiterungen, sprache, system
 from .sys_helper import CONF, PACKAGES, waydroid_config, IMAGE_TIME
+from .sprache import tr
 
 FILE = core.DATA / "einrichtung.json"
 
@@ -31,31 +32,38 @@ def _root(cmd, arg=None):
     return lambda helper, say: helper.ask(cmd, arg, say)
 
 
+def _language(helper, say):
+    if note := system.set_language(sprache.CODE, helper, say):
+        raise core.AppError(note)
+
+
 STEPS = (
     # zuerst: Bricht spaeter etwas ab, fragt der naechste Versuch nicht noch einmal
-    Step("passwordless", "Ohne Passwortabfragen", system.passwordless, _root("passwordless", True), "wahl",
-         "DartDeck fragt nie nach dem Passwort. Das gilt nur für DartDeck, andere Programme fragen weiterhin."),
-    Step("packages", "Programme installieren", lambda: system.installed(*PACKAGES), _root("packages"), "pflicht"),
-    Step("android", "Android mit Play Store einrichten", android_ready, _root("android"), "pflicht"),
-    Step("dartbridge", "DartBridge einrichten", bridge.ready, bridge.install, "pflicht"),
-    Step("performance", "Volle Leistung", system.performance, _root("performance", True), "empfohlen",
-         "Der Rechner spart keinen Strom, dafür laufen Apps und Wurferkennung flüssiger."),
-    Step("screen", "Bildschirm bleibt an", system.screen, lambda helper, say: system.set_screen(True), "empfohlen",
-         "Kein Abdunkeln, keine Sperre und kein Standby, während du spielst."),
-    Step("keyboard", "Bildschirmtastatur", system.keyboard, lambda helper, say: system.set_keyboard(True), "wahl",
-         "Tippst du mit dem Finger auf ein Textfeld, öffnet sich eine Tastatur. Nur sinnvoll mit einem Touchscreen."),
-    Step("network", "Schneller starten", system.network, _root("network", True), "empfohlen",
-         "Beim Einschalten wartet der Rechner nicht auf das Netzwerk."),
-    Step("video", "Videotreiber", system.video, _root("video"), "empfohlen",
-         "Der Grafikchip spielt Videos ab, nicht der Prozessor. Kommt aus der Paketquelle RPM Fusion."),
+    Step("passwordless", tr("Ohne Passwortabfragen"), system.passwordless, _root("passwordless", True), "wahl",
+         tr("DartDeck fragt nie nach dem Passwort. Das gilt nur für DartDeck, andere Programme fragen weiterhin.")),
+    Step("packages", tr("Programme installieren"), lambda: system.installed(*PACKAGES), _root("packages"), "pflicht"),
+    Step("language", tr("Sprache und Tastatur"), lambda: not sprache.chosen() or system.language_fits(sprache.CODE),
+         _language, "pflicht"),
+    Step("android", tr("Android mit Play Store einrichten"), android_ready, _root("android"), "pflicht"),
+    Step("dartbridge", tr("DartBridge einrichten"), bridge.ready, bridge.install, "pflicht"),
+    Step("performance", tr("Volle Leistung"), system.performance, _root("performance", True), "empfohlen",
+         tr("Der Rechner spart keinen Strom, dafür laufen Apps und Wurferkennung flüssiger.")),
+    Step("screen", tr("Bildschirm bleibt an"), system.screen, lambda helper, say: system.set_screen(True), "empfohlen",
+         tr("Kein Abdunkeln, keine Sperre und kein Standby, während du spielst.")),
+    Step("keyboard", tr("Bildschirmtastatur"), system.keyboard, lambda helper, say: system.set_keyboard(True), "wahl",
+         tr("Tippst du mit dem Finger auf ein Textfeld, öffnet sich eine Tastatur. Nur sinnvoll mit einem Touchscreen.")),
+    Step("network", tr("Schneller starten"), system.network, _root("network", True), "empfohlen",
+         tr("Beim Einschalten wartet der Rechner nicht auf das Netzwerk.")),
+    Step("video", tr("Videotreiber"), system.video, _root("video"), "empfohlen",
+         tr("Der Grafikchip spielt Videos ab, nicht der Prozessor. Kommt aus der Paketquelle RPM Fusion.")),
     Step("autodarts", "Autodarts", autodarts.installed, lambda helper, say: autodarts.install(say), "wahl",
-         "Automatische Wurferkennung mit Kameras. Nur sinnvoll, wenn du Kameras am Board hast."),
-    Step("extensions", "Browser-Erweiterungen für Autodarts", erweiterungen.all_active,
+         tr("Automatische Wurferkennung mit Kameras. Nur sinnvoll, wenn du Kameras am Board hast.")),
+    Step("extensions", tr("Browser-Erweiterungen für Autodarts"), erweiterungen.all_active,
          _root("extensions", dict.fromkeys(erweiterungen.EXTENSIONS, True)), "wahl",
-         "Stylus, Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
-         "und können mitlesen, was du auf der Spielseite tust."),
-    Step("autologin", "Automatische Anmeldung", system.autologin, _root("autologin", True), "wahl",
-         "Nach dem Einschalten ist der Rechner sofort spielbereit. Jeder, der ihn einschaltet, kommt an deine Daten."),
+         tr("Stylus, Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
+         "und können mitlesen, was du auf der Spielseite tust.")),
+    Step("autologin", tr("Automatische Anmeldung"), system.autologin, _root("autologin", True), "wahl",
+         tr("Nach dem Einschalten ist der Rechner sofort spielbereit. Jeder, der ihn einschaltet, kommt an deine Daten.")),
 )
 BY_KEY = {s.key: s for s in STEPS}
 
@@ -72,7 +80,7 @@ def ready():
 
 
 def load():
-    """{"phase": "auswahl" | "laeuft" | "play" | "fertig", "choice": [...], "only_darts": bool}"""
+    """{"phase": "auswahl" | "sprache" | "laeuft" | "play" | "fertig", "choice": [...], "only_darts": bool}"""
     try:
         data = json.loads(FILE.read_text())
         return {"phase": str(data["phase"]), "only_darts": bool(data["only_darts"]),

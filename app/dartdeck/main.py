@@ -7,13 +7,15 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, core, finder, scheibe, schritte, system, updates, waydroid
+from . import __version__, autodarts, core, finder, scheibe, schritte, sprache, system, updates, waydroid
 from .core import AppError
+from .sprache import tr
 
 
 def build_window(cfg):
     from PySide6.QtCore import QBuffer, QIODevice, Qt, QTimer, Signal
     from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut
+    from PySide6.QtQuickWidgets import QQuickWidget
     from PySide6.QtWidgets import QApplication, QBoxLayout, QButtonGroup, QStackedWidget, QWidget
 
     from . import ui
@@ -44,20 +46,26 @@ def build_window(cfg):
             super().__init__()
             self.setObjectName("root")
             self.setAttribute(Qt.WA_StyledBackground)
-            self.setWindowTitle("DartDeck")
+            self.setWindowTitle(f"DartDeck {__version__}")
             self.setMinimumSize(480, 400)      # kleiner Bildschirm mit „Sehr groß“; mehr verlangt sonst das Layout
-            self.resize(1180, 760)
+            self.resize(*self.last_size())
+            self.size_timer = QTimer(self, singleShot=True, interval=500)
+            self.size_timer.timeout.connect(self.keep_size)
             self.cfg = cfg
             self.session = None
             self.player = Player(self)     # ein Fenster fuer die ganze Laufzeit: Android zeichnet hinein
+            # Unsichtbarer Platzhalter: Kommt das erste Bauteil mit eigener Grafik (der Browser fuer DartBridge) erst
+            # spaeter dazu, baut Qt das ganze Fenster neu auf; es verschwaende kurz und kaeme woanders wieder.
+            QQuickWidget(self).hide()
             self.android = waydroid.Android(DISPLAY)
+            self.android.cfg = cfg
             self.browser = Browser(self)
             self.browser.closed.connect(self.on_browser)
             self.autodarts = core.App("autodarts", "Autodarts")       # Kachel, keine Android-App
             self.stopping = self.checking = False
             self.error = ""
             self.quit_after = False
-            self.after = ""                # nach dem Beenden: poweroff | reboot | update | back
+            self.after = ""                # nach dem Beenden: poweroff | reboot | restart | update | back
             self.offer = None              # updates.Offer
             self.asked_update = False      # der Benutzer hat das Update selbst gestartet
             self.seeking = False
@@ -72,9 +80,14 @@ def build_window(cfg):
             nav = self.nav = QBoxLayout(QBoxLayout.TopToBottom, side)
             nav.setContentsMargins(12, 16, 12, 16)
             nav.setSpacing(10)
+            self.logo = ui.logo(48)
+            head = QBoxLayout(QBoxLayout.TopToBottom)
+            head.setSpacing(4)
+            head.addWidget(self.logo)
             name = self.brand = ui.label("DartDeck", "brand")
             name.setAlignment(Qt.AlignCenter)
-            nav.addWidget(name)
+            head.addWidget(name)
+            nav.addLayout(head)
             self.pages, self.group, self.views = QStackedWidget(), QButtonGroup(self), {}
             self.back_key, self.back = None, QPixmap()
             self.painting, self.wall, self.paint_problem = threading.Lock(), None, ""
@@ -123,11 +136,13 @@ def build_window(cfg):
         def resizeEvent(self, e):
             """Hochkant liegt die Leiste unten, dort nimmt sie den Ansichten keine Breite weg."""
             super().resizeEvent(e)
+            self.size_timer.start()            # waehrend des Ziehens kommen viele Groessen
             tall = self.height() > self.width()
             self.frame.setDirection(QBoxLayout.BottomToTop if tall else QBoxLayout.LeftToRight)
             self.nav.setDirection(QBoxLayout.LeftToRight if tall else QBoxLayout.TopToBottom)
             small = self.width() < 860 if tall else self.height() < 760
             self.brand.setHidden(tall or self.height() < 640)
+            self.logo.setHidden(tall or self.height() < 740)
             self.nav.setSpacing(4 if small else 10)
             self.nav.setContentsMargins(*((6, 6, 6, 6) if small else (12, 16, 12, 16)))
             for b in self.group.buttons():
@@ -243,15 +258,36 @@ def build_window(cfg):
             if problem:
                 if problem != self.paint_problem:      # nicht bei jedem Versuch neu melden
                     self.paint_problem = problem
-                    ui.tell(self, "Hintergrund", problem, True)
+                    ui.tell(self, tr("Hintergrund"), problem, True)
             elif path != cfg.board_file:
                 cfg.board_file = path
                 cfg.save()
                 self.update()
 
+        def last_size(self):
+            """Groesse vom letzten Mal, aber nie groesser als der Bildschirm."""
+            try:
+                wide, high = (int(x) for x in cfg.window_size)
+            except (TypeError, ValueError):
+                wide, high = 1180, 760
+            room = QApplication.primaryScreen().availableSize()
+            return min(max(wide, 480), room.width()), min(max(high, 400), room.height())
+
+        def keep_size(self):
+            """Groesse des Fensters merken. Den Platz auf dem Bildschirm vergibt GNOME, den erfaehrt DartDeck nicht."""
+            if not self.isVisible() or self.isFullScreen() or self.isMinimized() or cfg.window_full:
+                return
+            big = self.isMaximized()
+            size = cfg.window_size if big else [self.width(), self.height()]
+            if (big, size) != (cfg.window_max, cfg.window_size):
+                cfg.window_max, cfg.window_size = big, size
+                cfg.save()
+
         def appear(self):
             if cfg.window_full:
                 self.showFullScreen()
+            elif cfg.window_max:
+                self.showMaximized()
             else:
                 self.showNormal()
 
@@ -321,8 +357,8 @@ def build_window(cfg):
                 return
             if not find():
                 self.show_state()              # die Kachel wieder freigeben
-                return ui.tell(self, "Autodarts", "Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
-                               "„Einstellungen → System → Einrichtung öffnen“.", True)
+                return ui.tell(self, "Autodarts", tr("Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
+                               "„Einstellungen → System → Einrichtung öffnen“."), True)
             self.browser.open(url, cfg.fullscreen, plain)
             self.show_state()
 
@@ -345,12 +381,15 @@ def build_window(cfg):
                 except OSError:
                     pass                       # beim naechsten Start noch einmal
             saved = schritte.load()
-            if saved["phase"] == "play":
+            if saved["phase"] == "sprache":        # im Assistenten wurde die Sprache gewechselt: dort weitermachen
+                schritte.save("fertig" if schritte.ready() else "", saved["choice"], saved["only_darts"])
+                self.setup()
+            elif saved["phase"] == "play":
                 schritte.save("fertig", saved["choice"], saved["only_darts"])
                 # nach einer erneuten Einrichtung ist bei Google schon alles fertig
                 if not cfg.play_ready() and ui.ask(
-                          self, "Einrichtung", "Der Rechner ist eingerichtet. Jetzt das Google-Konto anmelden und "
-                          "Dart-Apps installieren?", "Das geht später auch unter „Einstellungen“.", "Weiter", "Später"):
+                          self, tr("Einrichtung"), tr("Der Rechner ist eingerichtet. Jetzt das Google-Konto anmelden und "
+                          "Dart-Apps installieren?"), tr("Das geht später auch unter „Einstellungen“."), tr("Weiter"), tr("Später")):
                     self.waydroid()
             elif saved["phase"] == "laeuft" or not saved["phase"] and not schritte.ready():
                 self.setup()
@@ -360,8 +399,8 @@ def build_window(cfg):
             if self.busy():
                 return
             if self.android.running():
-                return ui.tell(self, "Einrichtung", "Bitte beende DartDeck und starte es neu.\n\nDie Einrichtung geht "
-                               "nur, solange Android nicht läuft.")
+                return ui.tell(self, tr("Einrichtung"), tr("Bitte beende DartDeck und starte es neu.\n\nDie Einrichtung geht "
+                               "nur, solange Android nicht läuft."))
             d = Einrichtung(self)
             d.restart.connect(lambda: self.leave_for("reboot"))
             d.finished.connect(lambda _: self.on_setup(d))
@@ -426,13 +465,13 @@ def build_window(cfg):
             d.open()                       # nur dieses Fenster sperren, Android bleibt bedienbar
 
         def switch(self, app):
-            if ui.ask(self, "Zum Play Store wechseln", f"{app.name} wirklich zum Google Play Store wechseln?",
-                      "DartDeck erledigt alles selbst: Meist genügt ein Update aus dem Play Store. Sonst wird die App "
+            if ui.ask(self, tr("Zum Play Store wechseln"), tr("{name} wirklich zum Google Play Store wechseln?", name=app.name),
+                      tr("DartDeck erledigt alles selbst: Meist genügt ein Update aus dem Play Store. Sonst wird die App "
                       "gesichert, entfernt und aus dem Play Store neu installiert. Klappt das nicht, kommt die bisherige "
                       "Version zurück.\n\n"
                       "Achtung: Die Daten der App sollen dabei erhalten bleiben, garantieren lässt sich das nicht. Im "
                       "schlimmsten Fall sind Einstellungen und Spielstände weg, die nur auf diesem Rechner liegen, und "
-                      "du musst dich in der App neu anmelden.", "Wechseln"):
+                      "du musst dich in der App neu anmelden."), tr("Wechseln")):
                 self.from_play(app.package, app.name)
 
         def install(self, app):
@@ -451,9 +490,9 @@ def build_window(cfg):
             self.on_assistent(0)
             problem = d.result_text
             if d.job.no_account:
-                problem += (" Der Assistent hilft dir jetzt bei der Anmeldung, danach kannst du es noch einmal "
-                            "versuchen.")
-            ui.tell(self, "Google Play Store", problem or f"{name} ist aus dem Google Play Store installiert.",
+                problem += (tr(" Der Assistent hilft dir jetzt bei der Anmeldung, danach kannst du es noch einmal "
+                            "versuchen."))
+            ui.tell(self, "Google Play Store", problem or tr("{name} ist aus dem Google Play Store installiert.", name=name),
                     bool(problem))
             if d.job.no_account:
                 self.waydroid()
@@ -483,7 +522,7 @@ def build_window(cfg):
             self.look_up()
 
         def remove(self, app):
-            if ui.ask(self, "App entfernen", f"{app.name} mit allen Daten entfernen?", "", "Entfernen", danger=True):
+            if ui.ask(self, tr("App entfernen"), tr("{name} mit allen Daten entfernen?", name=app.name), "", tr("Entfernen"), danger=True):
                 cfg.forget(app)
                 self.rebuild()
 
@@ -539,7 +578,7 @@ def build_window(cfg):
             data = QBuffer()
             data.open(QIODevice.WriteOnly)
             image.save(data, "PNG")
-            self.player.notify(f"Diagnose gespeichert: {core.save_diagnosis({'bild.png': bytes(data.data())})}")
+            self.player.notify(tr("Diagnose gespeichert: {path}", path=core.save_diagnosis({'bild.png': bytes(data.data())})))
 
         def on_question(self, title, text, yes_text, no_text):
             self.player.hide()             # die Frage soll nicht hinter dem Vollbild stecken
@@ -567,6 +606,7 @@ def build_window(cfg):
                 ui.tell(self, "DartDeck", self.error, True)
 
         def closeEvent(self, e):
+            self.keep_size()
             if self.session:               # erst App und Board abmelden
                 self.quit_after = True
                 self.session.stop()
@@ -604,6 +644,7 @@ def gui():
     from . import ui
     from .player import prepare_environment
     env = dict(os.environ)
+    sprache.environment()
     prepare_environment()
     qt = QApplication(sys.argv[:1])
     qt.setApplicationName("DartDeck")
@@ -616,7 +657,7 @@ def gui():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        ui.tell(None, "DartDeck", "DartDeck läuft bereits.")
+        ui.tell(None, "DartDeck", tr("DartDeck läuft bereits."))
         return 0
     cfg = core.Config.load()
     win = build_window(cfg)
@@ -625,14 +666,16 @@ def gui():
     code = qt.exec()
     if win.after == "back":
         if problem := updates.go_back(cfg):
-            ui.tell(None, "Alte Version", problem, True)
+            ui.tell(None, tr("Alte Version"), problem, True)
         updates.restart(env)
     if win.offer and (win.after == "update" or updates.allowed(cfg, win.offer)):
         problem = updates.install(cfg, win.offer)
         if problem and win.asked_update:
-            ui.tell(None, "Update", problem, True)
+            ui.tell(None, tr("Update"), problem, True)
         if win.after == "update":
             updates.restart(env)
+    if win.after == "restart":
+        updates.restart(env)
     if win.after:
         try:
             system.power(win.after)
@@ -646,8 +689,8 @@ def check():
     why = waydroid.problem()
     rows = [
         (not why, "Waydroid", why),
-        (bool(db and db["ok"] and db.get("waydroid")), "DartBridge mit Waydroid-Anschluss",
-         (db or {}).get("error") or ("bitte aktualisieren" if db else "läuft nicht (nur für das virtuelle Board nötig)")),
+        (bool(db and db["ok"] and db.get("waydroid")), tr("DartBridge mit Waydroid-Anschluss"),
+         (db or {}).get("error") or (tr("bitte aktualisieren") if db else tr("läuft nicht (nur für das virtuelle Board nötig)"))),
     ]
     for ok, name, hint in rows:
         print(f"  [{'OK' if ok else 'FEHLT'}] {name}{'' if ok else ' – ' + hint}")
@@ -655,14 +698,14 @@ def check():
 
 
 def main():
-    p = argparse.ArgumentParser(prog="dartdeck", description="Dart-Apps für Android in Waydroid")
-    p.add_argument("--check", action="store_true", help="Voraussetzungen prüfen")
-    p.add_argument("--diagnose", action="store_true", help="Protokolle zur Fehlersuche in eine Datei packen")
+    p = argparse.ArgumentParser(prog="dartdeck", description=tr("Dart-Apps für Android in Waydroid"))
+    p.add_argument("--check", action="store_true", help=tr("Voraussetzungen prüfen"))
+    p.add_argument("--diagnose", action="store_true", help=tr("Protokolle zur Fehlersuche in eine Datei packen"))
     p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args()
     try:
         if a.diagnose:
-            print("Gespeichert:", core.save_diagnosis())
+            print(tr("Gespeichert:"), core.save_diagnosis())
             return 0
         if a.check:
             return check()

@@ -3,8 +3,9 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from . import ui
+from .sprache import tr
 
-FORMATS = {"landscape": "Quer", "portrait": "Hoch"}
+FORMATS = {"landscape": tr("Quer"), "portrait": tr("Hoch")}
 JOINED = """
 QPushButton { border: 2px solid #263140; border-radius: 0; padding: 0 10px; min-height: 48px; }
 QPushButton:checked, QPushButton:focus { border-color: #4cc38a; }
@@ -16,14 +17,14 @@ QPushButton:checked:disabled { background: #24382f; color: #8fa399; border-color
 
 
 class Verwalten(ui.View):
-    title, icon = "Verwalten", "apps"
+    title, icon = tr("Verwalten"), "apps"
 
     def __init__(self, win):
-        super().__init__(win, "Apps verwalten")
+        super().__init__(win, tr("Apps verwalten"))
         self.locked, self.key, self.cards = False, None, []
-        self.store = ui.button("Play Store einrichten", lambda: self.win.waydroid())
+        self.store = ui.button(tr("Play Store einrichten"), lambda: self.win.waydroid())
         self.top.addWidget(self.store)
-        self.hint = ui.label("Erst die laufende App schließen, dann kannst du hier etwas ändern.", "muted", wrap=True)
+        self.hint = ui.label(tr("Erst die laufende App schließen, dann kannst du hier etwas ändern."), "muted", wrap=True)
         self.hint.hide()
         self.box.addWidget(self.hint)
         body = QWidget()
@@ -72,28 +73,28 @@ class Verwalten(ui.View):
         box = QVBoxLayout(f)
         box.setContentsMargins(28, 28, 28, 28)
         box.setSpacing(18)
-        box.addWidget(ui.label("Noch keine Apps", "heading"))
-        box.addWidget(ui.label("Hol dir zuerst eine Dart-App, dann kannst du sie hier verwalten.", "muted", wrap=True))
-        box.addWidget(ui.button("Neue Apps holen", lambda: self.win.go("neu"), "primary"), 0, Qt.AlignLeft)
+        box.addWidget(ui.label(tr("Noch keine Apps"), "heading"))
+        box.addWidget(ui.label(tr("Hol dir zuerst eine Dart-App, dann kannst du sie hier verwalten."), "muted", wrap=True))
+        box.addWidget(ui.button(tr("Neue Apps holen"), lambda: self.win.go("neu"), "primary"), 0, Qt.AlignLeft)
         return f
 
     def card(self, app):
         cfg = self.cfg
-        info = " · ".join(x for x in (app.version, cfg.origin(app)) if x) if app.installed else "Nicht installiert"
+        info = " · ".join(x for x in (app.version, cfg.origin(app)) if x) if app.installed else tr("Nicht installiert")
         # Umbruch auch nach Punkten: fehlt der Name, steht dort der lange Paketname
         name = ui.label(cfg.label(app).replace(".", ".\u200b"), "heading", wrap=True)
         f, box, _ = ui.app_card(ui.app_picture(app, 88), name, [ui.label(info, "muted", wrap=True)])
-        box.addWidget(ui.label("Bildformat", "muted"))
+        box.addWidget(ui.label(tr("Bildformat"), "muted"))
         box.addWidget(self.formats(app))
         row = QHBoxLayout()
         row.setSpacing(12)
         if not app.installed:
-            row.addWidget(ui.button("Installieren", lambda: self.win.install(app), "primary"), 1)
+            row.addWidget(ui.button(tr("Installieren"), lambda: self.win.install(app), "primary"), 1)
         elif cfg.can_switch(app):
-            row.addWidget(ui.button("Zum Play Store", lambda: self.win.switch(app)), 1)
+            row.addWidget(ui.button(tr("Zum Play Store"), lambda: self.win.switch(app)), 1)
         else:
             row.addStretch(1)
-        row.addWidget(ui.button("Entfernen", lambda: self.win.remove(app), "remove"))
+        row.addWidget(ui.button(tr("Entfernen"), lambda: self.win.remove(app), "remove"))
         box.addLayout(row)
         return f
 
@@ -110,7 +111,7 @@ class Verwalten(ui.View):
                                   ("portrait", FORMATS["portrait"], "last")):
             b = QPushButton(text)
             b.setObjectName(name)
-            b.setAccessibleName(f"Bildformat {text}")
+            b.setAccessibleName(tr("Bildformat {text}", text=text))
             b.setAutoDefault(False)
             b.setCheckable(True)
             b.setChecked(value == app.orientation)

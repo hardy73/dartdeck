@@ -1,11 +1,26 @@
 """Ansicht „DartBridge“: ihre Oberflaeche direkt im Hauptfenster."""
-from PySide6.QtCore import QLocale, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from . import core, ui
+from .sprache import CODE, tr
 
 REST = 60_000                              # so lange nach dem Verlassen bleibt die Seite geladen (ms)
+
+# Farben, Ecken und Raender wie in DartDeck; die Seite nutzt die ganze Breite statt hoechstens 1200 Punkte
+LOOK = """:root { --bg: %s; --card: #1a2029; --line: #2a3441; --text: #e8edf3; --mute: #9aa7b5; --acc: %s }
+header { padding: 16px 24px }
+body:not(.bdwin) main { max-width: none; padding: 16px 24px }
+@media (min-width: 1040px) { body:not(.bdwin) main { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+section { border-radius: 16px }
+button { background: #263140; border-radius: 10px }
+.slot { background: #263140 }
+input[type=text], input[type=number], select, textarea { background: #0b0e13; border-radius: 10px }
+body:not(.bdwin) .boardwrap:not(.big), body:not(.bdwin) .boardwrap:not(.big) #board { max-width: min(600px, max(380px, 62vh)) }
+::-webkit-scrollbar { width: 14px; height: 14px }
+::-webkit-scrollbar-thumb { background: #364252; border: 4px solid var(--bg); border-radius: 7px }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--bg) }""" % (ui.BACK, ui.GREEN)
 
 
 def engine():
@@ -35,7 +50,7 @@ class DartBridge(ui.View):
         for lab in (self.head, self.text):
             lab.setAlignment(Qt.AlignCenter)
             lay.addWidget(lab)
-        self.b_retry = ui.button("Noch einmal versuchen", lambda: self.load(), "primary")
+        self.b_retry = ui.button(tr("Noch einmal versuchen"), lambda: self.load(), "primary")
         lay.addWidget(self.b_retry, 0, Qt.AlignCenter)
         lay.addStretch()
         self.stack = QStackedWidget()
@@ -52,6 +67,13 @@ class DartBridge(ui.View):
 
     def resizeEvent(self, e):
         QWidget.resizeEvent(self, e)       # ohne die Raender der anderen Ansichten
+        self.fit()
+
+    def fit(self):
+        """So vergroessern, dass die Seite den Platz fuellt und ihre Schrift nie kleiner ist als die von DartDeck."""
+        if self.web:
+            wide, high = self.width(), self.height()
+            self.web.setZoomFactor(max(min(1.13, wide / 420), min(wide / 1240, high / 860)))
 
     def tell(self, head, text, retry=True):
         self.head.setText(head)
@@ -82,27 +104,35 @@ class DartBridge(ui.View):
         profile = web.QWebEngineProfile("dartbridge", self.web)        # merkt sich Sprache und Ansicht
         profile.setPersistentStoragePath(str(core.DATA / "dartbridge-browser"))
         profile.setCachePath(str(core.DATA / "dartbridge-browser/cache"))
-        profile.setHttpAcceptLanguage(",".join(QLocale.system().uiLanguages()))
+        profile.setHttpAcceptLanguage(CODE)
         page = Page(profile, self.web)
         page.setBackgroundColor(QColor(ui.BACK))
         page.newWindowRequested.connect(lambda r: outside(r.requestedUrl()))
         profile.downloadRequested.connect(self.save)
         page.loadFinished.connect(self.loaded)
         page.renderProcessTerminated.connect(lambda *_: self.loaded(False))
+        look = web.QWebEngineScript()
+        look.setName("dartdeck")
+        look.setInjectionPoint(web.QWebEngineScript.DocumentReady)
+        look.setWorldId(web.QWebEngineScript.ApplicationWorld)
+        look.setSourceCode("const s = document.createElement('style'); s.textContent = `" + LOOK + "`;"
+                           "document.head.append(s)")
+        page.scripts().insert(look)
         self.web.setPage(page)
+        self.fit()
         self.web.setContextMenuPolicy(Qt.NoContextMenu)
         self.stack.addWidget(self.web)
 
     def load(self, again=False):
         """again = still im Hintergrund, die Meldung bleibt so lange stehen."""
         if engine() is None:
-            self.tell("DartBridge", "Der eingebaute Browser fehlt. DartBridge öffnet sich deshalb in einem eigenen "
-                      "Fenster.", False)
+            self.tell("DartBridge", tr("Der eingebaute Browser fehlt. DartBridge öffnet sich deshalb in einem eigenen "
+                      "Fenster."), False)
             return QDesktopServices.openUrl(QUrl(self.cfg.dartbridge))
         if not self.web:
             self.build()
         if not again:
-            self.tell("DartBridge wird geladen …", "", False)
+            self.tell(tr("DartBridge wird geladen …"), "", False)
         self.live = True
         self.web.setUrl(QUrl(self.cfg.dartbridge))
 
@@ -110,11 +140,16 @@ class DartBridge(ui.View):
         if not self.live:
             return
         self.failed = not ok
+        if ok and self.cfg.language and self.cfg.dartbridge_language != self.cfg.language:
+            self.cfg.dartbridge_language = self.cfg.language
+            self.cfg.save()
+            if CODE in ("de", "en"):           # die Seite merkt es sich und laedt sich neu
+                self.web.page().runJavaScript(f"if (LANG !== '{CODE}') setLang('{CODE}')")
         if ok:
             self.stack.setCurrentWidget(self.web)
         else:
-            self.tell("DartBridge antwortet nicht", "Nach dem Einschalten dauert es einen Moment. Bleibt es dabei, "
-                      "öffne „Einstellungen → System → Einrichtung öffnen“.")
+            self.tell(tr("DartBridge antwortet nicht"), tr("Nach dem Einschalten dauert es einen Moment. Bleibt es dabei, "
+                      "öffne „Einstellungen → System → Einrichtung öffnen“."))
 
     def unload(self):
         """Die Seite zeigt laufend Neues an; im Hintergrund soll sie waehrend eines Spiels keine Leistung kosten."""
@@ -125,8 +160,8 @@ class DartBridge(ui.View):
     def save(self, item):
         folder = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
         item.setDownloadDirectory(folder)
-        item.isFinishedChanged.connect(lambda: ui.tell(self.win, "DartBridge", f"{item.downloadFileName()} "
-                                                       f"gespeichert\n\nDie Datei liegt in {folder}."))
+        item.isFinishedChanged.connect(lambda: ui.tell(self.win, "DartBridge", tr("{name} "
+                                                       "gespeichert\n\nDie Datei liegt in {folder}.", name=item.downloadFileName(), folder=folder)))
         item.accept()
 
     def shown(self):

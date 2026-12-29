@@ -9,10 +9,12 @@ import threading
 import time
 from pathlib import Path
 
-from .core import INSTALLED, LOGS, AppError, Cancelled
+from .core import INSTALLED, LOGS, AppError, Cancelled, Refused
+from .sprache import INFO, incoming, tr
 
 UNCERTIFIED = "https://www.google.com/android/uncertified/"
 SUBSURFACE = "persist.waydroid.use_subsurface"   # umgeht Abstuerze des Anzeigedienstes im Image vom Juli 2026
+LOCALE = "persist.sys.locale"
 BLUETOOTH_PORT = 6211                            # simulierter Funkchip in Waydroid (HCI)
 ICONS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "waydroid/data/icons"
 
@@ -20,9 +22,9 @@ ICONS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / 
 def problem():
     """Grund, warum Waydroid nicht benutzbar ist, sonst ''."""
     if not shutil.which("waydroid"):
-        return "Android ist noch nicht eingerichtet (Einstellungen → System → Einrichtung öffnen)."
+        return tr("Android ist noch nicht eingerichtet (Einstellungen → System → Einrichtung öffnen).")
     if not Path("/var/lib/waydroid/waydroid.cfg").exists():
-        return "Android ist noch nicht eingerichtet (Einstellungen → System → Einrichtung öffnen)."
+        return tr("Android ist noch nicht eingerichtet (Einstellungen → System → Einrichtung öffnen).")
     return ""
 
 
@@ -31,7 +33,7 @@ def tool(*args, timeout=30):
         p = subprocess.run(["waydroid", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=timeout, check=False)
     except subprocess.TimeoutExpired as e:
-        raise AppError("Waydroid antwortet nicht.") from e
+        raise AppError(tr("Waydroid antwortet nicht.")) from e
     return p.stdout.decode(errors="replace").strip()
 
 
@@ -50,6 +52,7 @@ class Android:
     def __init__(self, display):
         self.display, self.proc, self.density = display, None, 240
         self.lock = threading.Lock()
+        self.cfg = None                        # fuer die Sprache, siehe _wanted
 
     def running(self):
         return self.proc is not None and self.proc.poll() is None
@@ -69,10 +72,26 @@ class Android:
                 if status().get("Session") == "RUNNING":      # fremde oder nach einem Absturz verwaiste Sitzung
                     tool("session", "stop", timeout=60)
                 self._boot(cancelled)
-                if attempt or tool("prop", "get", SUBSURFACE).splitlines()[-1:] == ["true"]:
-                    return
-                tool("prop", "set", SUBSURFACE, "true")       # gilt erst nach einem Neustart
+                wrong = self._wrong()
+                if attempt or not wrong:
+                    break
+                for name, value in wrong.items():             # gilt erst nach einem Neustart
+                    tool("prop", "set", name, value)
                 self._stop()
+            if self.cfg and self.cfg.language:
+                self.cfg.android_language = self.cfg.language
+                self.cfg.save()
+
+    def _wrong(self):
+        """Eigenschaften von Android, die noch nicht stimmen. Die Sprache nur einmal nach jeder Umstellung in DartDeck:
+        Danach darf man sie in Android auch anders einstellen."""
+        want = {SUBSURFACE: "true"}
+        if self.cfg and self.cfg.language and self.cfg.android_language != self.cfg.language:
+            want[LOCALE] = INFO["android"]
+
+        def now(name):
+            return "".join(tool("prop", "get", name).splitlines()[-1:])
+        return {k: v for k, v in want.items() if (now(k) or (now("ro.product.locale") if k == LOCALE else "")) != v}
 
     def _boot(self, cancelled):
         LOGS.mkdir(parents=True, exist_ok=True)
@@ -89,10 +108,10 @@ class Android:
                 self._stop()
                 raise Cancelled
             if self.proc.poll() is not None:
-                raise AppError("Android ließ sich nicht starten:\n" + text[-500:])
+                raise AppError(tr("Android ließ sich nicht starten:\n") + text[-500:])
             if time.monotonic() > deadline:
                 self._stop()
-                raise AppError(f"Android ist nach {minutes} Minuten nicht hochgefahren.")
+                raise AppError(tr("Android ist nach {minutes} Minuten nicht hochgefahren.", minutes=minutes))
             time.sleep(0.3)
 
     def _stop(self):
@@ -123,8 +142,8 @@ class Android:
             with open(LOGS / "waydroid.log", "a") as log:
                 log.write(f"App-Liste leer: {out[-300:]!r}\n")
             time.sleep(1)
-        raise AppError("Android antwortet nicht auf die Frage nach den installierten Apps. "
-                       "Bitte DartDeck neu starten.")
+        raise AppError(tr("Android antwortet nicht auf die Frage nach den installierten Apps. "
+                       "Bitte DartDeck neu starten."))
 
     @staticmethod
     def launch(package):
@@ -172,7 +191,7 @@ class Helper:
                                      stderr=subprocess.DEVNULL, text=True)
         if not self.proc.stdout.readline():
             self.proc = None
-            raise AppError("Die Freigabe wurde abgelehnt. Ohne sie kann DartDeck diese Aufgabe nicht erledigen.")
+            raise Refused(tr("Die Freigabe wurde abgelehnt. Ohne sie kann DartDeck diese Aufgabe nicht erledigen."))
 
     def ask(self, cmd, arg=None, say=lambda text: None):
         """say(Text) erhaelt Zwischenstaende langer Aufgaben."""
@@ -182,20 +201,27 @@ class Helper:
                 self.proc.stdin.write(json.dumps({"cmd": cmd, "arg": arg}) + "\n")
                 self.proc.stdin.flush()
                 while "progress" in (answer := json.loads(self.proc.stdout.readline())):
-                    say(answer["progress"])
+                    say(incoming(answer["progress"]))
             except (OSError, ValueError) as e:         # leere Zeile = Helfer ist weg
                 self.proc = None
-                raise AppError("Die Verbindung zum Helfer von DartDeck ist abgebrochen.") from e
+                raise AppError(tr("Die Verbindung zum Helfer von DartDeck ist abgebrochen.")) from e
         if not answer.pop("ok"):
-            raise AppError(answer["error"])
+            raise AppError(incoming(answer["error"]))
         return answer
+
+    def language(self, cfg):
+        """Tastatur in Android einmal nach jeder Umstellung der Sprache anpassen; Android muss laufen."""
+        if cfg.language and cfg.android_keyboard != cfg.language:
+            self.ask("keyboard", INFO["android_keyboard"])
+            cfg.android_keyboard = cfg.language
+            cfg.save()
 
     def clean(self, packages, present, gone):
         """Vorgemerkte Apps entfernen, sonst gilt die alte App als schon installiert und verschwindet spaeter.
         present = Pakete in Android, gone(Paketname) meldet jede erledigte App."""
         for package in list(packages):
             if package in present and "Success" not in self.ask("uninstall", package)["out"]:
-                raise AppError("Die vorher entfernte App ließ sich in Android nicht löschen.")
+                raise AppError(tr("Die vorher entfernte App ließ sich in Android nicht löschen."))
             gone(package)
 
     def close(self):

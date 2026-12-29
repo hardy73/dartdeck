@@ -10,8 +10,9 @@ from . import finder, system, ui, waydroid
 from .core import AppError, Cancelled
 from .player import keyboard_layout
 from .wechsel import Wechsel
+from .sprache import tr
 
-STEPS = ("Android starten", "Google-Konto", "Gerät registrieren", "Apps laden")
+STEPS = (tr("Android starten"), tr("Google-Konto"), tr("Gerät registrieren"), tr("Apps laden"))
 
 
 def _label(text, name=""):
@@ -25,7 +26,7 @@ class Assistent(QDialog):
 
     def __init__(self, cfg, android, player, size, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Apps aus dem Play Store")
+        self.setWindowTitle(tr("Apps aus dem Play Store"))
         self.android, self.player, self.size_px = android, player, size
         width, height = ui.room(self)
         self.setMinimumSize(440, 340)
@@ -51,11 +52,11 @@ class Assistent(QDialog):
         box.addWidget(self.error)
         row = QHBoxLayout()
         row.setSpacing(16)
-        self.b_back = ui.button("Zurück", lambda: self.go(self.pages.currentIndex() - 1))
-        self.b_next = ui.button("Weiter", self.next, "primary")
+        self.b_back = ui.button(tr("Zurück"), lambda: self.go(self.pages.currentIndex() - 1))
+        self.b_next = ui.button(tr("Weiter"), self.next, "primary")
         row.addWidget(self.b_back)
         row.addStretch()
-        row.addWidget(ui.button("Schließen", self.reject))
+        row.addWidget(ui.button(tr("Schließen"), self.reject))
         row.addWidget(self.b_next)
         box.addLayout(row)
         for build in (self._page_start, self._page_account, self._page_device, self._page_apps):
@@ -72,13 +73,13 @@ class Assistent(QDialog):
 
     # ------------------------------------------------------------ Seiten
     def _page_start(self, lay):
-        lay.addWidget(_label("Der Assistent startet Android in Waydroid, hilft bei der Anmeldung bei Google und öffnet "
-                             "dann die Dart-Apps nacheinander im Play Store."))
-        lay.addWidget(_label("Android läuft in einem eigenen Fenster; mit Alt+Tab wechselst du hin und her."
+        lay.addWidget(_label(tr("Der Assistent startet Android in Waydroid, hilft bei der Anmeldung bei Google und öffnet "
+                             "dann die Dart-Apps nacheinander im Play Store.")))
+        lay.addWidget(_label(tr("Android läuft in einem eigenen Fenster; mit Alt+Tab wechselst du hin und her.")
                              + ("" if system.passwordless() else
-                                " Fedora fragt gleich einmal nach deinem Passwort: Der Assistent darf dann bis zum "
-                                "Schließen dieses Fensters Android steuern."), "muted"))
-        self.b_start = ui.button("Android starten", self.start, "primary")
+                                tr(" Fedora fragt gleich einmal nach deinem Passwort: Der Assistent darf dann bis zum "
+                                "Schließen dieses Fensters Android steuern.")), "muted"))
+        self.b_start = ui.button(tr("Android starten"), self.start, "primary")
         self.start_state = _label("")
         lay.addWidget(self.b_start, 0, Qt.AlignLeft)
         lay.addWidget(self.start_state)
@@ -87,15 +88,15 @@ class Assistent(QDialog):
     def _page_account(self, lay):
         self.account_text = _label("")
         lay.addWidget(self.account_text)
-        lay.addWidget(_label("E-Mail und Passwort gibst du nur im Android-Fenster direkt bei Google ein. "
-                             "DartDeck sieht sie nicht und erfährt nur, ob ein Konto da ist.", "muted"))
-        lay.addWidget(_label("Du kannst dein normales Konto nehmen. Bedenke aber: Das Android-Image stammt von einer "
+        lay.addWidget(_label(tr("E-Mail und Passwort gibst du nur im Android-Fenster direkt bei Google ein. "
+                             "DartDeck sieht sie nicht und erfährt nur, ob ein Konto da ist."), "muted"))
+        lay.addWidget(_label(tr("Du kannst dein normales Konto nehmen. Bedenke aber: Das Android-Image stammt von einer "
                              "freien Entwicklergruppe, nicht von Google, und eine Anmeldung gibt ihm Zugriff auf das "
-                             "ganze Konto. Mit einem Zweitkonto ist im Ernstfall weniger betroffen.", "muted"))
+                             "ganze Konto. Mit einem Zweitkonto ist im Ernstfall weniger betroffen."), "muted"))
         row = QHBoxLayout()
-        self.b_account = ui.button("Anmeldung öffnen", self.sign_in)
+        self.b_account = ui.button(tr("Anmeldung öffnen"), self.sign_in)
         row.addWidget(self.b_account)
-        row.addWidget(ui.button("Android-Fenster zeigen", self.show_android))
+        row.addWidget(ui.button(tr("Android-Fenster zeigen"), self.show_android))
         row.addStretch()
         lay.addLayout(row)
         self.account_state = _label("")
@@ -103,38 +104,38 @@ class Assistent(QDialog):
         lay.addStretch()
 
     def _page_device(self, lay):
-        lay.addWidget(_label("Google prüft, ob ein Gerät bekannt ist. Falls der Play Store „Gerät nicht zertifiziert“ "
+        lay.addWidget(_label(tr("Google prüft, ob ein Gerät bekannt ist. Falls der Play Store „Gerät nicht zertifiziert“ "
                              "meldet, trägst du dieses Android hier in deinem Google-Konto ein. Meldet er nichts, "
-                             "kannst du den Schritt überspringen."))
-        lay.addWidget(_label("1.  Knopf drücken: Die Gerätekennung wird kopiert, und Googles Seite öffnet sich im "
+                             "kannst du den Schritt überspringen.")))
+        lay.addWidget(_label(tr("1.  Knopf drücken: Die Gerätekennung wird kopiert, und Googles Seite öffnet sich im "
                              "Browser.\n2.  Dort mit demselben Google-Konto anmelden.\n3.  Kennung mit Strg+V "
                              "einfügen und auf „Registrieren“ klicken.\n4.  Hier auf „Play Store neu starten“ klicken. "
-                             "Es kann einige Minuten dauern, bis Google das Gerät kennt."))
-        self.id_text = _label("Gerätekennung: wird gelesen …")
+                             "Es kann einige Minuten dauern, bis Google das Gerät kennt.")))
+        self.id_text = _label(tr("Gerätekennung: wird gelesen …"))
         self.id_text.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.id_text)
         row = QHBoxLayout()
-        self.b_register = ui.button("Kennung kopieren und Seite öffnen", self.register, "primary")
+        self.b_register = ui.button(tr("Kennung kopieren und Seite öffnen"), self.register, "primary")
         row.addWidget(self.b_register)
-        row.addWidget(ui.button("Play Store neu starten", lambda: self.call(
-            "restart_play", then=lambda _: self.device_state.setText("Play Store neu gestartet."))))
+        row.addWidget(ui.button(tr("Play Store neu starten"), lambda: self.call(
+            "restart_play", then=lambda _: self.device_state.setText(tr("Play Store neu gestartet.")))))
         row.addStretch()
         lay.addLayout(row)
         self.device_state = _label("")
         lay.addWidget(self.device_state)
-        lay.addWidget(_label("Die Registrierung macht nur den Play Store nutzbar. Apps, die ein vom Hersteller "
-                             "geprüftes Gerät verlangen, können sich trotzdem weigern.", "muted"))
+        lay.addWidget(_label(tr("Die Registrierung macht nur den Play Store nutzbar. Apps, die ein vom Hersteller "
+                             "geprüftes Gerät verlangen, können sich trotzdem weigern."), "muted"))
         lay.addStretch()
 
     def _page_apps(self, lay):
-        self.ready = _label("✓  Google-Konto und Play Store sind schon eingerichtet, hier ist nichts mehr zu tun. "
-                            "Bei Bedarf kannst du unten fehlende Apps installieren.")
+        self.ready = _label(tr("✓  Google-Konto und Play Store sind schon eingerichtet, hier ist nichts mehr zu tun. "
+                            "Bei Bedarf kannst du unten fehlende Apps installieren."))
         self.ready.hide()
         lay.addWidget(self.ready)
-        lay.addWidget(_label("Ein Klick genügt: DartDeck bedient den Play Store selbst. Apps, die Google in deinem "
-                             "Land nicht anbietet, findest du im Hauptfenster unter „Neue Apps“."))
+        lay.addWidget(_label(tr("Ein Klick genügt: DartDeck bedient den Play Store selbst. Apps, die Google in deinem "
+                             "Land nicht anbietet, findest du im Hauptfenster unter „Neue Apps“.")))
         row = QHBoxLayout()
-        self.b_all = ui.button("Alle installieren", self.install_all, "primary")
+        self.b_all = ui.button(tr("Alle installieren"), self.install_all, "primary")
         row.addWidget(self.b_all)
         row.addStretch()
         lay.addLayout(row)
@@ -153,7 +154,7 @@ class Assistent(QDialog):
             except AppError as e:
                 text = str(e)
             except Exception as e:  # noqa: BLE001
-                text = f"Unerwarteter Fehler: {type(e).__name__}: {e}"
+                text = tr("Unerwarteter Fehler: {name}: {e}", name=type(e).__name__, e=e)
             else:
                 text = None
             if self.closing.is_set():
@@ -185,7 +186,7 @@ class Assistent(QDialog):
 
     def go(self, index):
         self.pages.setCurrentIndex(index)
-        self.step.setText(f"Schritt {index + 1} von {len(STEPS)}")
+        self.step.setText(tr("Schritt {number} von {count}", number=index + 1, count=len(STEPS)))
         self.head.setText(STEPS[index])
         self.error.hide()
         if index == 2 and not self.device_id:
@@ -202,7 +203,7 @@ class Assistent(QDialog):
     def start(self):
         self.b_start.setEnabled(False)
         self.error.hide()
-        self.start_state.setText("Android startet. Beim ersten Mal kann das ein paar Minuten dauern …")
+        self.start_state.setText(tr("Android startet. Beim ersten Mal kann das ein paar Minuten dauern …"))
         self.work(self.boot, self.started)
 
     def boot(self):
@@ -212,10 +213,11 @@ class Assistent(QDialog):
         while not state["boot"]:
             time.sleep(1)
             state = self.helper.ask("status")
+        self.helper.language(self.cfg)
         self.helper.ask("prepare", keyboard_layout()[0])
         if not state["play"]:
-            raise AppError("Dieses Waydroid-Image enthält keinen Play Store. Es muss mit Google-Diensten (GAPPS) "
-                           "eingerichtet sein.")
+            raise AppError(tr("Dieses Waydroid-Image enthält keinen Play Store. Es muss mit Google-Diensten (GAPPS) "
+                           "eingerichtet sein."))
         self.helper.clean(self.cfg.remove, self.helper.ask("status").get("apps", {}), self.cfg.removed)
         state = self.helper.ask("status")      # neu lesen: "prepare" hat die Ersteinrichtung beendet
         for _ in range(10):                    # kurz nach dem Start kennt Android seine Konten evtl. noch nicht
@@ -275,25 +277,25 @@ class Assistent(QDialog):
         s, index = self.state, self.pages.currentIndex()
         account = bool(s.get("accounts"))
         self.b_back.setVisible(index > 0)
-        self.b_next.setText(("Weiter", "Weiter", "Weiter", "Fertig")[index])
+        self.b_next.setText((tr("Weiter"), tr("Weiter"), tr("Weiter"), tr("Fertig"))[index])
         self.b_next.setEnabled(bool(s.get("boot")) and (index != 1 or account))
         if s.get("boot"):
-            self.start_state.setText("Android läuft.")
+            self.start_state.setText(tr("Android läuft."))
             self.b_start.setEnabled(False)
         self.account_text.setText(
-            "Gib im Android-Fenster dein Google-Konto ein. Alles andere an der Einrichtung hat DartDeck schon "
-            "erledigt. Sobald das Konto angemeldet ist, geht es hier von selbst weiter.")
+            tr("Gib im Android-Fenster dein Google-Konto ein. Alles andere an der Einrichtung hat DartDeck schon "
+            "erledigt. Sobald das Konto angemeldet ist, geht es hier von selbst weiter."))
         self.b_account.setEnabled(bool(s.get("boot")))
-        self.account_state.setText("✓  Google-Konto angemeldet" if account else "Warte auf die Anmeldung …")
+        self.account_state.setText(tr("✓  Google-Konto angemeldet") if account else tr("Warte auf die Anmeldung …"))
         apps = s.get("apps", {})
         for package, (name, state, button) in self.rows.items():
             offered = self.cfg.offered(package)
-            state.setText("✓  Aus dem Play Store installiert" if apps.get(package) else
-                          "Aus einer Datei installiert. Wechseln kannst du unter „Verwalten“."
+            state.setText(tr("✓  Aus dem Play Store installiert") if apps.get(package) else
+                          tr("Aus einer Datei installiert. Wechseln kannst du unter „Verwalten“.")
                           if package in apps and offered else
-                          "Aus einer Datei installiert, im Play Store für dein Land nicht verfügbar"
+                          tr("Aus einer Datei installiert, im Play Store für dein Land nicht verfügbar")
                           if package in apps else
-                          "Nicht installiert" if offered else "Im Play Store für dein Land nicht verfügbar")
+                          tr("Nicht installiert") if offered else tr("Im Play Store für dein Land nicht verfügbar"))
             button.setVisible(package not in apps and offered)
         self.b_all.setEnabled(bool(account and self.missing()))
 
@@ -301,14 +303,14 @@ class Assistent(QDialog):
     def show_id(self, answer):
         self.device_id = answer["id"]
         self.b_register.setEnabled(bool(self.device_id))
-        self.id_text.setText(f"Gerätekennung: {self.device_id}" if self.device_id else
-                             "Gerätekennung: noch keine vergeben. Bitte ein paar Minuten warten und mit „Zurück“ und "
-                             "„Weiter“ erneut versuchen.")
+        self.id_text.setText(tr("Gerätekennung: {device_id}", device_id=self.device_id) if self.device_id else
+                             tr("Gerätekennung: noch keine vergeben. Bitte ein paar Minuten warten und mit „Zurück“ und "
+                             "„Weiter“ erneut versuchen."))
 
     def register(self):
         QGuiApplication.clipboard().setText(self.device_id)
         QDesktopServices.openUrl(QUrl(waydroid.UNCERTIFIED))
-        self.device_state.setText("Kennung kopiert. Weiter im Browser.")
+        self.device_state.setText(tr("Kennung kopiert. Weiter im Browser."))
 
     # ------------------------------------------------------------ Apps
     def find_apps(self):
@@ -329,7 +331,7 @@ class Assistent(QDialog):
             state = _label("", "muted")
             text.addWidget(state)
             row.addLayout(text, 1)
-            button = ui.button("Installieren", lambda p=package, n=name: self.install([(p, n)]))
+            button = ui.button(tr("Installieren"), lambda p=package, n=name: self.install([(p, n)]))
             row.addWidget(button)
             self.list.addWidget(card)
             self.rows[package] = (name, state, button)

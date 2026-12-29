@@ -1,5 +1,7 @@
 # DartDeck
 
+[English](README.en.md)
+
 Macht aus einem Rechner mit Fedora Workstation einen Dartrechner: DartDeck richtet Android (Waydroid), DartBridge und auf
 Wunsch Autodarts ein und startet alles aus einer Oberfläche.
 
@@ -31,6 +33,15 @@ eins von neun festen Designs wählen und das Board auch als Hintergrundbild für
 DartDeck lässt sich ganz mit dem Finger bedienen. Unter „Einstellungen → Bildschirm und Touch“ gibt es eine
 Bildschirmtastatur, drei Größen für die Darstellung und das Drehen des Bildes, zum Beispiel für einen hochkant
 aufgehängten Bildschirm.
+
+## Sprache
+
+DartDeck spricht Deutsch und Englisch. Unter „Einstellungen → Sprache“ stellst du alles auf einmal um: DartDeck, Fedora,
+DartBridge, Android und die Tastatur. Fedora zeigt die neue Sprache nach einem Neustart des Rechners.
+
+Eine weitere Sprache braucht nur eine weitere Datei in [app/dartdeck/sprachen](app/dartdeck/sprachen), am einfachsten
+eine übersetzte Kopie von `en.json`. `werkzeug/sprachen.py` meldet fehlende Texte. Damit DartDeck den Play Store in dieser
+Sprache bedienen kann, gehören dessen Knöpfe außerdem in `LABELS` und `BLOCKED` in `wd_helper.py`.
 
 ## Updates
 

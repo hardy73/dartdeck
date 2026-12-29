@@ -26,6 +26,8 @@ import zipfile
 from pathlib import Path
 
 ANDROID = Path(__file__).resolve().parents[2] / "android"       # Dateien fuer Waydroid, neben app/
+LANGUAGES = Path(__file__).resolve().with_name("sprachen")
+LOCALE = Path("/etc/locale.conf")
 STATE = Path("/var/lib/dartdeck")
 CONF = Path("/etc/dartdeck")
 WAYDROID = Path("/var/lib/waydroid")
@@ -148,6 +150,27 @@ def packages(_):
         say("Paketlisten werden geladen")
         dnf("install", *need, must="Die Pakete ließen sich nicht installieren. Prüfe die Internetverbindung.")
         return {"fresh": True}
+    return {}
+
+
+def language(code):
+    """Sprache und Tastatur fuer den ganzen Rechner, also auch den Anmeldebildschirm, und Fedoras Uebersetzungen dazu."""
+    if not isinstance(code, str) or not re.fullmatch(r"[a-z]{2}", code) or not (LANGUAGES / f"{code}.json").is_file():
+        raise Problem("ungültiger Wert")
+    info = json.loads((LANGUAGES / f"{code}.json").read_text(encoding="utf-8"))
+    say("Sprache und Tastatur werden umgestellt")
+    try:
+        old = LOCALE.read_text().splitlines()
+    except OSError:
+        old = []
+    keep = [x.replace('"', "") for x in old if re.fullmatch(r'LC_(?!ALL|MESSAGES)[A-Z]+="?[\w.@-]+"?', x)]
+    run("localectl", "set-locale", "LANG=" + info["locale"], *keep, must="Die Sprache von Fedora ließ sich nicht umstellen.")
+    now = dict(re.findall(r"(?m)^\s*X11 (\w+): (\S+)$", run("localectl", "status")[1]))
+    run("localectl", "set-x11-keymap", info["keyboard"], now.get("Model", ""), "", now.get("Options", ""),
+        must="Die Tastatur ließ sich nicht umstellen.")
+    if need := missing(["langpacks-" + code]):
+        say("Übersetzungen von Fedora werden geladen")
+        dnf("install", *need, must="Die Übersetzungen von Fedora ließen sich nicht laden. Prüfe die Internetverbindung.")
     return {}
 
 
@@ -526,7 +549,7 @@ def extensions(wanted):
     return {}
 
 
-COMMANDS = {"packages": packages, "android": android, "dartbridge": dartbridge, "video": video,
+COMMANDS = {"packages": packages, "language": language, "android": android, "dartbridge": dartbridge, "video": video,
             "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin,
             "passwordless": passwordless, "extensions": extensions}
 

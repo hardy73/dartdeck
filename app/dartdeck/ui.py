@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QDialog, QFr
                                QScroller, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from . import core, waydroid
+from .sprache import tr
 
 TOUCH = 64                                 # Mindesthoehe von allem, was man antippt
 TIGHT = 620                                # Ansichten unter dieser Breite: schmalere Raender und Knoepfe
@@ -20,7 +21,7 @@ QDialog { background: #11151b; }
 QWidget#root { background: #0c0f14; }
 QWidget#nav { background: rgba(8, 10, 14, 225); }
 QLabel { color: #e8edf3; background: transparent; }
-QLabel#brand { font-size: 22px; font-weight: 700; color: #4cc38a; padding: 4px 0 10px 0; }
+QLabel#brand { font-size: 22px; font-weight: 700; color: #4cc38a; padding: 0 0 10px 0; }
 QLabel#title { font-size: 30px; font-weight: 600; }
 QLabel#heading { font-size: 20px; font-weight: 600; }
 QLabel#muted { color: #9aa7b5; }
@@ -86,8 +87,8 @@ class State:
     busy: bool = False                     # eine App laeuft oder startet: nichts anderes anbieten
     ending: bool = False
 
-    BOARD = {"ok": "Board bereit", "off": "Bluetooth aus", "old": "DartBridge braucht ein Update",
-             "bad": "DartBridge nicht bereit", "missing": "DartBridge läuft nicht"}
+    BOARD = {"ok": tr("Board bereit"), "off": tr("Bluetooth aus"), "old": tr("DartBridge braucht ein Update"),
+             "bad": tr("DartBridge nicht bereit"), "missing": tr("DartBridge läuft nicht")}
 
     @classmethod
     def read(cls, cfg, android):
@@ -112,7 +113,7 @@ class State:
 
     @property
     def android_text(self):
-        return self.problem or ("Android läuft" if self.android else "Android startet mit der ersten App")
+        return self.problem or (tr("Android läuft") if self.android else tr("Android startet mit der ersten App"))
 
 
 # ---------------------------------------------------------------- Elemente
@@ -166,7 +167,7 @@ class SwitchRow(QFrame):
         self.text = label(text, "muted", wrap=True)
         words.addWidget(self.text)
         row.addLayout(words, 1)
-        self.b = button("Aus", lambda: (self.set(self.b.isChecked()), changed(self.b.isChecked())))
+        self.b = button(tr("Aus"), lambda: (self.set(self.b.isChecked()), changed(self.b.isChecked())))
         self.b.setCheckable(True)
         self.b.setFixedWidth(110)
         self.b.setAccessibleName(title)
@@ -174,7 +175,7 @@ class SwitchRow(QFrame):
 
     def set(self, on, enabled=True):
         self.b.setChecked(on)
-        self.b.setText("An" if on else "Aus")
+        self.b.setText(tr("An") if on else tr("Aus"))
         self.b.setEnabled(enabled)
 
 
@@ -347,6 +348,45 @@ def app_picture(app, size):
     return pic
 
 
+def draw_logo(p, box, color, parts):
+    """Logo in einer Farbe: ein D mit Punkt, davor ein Balken (DartBridge, parts 1) oder drei Karten (DartDeck, 3)."""
+    p.save()
+    p.translate(box.topLeft())
+    p.scale(box.width() / 64, box.height() / 64)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(color))
+    if parts == 1:
+        p.drawRoundedRect(QRectF(8, 8, 9, 48), 1.5, 1.5)
+    else:
+        for y in (8, 25.5, 43):
+            p.drawRoundedRect(QRectF(6, y, 11, 13), 1.8, 1.8)
+    p.drawEllipse(QPointF(30, 32), 5.5, 5.5)
+    arc = QPainterPath(QPointF(23, 12.5))
+    arc.lineTo(30, 12.5)
+    arc.arcTo(QRectF(10.5, 12.5, 39, 39), 90, -180)
+    arc.lineTo(23, 51.5)
+    p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(QColor(color), 9, Qt.SolidLine, Qt.FlatCap))
+    p.drawPath(arc)
+    p.restore()
+
+
+def logo(size):
+    """Logo von DartDeck in Gruen, ohne den Rand der Vorlage: Der ist rechts breiter, das Logo saesse sonst zu weit links."""
+    pix = QPixmap(size * 3, size * 3)
+    pix.setDevicePixelRatio(3)
+    pix.fill(Qt.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    k = size / 48                          # die Zeichnung reicht von 6 bis 54 und von 8 bis 56
+    draw_logo(p, QRectF(-6 * k, -8 * k, 64 * k, 64 * k), GREEN, 3)
+    p.end()
+    pic = QLabel()
+    pic.setPixmap(pix)
+    pic.setAlignment(Qt.AlignCenter)
+    return pic
+
+
 def symbol(name, size=40):
     """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | plus | gear."""
     icon = QIcon()
@@ -361,13 +401,8 @@ def symbol(name, size=40):
         if name == "play":                 # Abspielen
             p.drawEllipse(QPointF(20, 20), 16, 16)
             p.drawPolygon([QPointF(16, 13), QPointF(27, 20), QPointF(16, 27)])
-        elif name == "bridge":             # Bogenbruecke
-            p.drawLine(4, 27, 36, 27)
-            p.drawLine(11, 10, 11, 32)
-            p.drawLine(29, 10, 29, 32)
-            for box, start, span in ((QRectF(11, 2, 18, 18), 180, 180), (QRectF(-7, 2, 18, 18), 270, 70),
-                                     (QRectF(29, 2, 18, 18), 200, 70)):
-                p.drawArc(box, start * 16, span * 16)
+        elif name == "bridge":             # Logo von DartBridge
+            draw_logo(p, QRectF(1.6, 1, 38, 38), color, 1)      # Zeichnung von 8 bis 54: so sitzt sie mittig
         elif name == "target":             # Dartscheibe
             for r in (16, 9):
                 p.drawEllipse(QPointF(20, 20), r, r)
@@ -455,7 +490,7 @@ class Message(QDialog):
         box.addLayout(row)
 
 
-def ask(parent, title, text, info="", yes="Ja", no="Abbrechen", danger=False):
+def ask(parent, title, text, info="", yes=tr("Ja"), no=tr("Abbrechen"), danger=False):
     """Rueckfrage; „Abbrechen“ ist vorgewaehlt. Ergebnis True nur bei Zustimmung."""
     return Message(parent, title, text, info, [(no, 0, ""), (yes, 1, "danger" if danger else "primary")]).exec() == 1
 

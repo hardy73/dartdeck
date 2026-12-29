@@ -10,6 +10,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 
 from .core import AppError
+from .sprache import TEXTS, tr
 
 DISPLAY = "dartdeck-0"                   # wie socketName in fenster.qml
 DENSITIES = (160, 180, 200, 220, 240, 280, 320, 400, 480)
@@ -89,13 +90,14 @@ class Player(QObject):
         self.busy = None                       # Dialog, der Android gerade fernsteuert
         self.engine.warnings.connect(lambda ws: self.problems.extend(w.toString() for w in ws))
         layout, variant = keyboard_layout()
-        self.engine.setInitialProperties({"keyboardLayout": layout, "keyboardVariant": variant})
+        self.engine.setInitialProperties({"keyboardLayout": layout, "keyboardVariant": variant, "words": TEXTS})
         self.engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name("fenster.qml"))))
         if not self.engine.rootObjects():
-            raise AppError("Das Android-Fenster lässt sich nicht öffnen:\n" + "\n".join(self.problems[-3:]))
+            raise AppError(tr("Das Android-Fenster lässt sich nicht öffnen:\n") + "\n".join(self.problems[-3:]))
         self.root = self.engine.rootObjects()[0]
         # property("window") kann PySide nicht umwandeln, die Fensterliste schon
-        self.window = next(w for w in QGuiApplication.topLevelWindows() if isinstance(w, QQuickWindow))
+        self.window = next(w for w in QGuiApplication.topLevelWindows() if isinstance(w, QQuickWindow)
+                           and any(i.objectName() == "scene" for i in w.contentItem().childItems()))
         self.fingers = Fingers(self.window)
         self.root.closeRequested.connect(self.close_requested)
         self.root.diagnoseRequested.connect(self.diagnose)
@@ -104,7 +106,7 @@ class Player(QObject):
     def open(self, title, size, fullscreen, screen, loading=True):
         self.window.setTitle(title)
         self.window.setScreen(screen)
-        for name, value in (("loading", loading), ("fraction", -1.0), ("text", "Startet"), ("notice", ""),
+        for name, value in (("loading", loading), ("fraction", -1.0), ("text", tr("Startet")), ("notice", ""),
                             ("fullscreen", fullscreen), ("android", QSize(*size))):
             self.root.setProperty(name, value)
         self.root.present()

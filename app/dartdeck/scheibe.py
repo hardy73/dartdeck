@@ -14,17 +14,18 @@ from PySide6.QtGui import (QColor, QFont, QImage, QPainter, QPainterPath, QPaint
                            QRawFont)
 
 from . import core
+from .sprache import tr
 
 DESIGNS = {                                # dieselben wie in DartBridge
-    "light": ("Light", "#0c0c0c", "#151515", "#e6d9bb", "#d3322b", "#1d9a4b", "#a9adb2", "#f2f2f2", "#8d9297"),
-    "dark": ("Dark", "#0b0b0b", "#111111", "#3b3b3d", "#e14a2c", "#1f9d57", "#6c7176", "#9a9ea3", "#73777c"),
-    "gold": ("Dark Gold", "#0b0b0b", "#111111", "#3b3b3d", "#e14a2c", "#1f9d57", "#d4af37", "#d4af37", "#d4af37"),
-    "ocean": ("Ocean", "#07121f", "#0f2a47", "#dfe7ee", "#1f6fd1", "#17b0b8", "#9db0c2", "#dfe7ee", "#7f96ad"),
-    "royal": ("Royal", "#0d0b08", "#17140f", "#c9a86a", "#8e1f2b", "#1f5a43", "#b08d4a", "#d4af37", "#a08a5c"),
-    "neon": ("Neon", "#08060f", "#120d22", "#2c2248", "#ff2e88", "#19d3c5", "#6a55a8", "#b79cff", "#8a78c0"),
-    "retro": ("Retro", "#2a1a12", "#3a2418", "#f0dcb4", "#c8502b", "#5f7f3a", "#c9b48c", "#f0dcb4", "#a58a68"),
-    "pink": ("Pink", "#1d0714", "#43102d", "#ffd9e8", "#ff4fa3", "#b01465", "#f0a9c8", "#ff8fc2", "#cf7ba4"),
-    "lime": ("Lime", "#07120b", "#0f3a22", "#f2cf2b", "#ffe45c", "#35a83b", "#c9d98a", "#f2cf2b", "#8fae57")}
+    "light": (tr("Light"), "#0c0c0c", "#151515", "#e6d9bb", "#d3322b", "#1d9a4b", "#a9adb2", "#f2f2f2", "#8d9297"),
+    "dark": (tr("Dark"), "#0b0b0b", "#111111", "#3b3b3d", "#e14a2c", "#1f9d57", "#6c7176", "#9a9ea3", "#73777c"),
+    "gold": (tr("Dark Gold"), "#0b0b0b", "#111111", "#3b3b3d", "#e14a2c", "#1f9d57", "#d4af37", "#d4af37", "#d4af37"),
+    "ocean": (tr("Ocean"), "#07121f", "#0f2a47", "#dfe7ee", "#1f6fd1", "#17b0b8", "#9db0c2", "#dfe7ee", "#7f96ad"),
+    "royal": (tr("Royal"), "#0d0b08", "#17140f", "#c9a86a", "#8e1f2b", "#1f5a43", "#b08d4a", "#d4af37", "#a08a5c"),
+    "neon": (tr("Neon"), "#08060f", "#120d22", "#2c2248", "#ff2e88", "#19d3c5", "#6a55a8", "#b79cff", "#8a78c0"),
+    "retro": (tr("Retro"), "#2a1a12", "#3a2418", "#f0dcb4", "#c8502b", "#5f7f3a", "#c9b48c", "#f0dcb4", "#a58a68"),
+    "pink": (tr("Pink"), "#1d0714", "#43102d", "#ffd9e8", "#ff4fa3", "#b01465", "#f0a9c8", "#ff8fc2", "#cf7ba4"),
+    "lime": (tr("Lime"), "#07120b", "#0f3a22", "#f2cf2b", "#ffe45c", "#35a83b", "#c9d98a", "#f2cf2b", "#8fae57")}
 PARTS = ("surround", "dark", "light", "red", "green", "wire", "ring", "print")
 REAL = {"#0c0c0c": "#141414", "#151515": "#1b1a18", "#e6d9bb": "#d8c596", "#d3322b": "#b52a22", "#1d9a4b": "#11723c",
         "#0b0b0b": "#131313", "#111111": "#181817"}      # Bildschirmfarbe -> Farbe von Sisal; sonst siehe real()
@@ -536,7 +537,7 @@ def desktop(board, width, height):
 def _store(img, path):
     tmp = path.with_suffix(".neu")
     if not img.save(str(tmp), "PNG" if path.suffix == ".png" else "JPG", -1 if path.suffix == ".png" else 90):
-        raise core.AppError("Das Hintergrundbild ließ sich nicht speichern.")
+        raise core.AppError(tr("Das Hintergrundbild ließ sich nicht speichern."))
     tmp.replace(path)
 
 

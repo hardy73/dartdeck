@@ -3,7 +3,10 @@
 H=$(dirname "$(dirname "$(readlink -f "$0")")")
 PY=$H/venv/bin/python
 if ! "$PY" -c 'import PySide6, pyaxmlparser' 2>/dev/null; then
-    msg="Nach einem Fedora-Upgrade muss DartDeck einmal neu eingerichtet werden: bitte den Installationsbefehl von DartDeck noch einmal ausführen"
+    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
+        de*) msg="Nach einem Fedora-Upgrade muss DartDeck einmal neu eingerichtet werden: bitte den Installationsbefehl von DartDeck noch einmal ausführen" ;;
+        *) msg="After a Fedora upgrade DartDeck has to be set up once more: please run the DartDeck install command again" ;;
+    esac
     echo "$msg" >&2
     command -v notify-send >/dev/null && notify-send -i dartdeck DartDeck "$msg"
     exit 1

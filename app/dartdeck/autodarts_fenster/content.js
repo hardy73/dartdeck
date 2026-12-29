@@ -1,5 +1,6 @@
 // Lasche am rechten Rand: erster Tipp zeigt "Beenden", erst der zweite schliesst (nicht aus Versehen im Spiel).
 (() => {
+  const WORDS = { de: ["Beenden", "Autodarts beenden"] }[navigator.language.slice(0, 2)] || ["Quit", "Quit Autodarts"];
   const host = document.createElement("div");
   host.id = "dartdeck-beenden";
   host.style.cssText = "all:initial;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:2147483647";
@@ -10,13 +11,13 @@
   let timer;
   const closed = () => {
     button.textContent = "✕";
-    button.setAttribute("aria-label", "Autodarts beenden");
+    button.setAttribute("aria-label", WORDS[1]);
     Object.assign(button.style, { width: "36px", padding: "0", background: "#263140", opacity: ".55" });
   };
   button.addEventListener("click", (e) => {
     e.stopPropagation();
     if (button.textContent !== "✕") return chrome.runtime.sendMessage("close");
-    button.textContent = "Beenden";
+    button.textContent = WORDS[0];
     Object.assign(button.style, { width: "auto", padding: "0 28px", background: "#a33a40", opacity: "1" });
     clearTimeout(timer);
     timer = setTimeout(closed, 4000);

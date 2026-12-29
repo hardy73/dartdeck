@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QHBoxLayout, QPushButto
                                QVBoxLayout, QWidget)
 
 from . import autodarts, ui
+from .sprache import tr
 
 # Darstellung: (Symbol, Mindestbreite, Rand, Abstand, Schriftgroesse, Zeilen fuer den Namen)
 MODES = {"big": (128, 210, 20, 16, 20, 2), "compact": (72, 120, 12, 12, 16, 2), "list": (64, 0, 14, 12, 22, 1)}
@@ -48,7 +49,7 @@ class Tile(QPushButton):
         self.line = QFontMetrics(self.type).height()
         self.picture = ui.app_picture(app, self.icon_size * 2).pixmap()      # doppelt: scharf auf HiDPI
         self.active = False                # diese App wurde gerade gestartet
-        self.setAccessibleName(f"{app.name} starten")
+        self.setAccessibleName(tr("{name} starten", name=app.name))
         self.setAutoDefault(False)
         self.setFocusPolicy(Qt.TabFocus)   # nach einem Tipp bleibt kein Rahmen stehen
 
@@ -276,24 +277,24 @@ class Grid(QWidget):
 
 
 class Spielen(ui.View):
-    title, icon = "Spielen", "play"
+    title, icon = tr("Spielen"), "play"
     dim = 1
 
     def __init__(self, win):
-        super().__init__(win, "Spielen")
+        super().__init__(win, tr("Spielen"))
         self.locked, self.look, self.editing, self.known = False, None, False, None
         self.modes, self.group = {}, QButtonGroup(self)
-        for mode, text in (("big", "Groß"), ("compact", "Kompakt"), ("list", "Liste")):
+        for mode, text in (("big", tr("Groß")), ("compact", tr("Kompakt")), ("list", tr("Liste"))):
             b = ui.button(text, lambda m=mode: self.win.set_tiles(m))
             b.setCheckable(True)
-            b.setAccessibleName(f"Darstellung {text}")
+            b.setAccessibleName(tr("Darstellung {text}", text=text))
             b.setFocusPolicy(Qt.TabFocus)
             b.setStyleSheet("QPushButton:focus { border: 2px solid #e8edf3; }"      # gruen heisst hier: ausgewaehlt
                             "QPushButton:checked:disabled { background: #1a3328; border: 2px solid #2f6b50; }")
             self.group.addButton(b)
             self.top.addWidget(b)
             self.modes[mode] = b
-        self.b_edit = ui.button("Anordnen", lambda: self.edit(True))
+        self.b_edit = ui.button(tr("Anordnen"), lambda: self.edit(True))
         self.b_edit.setFocusPolicy(Qt.TabFocus)
         self.top.addWidget(self.b_edit)
 
@@ -305,7 +306,7 @@ class Spielen(ui.View):
         bar.addWidget(self.tip, 1)
         aligns, self.aligns, self.align_group = QHBoxLayout(), {}, QButtonGroup(self)
         aligns.setSpacing(8)
-        for align, text in (("left", "Links"), ("center", "Mittig"), ("fill", "Ganze Breite")):
+        for align, text in (("left", tr("Links")), ("center", tr("Mittig")), ("fill", tr("Ganze Breite"))):
             b = ui.button(text, lambda a=align: self.set_align(a))
             b.setCheckable(True)
             self.align_group.addButton(b)
@@ -314,9 +315,9 @@ class Spielen(ui.View):
         bar.addLayout(aligns)
         ends = QHBoxLayout()
         ends.setSpacing(8)
-        self.b_reset = ui.button("Zurücksetzen", self.reset)
+        self.b_reset = ui.button(tr("Zurücksetzen"), self.reset)
         ends.addWidget(self.b_reset)
-        ends.addWidget(ui.button("Fertig", lambda: self.edit(False), "primary"))
+        ends.addWidget(ui.button(tr("Fertig"), lambda: self.edit(False), "primary"))
         bar.addLayout(ends)
         self.tools.hide()
         self.box.addWidget(self.tools)
@@ -335,12 +336,12 @@ class Spielen(ui.View):
         box = QVBoxLayout(empty)
         box.setSpacing(18)
         box.addStretch()
-        for lab in (ui.label("Noch keine App installiert", "title", wrap=True),
-                    ui.label("Hol dir deine erste Dart-App, danach startest du sie hier mit einem Tipp.", "muted",
+        for lab in (ui.label(tr("Noch keine App installiert"), "title", wrap=True),
+                    ui.label(tr("Hol dir deine erste Dart-App, danach startest du sie hier mit einem Tipp."), "muted",
                              wrap=True)):
             lab.setAlignment(Qt.AlignCenter)
             box.addWidget(lab)
-        self.fetch = ui.button("Neue Apps holen", lambda: self.win.go("neu"), "primary")
+        self.fetch = ui.button(tr("Neue Apps holen"), lambda: self.win.go("neu"), "primary")
         self.fetch.setStyleSheet("min-width: 280px; min-height: 84px; font-size: 22px;")
         box.addSpacing(8)
         box.addWidget(self.fetch, 0, Qt.AlignCenter)
@@ -377,8 +378,8 @@ class Spielen(ui.View):
         self.grid.align = saved.get("align") if saved.get("align") in self.aligns else "fill"
         self.aligns[self.grid.align].setChecked(True)
         self.b_reset.setEnabled(bool(saved))
-        self.tip.setText("Ziehe die Einträge in die gewünschte Reihenfolge." if self.grid.mode == "list" else
-                         "Ziehe die Kacheln dorthin, wo du sie haben willst. Lücken sind erlaubt.")
+        self.tip.setText(tr("Ziehe die Einträge in die gewünschte Reihenfolge.") if self.grid.mode == "list" else
+                         tr("Ziehe die Kacheln dorthin, wo du sie haben willst. Lücken sind erlaubt."))
 
     def keep(self):
         """cells von Apps, die gerade fehlen, bleiben gemerkt, solange ihr Feld frei ist."""
@@ -488,7 +489,7 @@ class Spielen(ui.View):
         for b in (*self.modes.values(), self.b_edit, self.fetch):
             b.setEnabled(not state.busy)
         if state.busy:
-            look = ((ui.AMBER, "App wird beendet …") if state.ending else (ui.GREEN, "App läuft")) + ("", False)
+            look = ((ui.AMBER, tr("App wird beendet …")) if state.ending else (ui.GREEN, tr("App läuft"))) + ("", False)
         else:
             look = (state.board_color, state.board_text, state.android_text, bool(state.problem))
         if look == self.look:

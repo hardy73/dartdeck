@@ -9,10 +9,11 @@ nimmt sie ohne Antwort nach 20 Sekunden zurueck.
 import json
 import subprocess
 import sys
+from .sprache import tr
 
 ZIEL = ("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig")
 DREHUNGEN = (0, 1, 2, 3)                       # Vierteldrehungen nach links, wie bei Wayland
-STUFEN = (("Normal", 1.0), ("Groß", 1.25), ("Sehr groß", 1.6))
+STUFEN = ((tr("Normal"), 1.0), (tr("Groß"), 1.25), (tr("Sehr groß"), 1.6))
 
 
 # ---------------------------------------------------------------- Teil mit gi (eigenes Programm)
@@ -58,7 +59,7 @@ def _setzen(want):
     for m in have:
         w = wish.get(m["connector"], m)
         if w["turn"] not in DREHUNGEN and w["turn"] != m["turn"] or min(abs(w["scale"] - s) for s in m["scales"]) > .01:
-            raise ValueError("Das kann der Bildschirm nicht.")
+            raise ValueError(tr("Das kann der Bildschirm nicht."))
         new[m["connector"]] = {**m, "turn": w["turn"], "scale": min(m["scales"], key=lambda s, w=w: abs(s - w["scale"]))}
     config = []
     for x, y, _, _, primary, members, _ in logical:
@@ -86,7 +87,7 @@ def _rufen(*args, data=None):
                            capture_output=True, timeout=20, check=False)
         return json.loads(p.stdout)["monitors"]
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as e:
-        raise AppError("Der Bildschirm ließ sich nicht umstellen.") from e
+        raise AppError(tr("Der Bildschirm ließ sich nicht umstellen.")) from e
 
 
 def lesen():

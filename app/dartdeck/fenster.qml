@@ -23,6 +23,10 @@ WaylandCompositor {
     property string keyboardLayout: ""              // leer = amerikanisch
     property string keyboardVariant: ""
 
+    property var words: ({})                        // Uebersetzungen {deutsch: ...}, siehe sprache.py
+
+    function tr(text) { return words[text] || text }
+
     signal closeRequested()
     signal diagnoseRequested()
     signal modeChanged(bool full)
@@ -228,27 +232,27 @@ WaylandCompositor {
                     spacing: 5
                     Text {
                         width: parent.width; wrapMode: Text.Wrap; color: "white"; font { pixelSize: 19; bold: true }
-                        text: root.handed ? "Du bedienst Android gerade selbst"
+                        text: root.handed ? root.tr("Du bedienst Android gerade selbst")
                                           : "Android wird ferngesteuert – bitte nichts anklicken"
                     }
                     Text {
                         width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                        color: "#e8edf3"; font.pixelSize: 16; text: root.handed ? "DartDeck wartet solange und macht danach von selbst weiter."
+                        color: "#e8edf3"; font.pixelSize: 16; text: root.handed ? root.tr("DartDeck wartet solange und macht danach von selbst weiter.")
                                           : root.remote
                     }
                     Text {
                         color: "#9aa7b5"; font.pixelSize: 14
-                        text: "Läuft seit " + Math.floor(panel.seconds / 60) + ":"
-                              + String(panel.seconds % 60).padStart(2, "0") + " Minuten"
+                        text: root.tr("Läuft seit {time} Minuten").replace("{time}", Math.floor(panel.seconds / 60) + ":"
+                              + String(panel.seconds % 60).padStart(2, "0"))
                     }
                 }
                 Column {
                     id: buttons
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
-                    PanelButton { visible: root.remoteHelp; text: root.handed ? "Wieder sperren" : "Selbst bedienen"
+                    PanelButton { visible: root.remoteHelp; text: root.handed ? root.tr("Wieder sperren") : root.tr("Selbst bedienen")
                         onClicked: root.handed = !root.handed }
-                    PanelButton { text: "Abbrechen"; onClicked: root.closeRequested() }
+                    PanelButton { text: root.tr("Abbrechen"); onClicked: root.closeRequested() }
                 }
             }
         }
@@ -307,10 +311,10 @@ WaylandCompositor {
         Row {
             anchors { right: parent.right; top: parent.top; margins: 16 }
             spacing: 16
-            RoundButton { kind: "back"; tip: "Zurück"; visible: !root.loading && !root.locked; onClicked: root.back() }
+            RoundButton { kind: "back"; tip: root.tr("Zurück"); visible: !root.loading && !root.locked; onClicked: root.back() }
             RoundButton { kind: root.fullscreen ? "window" : "full"
-                tip: root.fullscreen ? "Fenstermodus (F11)" : "Vollbild (F11)"; onClicked: root.toggle() }
-            RoundButton { kind: "close"; tip: "App schließen (Strg+Q)"; visible: root.fullscreen
+                tip: root.fullscreen ? root.tr("Fenstermodus (F11)") : root.tr("Vollbild (F11)"); onClicked: root.toggle() }
+            RoundButton { kind: "close"; tip: root.tr("App schließen (Strg+Q)"); visible: root.fullscreen
                 onClicked: root.closeRequested() }
         }
     }

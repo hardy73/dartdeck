@@ -73,16 +73,28 @@ def uninstall(value):
 IME = "com.android.inputmethod.latin/.LatinIME"
 
 
-def keyboard(language):
+def keyboard(language, always=False):
     """Sprache der Android-Tastatur setzen: danach richtet sich auch die Belegung der echten Tastatur."""
-    if not isinstance(language, str) or not re.fullmatch(r"[a-z]{2}", language) or language == "us":
+    if not isinstance(language, str) or not re.fullmatch(r"[a-z]{2}(_[A-Z]{2})?", language) or language == "us":
         return
-    if android("settings", "get", "secure", "enabled_input_methods") != IME:
+    have = android("settings", "get", "secure", "enabled_input_methods")
+    if have != IME and not always:
         return                                 # schon eingestellt, auch vom Benutzer selbst
     m = re.search(rf"mSubtypeId=(-?\d+) mSubtypeLocale={language} ", android("dumpsys", "input_method"))
     if m:
-        android("settings", "put", "secure", "enabled_input_methods", f"{IME};{m[1]}")
+        # Tastatur;Sprache;Sprache:andere Tastatur – was schon da ist, bleibt waehlbar
+        rows = [x.split(";") for x in have.split(":") if x and x != "null"]
+        old = next((x[1:] for x in rows if x[0] == IME), [])
+        new = [[IME, m[1], *(x for x in old if x != m[1])], *(x for x in rows if x[0] != IME)]
+        android("settings", "put", "secure", "enabled_input_methods", ":".join(";".join(x) for x in new))
+        android("settings", "put", "secure", "default_input_method", IME)
         android("settings", "put", "secure", "selected_input_method_subtype", m[1])
+
+
+def set_keyboard(language):
+    """Nach dem Umstellen der Sprache in DartDeck."""
+    keyboard(language, True)
+    return {}
 
 
 WIZARD = "com.google.android.setupwizard"
@@ -299,7 +311,7 @@ def restore_all():
             restore(name)
 
 
-COMMANDS = {"repaint": repaint, "prepare": prepare, "install": install, "status": status,
+COMMANDS = {"repaint": repaint, "prepare": prepare, "keyboard": set_keyboard, "install": install, "status": status,
             "device_id": device_id, "add_account": add_account, "play": play,
             "restart_play": restart_play, "uninstall": uninstall, "rights": rights, "play_fresh": play_fresh,
             "play_look": play_look,

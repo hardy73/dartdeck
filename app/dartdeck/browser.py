@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
 from . import core
+from .sprache import tr
 
 PROFILE = core.DATA / "autodarts-browser"
 EXTENSION = Path(__file__).with_name("autodarts_fenster")      # Knopf zum Beenden: im Vollbild gibt es sonst keinen
@@ -67,7 +68,7 @@ class Browser(QObject):
 
     def on_error(self, error):
         if error == QProcess.FailedToStart:    # sonst folgt "finished"
-            self.closed.emit("Das Fenster für Autodarts ließ sich nicht öffnen.")
+            self.closed.emit(tr("Das Fenster für Autodarts ließ sich nicht öffnen."))
 
     def stop(self):
         self.proc.terminate()
