@@ -1,0 +1,42 @@
+DartDeck benutzt diese Bibliotheken; sie liegen unverändert in der
+Python-Umgebung (/opt/dartdeck/venv), die Lizenztexte jeweils daneben im Ordner <Paket>.dist-info:
+
+PySide6 Essentials, shiboken6 (Qt for Python)   LGPL-3.0-only (wahlweise GPL)  https://code.qt.io/cgit/pyside/pyside-setup.git
+apksearch                                       MIT           https://github.com/AbhiTheModder/apksearch
+pyaxmlparser                                    Apache-2.0    https://github.com/appknox/pyaxmlparser
+requests                                        Apache-2.0    https://github.com/psf/requests
+beautifulsoup4                                  MIT           https://www.crummy.com/software/BeautifulSoup/bs4/
+soupsieve                                       MIT           https://github.com/facelessuser/soupsieve
+lxml                                            BSD-3-Clause  https://lxml.de/
+click                                           BSD-3-Clause  https://github.com/pallets/click/
+idna                                            BSD-3-Clause  https://github.com/kjd/idna
+asn1crypto                                      MIT           https://github.com/wbond/asn1crypto
+charset-normalizer                              MIT           https://github.com/jawah/charset_normalizer
+urllib3                                         MIT           https://github.com/urllib3/urllib3
+certifi                                         MPL-2.0       https://github.com/certifi/python-certifi
+typing_extensions                               PSF-2.0       https://github.com/python/typing_extensions
+
+Die Einrichtung von Autodarts und des Rechners (Leistung, Bildschirm, Anmeldung, Videotreiber) folgt SUIT, die
+GNOME-Erweiterung start@dartdeck ist daraus übernommen: https://github.com/IteraThor/SUIT
+
+MIT License
+
+Copyright (c) 2026 IteraThor
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

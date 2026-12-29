@@ -1,0 +1,12 @@
+#!/bin/bash
+# Startet DartDeck. Liegt in /opt/dartdeck/bin, /usr/local/bin/dartdeck verweist darauf.
+H=$(dirname "$(dirname "$(readlink -f "$0")")")
+PY=$H/venv/bin/python
+if ! "$PY" -c 'import PySide6, pyaxmlparser' 2>/dev/null; then
+    msg="Nach einem Fedora-Upgrade muss DartDeck einmal neu eingerichtet werden: bitte den Installationsbefehl von DartDeck noch einmal ausführen"
+    echo "$msg" >&2
+    command -v notify-send >/dev/null && notify-send -i dartdeck DartDeck "$msg"
+    exit 1
+fi
+export PYTHONPATH=$H/app
+exec "$PY" -m dartdeck.main "$@"

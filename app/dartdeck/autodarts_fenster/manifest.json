@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "DartDeck",
+  "version": "1.0",
+  "description": "Knopf zum Beenden im Autodarts-Fenster von DartDeck",
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_end" }]
+}

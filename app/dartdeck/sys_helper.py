@@ -1,0 +1,420 @@
+#!/usr/bin/python3 -I
+"""Root-Helfer fuer die Einrichtung des Rechners und die Schalter unter „System“; laeuft per pkexec.
+
+Er kennt nur die festen Befehle unten: eine JSON-Zeile je Anfrage auf stdin. Lange Aufgaben melden zwischendurch
+{"progress": Text}, die letzte Zeile hat "ok". Aus Anfragen kommen nur Ja/Nein-Werte, nie Pfade, Pakete oder
+Befehle: Mit der Freigabe ohne Passwort darf jedes Programm des Benutzers diesen Helfer rufen.
+Nur Standardbibliothek. Leistung, Anmeldung und Videotreiber folgen SUIT (MIT, Copyright (c) 2026 IteraThor).
+"""
+import hashlib
+import http.client
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ANDROID = Path(__file__).resolve().parents[2] / "android"       # Dateien fuer Waydroid, neben app/
+STATE = Path("/var/lib/dartdeck")
+CONF = Path("/etc/dartdeck")
+WAYDROID = Path("/var/lib/waydroid")
+PREINSTALLED = Path("/etc/waydroid-extra/images")               # hier sucht Waydroid mitgelieferte Images
+IMAGE = "20260717"                                              # das einzige mit DartDeck erprobte Image
+IMAGE_TIME = "1784256682"                                       # dasselbe Image, wenn Waydroid es selbst geladen hat
+SOURCE = "https://sourceforge.net/projects/waydroid-atv/files/images/"
+FILES = (("system.img", "system/waydroid_x86_64/lineage-23.2-20260717-GAPPS-waydroid_x86_64-system.zip", 1401642604,
+          "f64a746f2ec50417ebb363ad1da1104d5cc71bb39d89ff21a264b5cacaeb006a"),
+         ("vendor.img", "vendor/waydroid_x86_64/lineage-23.2-20260717-MAINLINE-waydroid_x86_64-vendor.zip", 210854104,
+          "28dfbd0e423dff6d5c7d2e34e15011fbaf4865da769d9923b84656d87e9f4d3c"))
+# Waydroid, Browser fuer Autodarts; ab python3.14: fuer DartBridge, deren Pakete mit Python 3.15 noch nicht laufen
+PACKAGES = ("waydroid", "chromium", "container-selinux", "tuned", "bluez", "python3.14", "python3.14-devel",
+            "dbus-devel", "gcc", "kernel-headers")
+RULE = Path("/etc/polkit-1/rules.d/49-dartdeck.rules")
+GDM = Path("/etc/gdm/custom.conf")
+GPU_RULE = Path("/etc/udev/rules.d/90-dartdeck-gpu.rules")
+GPU_RULE_SUIT = Path("/etc/udev/rules.d/90-suit-gpu-clock.rules")
+BLUEZ = Path("/etc/bluetooth/main.conf")
+UNIT = Path("/etc/systemd/system/dartbridge.service")
+UNIT_TEXT = """[Unit]
+Description=DartBridge (Autodarts -> Darts-Apps)
+After=network-online.target bluetooth.target
+
+[Service]
+User={user}
+WorkingDirectory={home}/dartbridge
+ExecStart={home}/dartbridge/.venv/bin/python -m dartbridge
+Restart=always
+# Erlaubt die zusätzliche Bluetooth-Werbung (Kernel-MGMT-API)
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+class Problem(Exception):
+    """Fehler mit einer Meldung fuer den Benutzer."""
+
+
+def say(text):
+    print(json.dumps({"progress": text}), flush=True)
+
+
+def caller():
+    """Wer den Helfer gerufen hat; steht auch in Dateien, deshalb streng geprueft."""
+    entry = pwd.getpwuid(int(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or 0))
+    if entry.pw_uid < 1000 or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", entry.pw_name) \
+            or not re.fullmatch(r"/[A-Za-z0-9_./-]+", entry.pw_dir):
+        raise Problem("Für diesen Benutzer kann DartDeck den Rechner nicht einrichten.")
+    return entry
+
+
+def yes(value):
+    if not isinstance(value, bool):
+        raise Problem("ungültiger Wert")
+    return value
+
+
+def log(text):
+    STATE.mkdir(mode=0o755, parents=True, exist_ok=True)
+    with open(STATE / "einrichtung.log", "a") as f:
+        f.write(text.rstrip() + "\n")
+
+
+def run(*args, timeout=120, line=None, must=""):
+    """Befehl ausfuehren und protokollieren. line(Zeile) sieht die Ausgabe mit; must = Fehlertext, wenn er scheitert."""
+    log(f"--- {time.strftime('%F %T')} {' '.join(args)}")
+    out, end = [], time.monotonic() + timeout
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "HOME": "/root"}
+    with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                          errors="replace", env=env) as p:
+        for text in p.stdout:
+            out.append(text)
+            log(text)
+            if line:
+                line(text)
+            if time.monotonic() > end:
+                p.kill()
+    if p.returncode and must:
+        raise Problem(f"{must}\n\n{''.join(out).strip()[-400:]}")
+    return p.returncode, "".join(out)
+
+
+def write(path, text, mode=0o644):
+    """Datei in einem Zug ersetzen."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".dartdeck-neu")
+    tmp.write_text(text)
+    tmp.chmod(mode)
+    tmp.replace(path)
+    run("restorecon", str(path))
+
+
+# ---------------------------------------------------------------- Pakete
+def dnf_line(text):
+    """dnf meldet je Paket "[ 3/57] Installing …"."""
+    if m := re.match(r"\[\s*(\d+)/(\d+)\]\s+(\S+)", text):
+        what = {"Installing": "Installiere", "Upgrading": "Aktualisiere", "Verify": "Prüfe",
+                "Prepare": "Bereite vor"}.get(m[3], "Lade")
+        say(f"{what} Paket {m[1]} von {m[2]}")
+
+
+def dnf(*args, must):
+    run("dnf", "-y", *args, timeout=3600, line=dnf_line, must=must)
+
+
+def missing(names):
+    return [n for n in names if run("rpm", "-q", n)[0]]
+
+
+def packages(_):
+    if need := missing(PACKAGES):
+        say("Paketlisten werden geladen")
+        dnf("install", *need, must="Die Pakete ließen sich nicht installieren. Prüfe die Internetverbindung.")
+        return {"fresh": True}
+    return {}
+
+
+def video_swaps():
+    """[(Paket von Fedora, Ersatz von RPM Fusion)] fuer die Grafikchips in diesem Rechner."""
+    known = {"0x8086": ("libva-intel-media-driver", "intel-media-driver"),
+             "0x1002": ("mesa-va-drivers", "mesa-va-drivers-freeworld")}
+    vendors = {f.read_text().strip() for f in Path("/sys/class/drm").glob("card[0-9]*/device/vendor")}
+    return [known[v] for v in sorted(vendors) if v in known]
+
+
+def video(_):
+    swaps = [(old, new) for old, new in video_swaps() if missing([new])]
+    if not swaps:
+        return {}
+    release = run("rpm", "-E", "%fedora")[1].strip()
+    if not release.isdigit():
+        raise Problem("Die Fedora-Version ist nicht erkennbar.")
+    if need := missing(["rpmfusion-free-release", "rpmfusion-nonfree-release"]):
+        say("Paketquelle RPM Fusion wird eingerichtet")
+        dnf("install", *(f"https://mirrors.rpmfusion.org/{n.split('-')[1]}/fedora/{n}-{release}.noarch.rpm"
+                         for n in need), must="RPM Fusion ist nicht erreichbar.")
+    for old, new in swaps:
+        args = ("install", new) if missing([old]) else ("swap", old, new)
+        dnf(*args, "--allowerasing", must="Der Videotreiber ließ sich nicht installieren.")
+    return {"fresh": True}
+
+
+# ---------------------------------------------------------------- Android
+def waydroid_config():
+    """Abschnitt [waydroid] aus waydroid.cfg."""
+    try:
+        text = (WAYDROID / "waydroid.cfg").read_text()
+    except OSError:
+        return {}
+    return dict(re.findall(r"(?m)^(\w+) *= *(.*)$", text.split("[properties]")[0]))
+
+
+def ours():
+    """Ist genau das erprobte Image da: von DartDeck geladen oder frueher von Waydroid selbst?"""
+    try:
+        mark = (STATE / "image").read_text().strip()
+    except OSError:
+        mark = ""
+    return (mark == IMAGE or waydroid_config().get("system_datetime") == IMAGE_TIME) \
+        and all((WAYDROID / "images" / name).is_file() for name, *_ in FILES)
+
+
+def download(url, path, size, sha):
+    """Laden mit Fortsetzen nach Abbruechen; ohne passende Pruefsumme bleibt nichts liegen."""
+    part, tries, last = path.with_name(path.name + ".teil"), 0, 0.0
+    while (have := part.stat().st_size if part.exists() else 0) < size:
+        req = urllib.request.Request(url, headers={"User-Agent": "DartDeck", "Range": f"bytes={have}-"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r, open(part, "ab") as f:
+                if have and r.status != 206:           # Server kann nicht fortsetzen
+                    f.truncate(have := 0)
+                while data := r.read(1 << 20):
+                    f.write(data)
+                    have, tries = have + len(data), 0
+                    if have > size:
+                        break
+                    if time.monotonic() - last > .5:
+                        last = time.monotonic()
+                        say(f"{have >> 20} von {size >> 20} MB geladen")
+        except (OSError, http.client.HTTPException) as e:
+            log(f"Download: {e}")
+        if part.exists() and part.stat().st_size >= size:
+            break
+        tries += 1
+        if tries > 8:
+            raise Problem("Android ließ sich nicht laden. Prüfe die Internetverbindung; beim nächsten Versuch geht es "
+                          "an derselben Stelle weiter.")
+        time.sleep(3)
+    say("Prüfsumme wird geprüft")
+    with open(part, "rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != sha:
+            part.unlink()
+            raise Problem("Die geladene Android-Datei ist beschädigt. Bitte noch einmal versuchen.")
+    part.rename(path)
+
+
+def fetch_image():
+    if shutil.disk_usage("/var/lib").free < 8 << 30:
+        raise Problem("Für Android sind mindestens 8 GB freier Speicherplatz nötig.")
+    load, images = STATE / "laden", WAYDROID / "images"
+    load.mkdir(parents=True, exist_ok=True)
+    write(STATE / "image", "unfertig\n")        # ab hier gehoert der Ordner images uns, auch nach einem Abbruch
+    images.mkdir(parents=True, exist_ok=True)
+    for name, path, size, sha in FILES:
+        archive = load / path.rpartition("/")[2]
+        if not archive.exists():
+            download(SOURCE + path + "/download", archive, size, sha)
+        say("Android wird entpackt")
+        tmp = images / (name + ".teil")
+        with zipfile.ZipFile(archive) as z, z.open(name) as src, open(tmp, "wb") as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+        tmp.replace(images / name)
+    write(STATE / "image", IMAGE + "\n")
+    shutil.rmtree(load)
+
+
+def overlay():
+    """Unsere Dateien ueber das Image legen: Bluetooth LE, Videoformat, korrigierte Bildausgabe."""
+    top = WAYDROID / "overlay"
+    for src in sorted((ANDROID / "overlay").rglob("*")):
+        if src.is_file():
+            dst = top / src.relative_to(ANDROID / "overlay")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            dst.chmod(0o644)
+    lib, tmp = top / "vendor/lib64/hw/hwcomposer.waydroid.so", STATE / "hwcomposer.so"
+    run("debugfs", "-R", f"dump /lib64/hw/hwcomposer.waydroid.so {tmp}", str(WAYDROID / "images/vendor.img"))
+    lib.parent.mkdir(parents=True, exist_ok=True)
+    run("/usr/bin/python3", "-I", str(ANDROID / "hwcomposer-korrektur.py"), str(tmp), str(lib),
+        must="Die Bildausgabe von Android ließ sich nicht anpassen.")
+    lib.chmod(0o644)
+    tmp.unlink()
+    run("restorecon", "-R", str(top))
+
+
+def android(_):
+    if missing(["waydroid"]):
+        raise Problem("Waydroid ist nicht installiert.")
+    if re.search(r"Session:\s*RUNNING", run("waydroid", "status")[1]):
+        raise Problem("Android läuft noch. Bitte beende es zuerst.")
+    if not ours():
+        if not (STATE / "image").exists() and (
+                (WAYDROID / "images/system.img").exists() or waydroid_config().get("system_datetime", "0") != "0"):
+            raise Problem("Waydroid ist auf diesem Rechner schon mit einem anderen Android eingerichtet. DartDeck "
+                          "ändert daran nichts, weil deine Apps und Daten darin verloren gehen könnten.")
+        fetch_image()
+    if not (WAYDROID / "waydroid.cfg").exists() or not (WAYDROID / "rootfs").is_dir():
+        # Als mitgeliefertes Image eintragen: Dann laedt Waydroid nichts Neueres, das noch nicht erprobt ist.
+        # Die Dateien selbst bleiben im Ordner von Waydroid, nur dort passen die SELinux-Kennungen.
+        if not PREINSTALLED.exists():
+            PREINSTALLED.parent.mkdir(parents=True, exist_ok=True)
+            PREINSTALLED.symlink_to(WAYDROID / "images")
+        run("restorecon", "-R", str(WAYDROID))
+        say("Android wird eingerichtet")
+        run("systemctl", "stop", "waydroid-container.service")
+        run("waydroid", "init", timeout=600, must="Waydroid ließ sich nicht einrichten.")
+        if not (WAYDROID / "rootfs").is_dir():
+            raise Problem("Waydroid ließ sich nicht einrichten.")
+    say("Anpassungen für Dart-Apps werden eingespielt")
+    overlay()
+    if not re.search(r"(?m)^dartdeck_waydroid\b", run("semodule", "-l")[1]):
+        run("semodule", "-i", str(ANDROID / "dartdeck_waydroid.cil"), timeout=300,
+            must="Die SELinux-Regel für Android ließ sich nicht laden.")
+    run("systemctl", "enable", "waydroid-container.service")
+    run("systemctl", "restart", "waydroid-container.service", must="Der Waydroid-Dienst startet nicht.")
+    write(CONF / "android", IMAGE + "\n")
+    return {}
+
+
+# ---------------------------------------------------------------- DartBridge
+def bluez_text(text):
+    """Ohne diese Rueckfragen von BlueZ verbinden sich Dart-Apps beim ersten Versuch (wie tools/bluez-tuning.sh)."""
+    for section, key in (("General", "ReverseServiceDiscovery"), ("GATT", "Client")):
+        value = f"{key} = false"
+        if re.search(rf"(?m)^{key} *= *false", text):
+            continue
+        if re.search(rf"(?m)^#? *{key} *=", text):
+            text = re.sub(rf"(?m)^#? *{key} *=.*$", value, text, count=1)
+        elif re.search(rf"(?m)^\[{section}\]", text):
+            text = re.sub(rf"(?m)^\[{section}\].*$", rf"\g<0>\n{value}", text, count=1)
+        else:
+            text += f"\n[{section}]\n{value}\n"
+    return text
+
+
+def dartbridge(_):
+    """Dienst fuer DartBridge im Benutzerordner; die Dateien selbst legt DartDeck ohne root ab."""
+    user = caller()
+    if BLUEZ.exists() and (new := bluez_text(old := BLUEZ.read_text())) != old:
+        backup = BLUEZ.with_name("main.conf.dartbridge.bak")
+        if not backup.exists():
+            shutil.copy2(BLUEZ, backup)
+        write(BLUEZ, new, BLUEZ.stat().st_mode & 0o777)
+        run("systemctl", "try-restart", "bluetooth.service")
+    run("systemctl", "enable", "--now", "bluetooth.service")
+    text = UNIT_TEXT.format(user=user.pw_name, home=user.pw_dir.rstrip("/"))
+    if not UNIT.exists() or f"User={user.pw_name}\n" not in UNIT.read_text():
+        write(UNIT, text)
+    run("systemctl", "daemon-reload")
+    run("systemctl", "enable", "dartbridge.service")
+    run("systemctl", "restart", "dartbridge.service", must="DartBridge startet nicht.")
+    return {}
+
+
+# ---------------------------------------------------------------- Schalter
+def performance(on):
+    """Volle Leistung. Intel-Grafik taktet sonst fuer kurze Aufgaben zu spaet hoch."""
+    yes(on)
+    run("systemctl", "enable", "--now", "tuned.service")
+    run("tuned-adm", "profile", "throughput-performance" if on else "balanced",
+        must="Das Leistungsprofil ließ sich nicht umstellen.")
+    cards = [c for c in Path("/sys/class/drm").glob("card[0-9]*") if (c / "gt_RP0_freq_mhz").exists()]
+    if on and cards:
+        write(GPU_RULE, 'ACTION=="add", SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ATTR{gt_RP0_freq_mhz}=="?*", '
+                        'ATTR{gt_min_freq_mhz}="%s{gt_RP0_freq_mhz}"\n')
+    elif not on:
+        GPU_RULE.unlink(missing_ok=True)
+        GPU_RULE_SUIT.unlink(missing_ok=True)
+    for card in cards:
+        (card / "gt_min_freq_mhz").write_text((card / ("gt_RP0_freq_mhz" if on else "gt_RPn_freq_mhz")).read_text())
+    return {}
+
+
+def network(skip):
+    """True = beim Einschalten nicht auf das Netzwerk warten."""
+    run("systemctl", "disable" if yes(skip) else "enable", "NetworkManager-wait-online.service",
+        must="Der Start ließ sich nicht umstellen.")
+    return {}
+
+
+def gdm_text(text, user):
+    """custom.conf mit automatischer Anmeldung fuer user, "" = aus. Alles andere bleibt stehen."""
+    lines = [x for x in text.splitlines() if not re.match(r"\s*AutomaticLogin(Enable)?\s*=", x)]
+    if not any(x.strip() == "[daemon]" for x in lines):
+        lines = ["[daemon]", *lines]
+    at = next(i for i, x in enumerate(lines) if x.strip() == "[daemon]") + 1
+    lines[at:at] = ["AutomaticLoginEnable=True", f"AutomaticLogin={user}"] if user else ["AutomaticLoginEnable=False"]
+    return "\n".join(lines) + "\n"
+
+
+def autologin(on):
+    if not GDM.parent.is_dir():
+        raise Problem("Die automatische Anmeldung geht nur mit dem Anmeldebildschirm von GNOME.")
+    write(GDM, gdm_text(GDM.read_text() if GDM.exists() else "", caller().pw_name if yes(on) else ""))
+    return {}
+
+
+def passwordless(on):
+    """Nur die beiden Helfer von DartDeck, nur fuer diesen Benutzer und nur an diesem Bildschirm."""
+    user, mark = caller().pw_name, CONF / "ohne-passwort"
+    if yes(on):
+        write(RULE, f"""// Von DartDeck angelegt: Einstellungen -> System -> Ohne Passwortabfragen
+polkit.addRule(function(action, subject) {{
+    if ((action.id == "de.dartdeck.android" || action.id == "de.dartdeck.system") &&
+        subject.user == "{user}" && subject.local && subject.active)
+        return polkit.Result.YES;
+}});
+""")
+        write(mark, user + "\n")               # die Regel selbst darf der Benutzer nicht lesen
+    else:
+        RULE.unlink(missing_ok=True)
+        mark.unlink(missing_ok=True)
+    return {}
+
+
+COMMANDS = {"packages": packages, "android": android, "dartbridge": dartbridge, "video": video,
+            "performance": performance, "network": network, "autologin": autologin, "passwordless": passwordless}
+
+
+def main():
+    os.umask(0o022)
+    if sys.argv[1:] != ["weiter"]:
+        print(json.dumps({"ok": True}), flush=True)
+    for line in sys.stdin:
+        try:
+            req = json.loads(line)
+            answer = {"ok": True, **COMMANDS[req["cmd"]](req.get("arg"))}
+        except Problem as e:
+            answer = {"ok": False, "error": str(e)}
+        except Exception as e:  # noqa: BLE001    ein toter Helfer sagt niemandem, was los war
+            answer = {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            try:
+                log(traceback.format_exc())
+            except OSError:
+                pass
+        print(json.dumps(answer), flush=True)
+        if answer.get("fresh"):                # dnf kann Python selbst erneuert haben: mit dem neuen weitermachen
+            os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", __file__, "weiter"])
+
+
+if __name__ == "__main__":
+    main()

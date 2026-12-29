@@ -1,0 +1,4 @@
+# waydroid-init stellt YUV_420 ein. Damit stuerzt der Videodecoder ab (Schreiben ueber das Pufferende),
+# und Videos in eigener Bildebene kann DartDeck nicht anzeigen. RGBX_8888 funktioniert ueberall.
+on property:debug.ffmpeg-codec2.pixel_format=YUV_420
+    setprop debug.ffmpeg-codec2.pixel_format RGBX_8888

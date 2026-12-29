@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>DartDeck</vendor>
+  <action id="de.dartdeck.system">
+    <description>Set up this computer for playing darts</description>
+    <description xml:lang="de">Diesen Rechner zum Dartspielen einrichten</description>
+    <message>DartDeck wants to change system settings.</message>
+    <message xml:lang="de">DartDeck möchte Systemeinstellungen ändern.</message>
+    <icon_name>dartdeck</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/sys_helper.py</annotate>
+  </action>
+  <action id="de.dartdeck.android">
+    <description>Control Android in Waydroid</description>
+    <description xml:lang="de">Android in Waydroid steuern</description>
+    <message>DartDeck wants to install and set up apps in Android.</message>
+    <message xml:lang="de">DartDeck möchte in Android Apps installieren und einrichten.</message>
+    <icon_name>dartdeck</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/wd_helper.py</annotate>
+  </action>
+  <!-- Ohne Passwort: Der Helfer nimmt nichts vom Benutzer an und installiert nur unterschriebene neuere Fassungen. -->
+  <action id="de.dartdeck.update">
+    <description>Update DartDeck</description>
+    <description xml:lang="de">DartDeck aktualisieren</description>
+    <message>DartDeck wants to update itself.</message>
+    <message xml:lang="de">DartDeck möchte sich aktualisieren.</message>
+    <icon_name>dartdeck</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/upd_helper.py</annotate>
+  </action>
+</policyconfig>

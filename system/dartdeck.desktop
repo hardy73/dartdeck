@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DartDeck
+Comment=Dart-Apps für DartBridge
+Exec=/usr/local/bin/dartdeck
+Icon=dartdeck
+Terminal=false
+Categories=Game;SportsGame;
+StartupWMClass=dartdeck

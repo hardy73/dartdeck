@@ -1,0 +1,4 @@
+(typeattributeset cil_gen_require spc_t)
+(typeattributeset cil_gen_require container_runtime_t)
+(allow spc_t container_runtime_t (binder (call transfer)))
+(allow container_runtime_t spc_t (binder (call transfer)))

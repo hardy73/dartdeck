@@ -1,0 +1,7 @@
+{
+  "uuid": "start@dartdeck",
+  "name": "DartDeck Start",
+  "description": "Zeigt nach der Anmeldung gleich DartDeck statt der Aktivitäten-Übersicht.",
+  "shell-version": ["49", "50", "51"],
+  "version": 1
+}
