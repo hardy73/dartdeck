@@ -42,8 +42,31 @@ def allowed(cfg, offer):
         failed.get("version") == offer.version and 0 <= time.time() - failed.get("time", 0) < WAIT))
 
 
+def previous():
+    """Version, zu der man zurueck kann, sonst ""."""
+    found = upd_helper.older() if core.INSTALLED else None
+    return found[0] if found else ""
+
+
+def go_back(cfg):
+    """Zur aufgehobenen Fassung. Sie soll bleiben, deshalb sucht DartDeck danach nicht mehr von selbst nach Updates."""
+    problem = work("DartDeck wird zurückgesetzt", "back")
+    if not problem:
+        cfg.auto_update = False
+        cfg.save()
+    return problem
+
+
 def install(cfg, offer):
-    """Nach dem Schliessen des Hauptfensters: kleines Fenster zeigen, einspielen. "" oder Fehlertext."""
+    """Neue Fassung einspielen. "" oder Fehlertext."""
+    problem = work("DartDeck wird aktualisiert", "update")
+    cfg.update_failed = {"version": offer.version, "time": time.time()} if problem else {}
+    cfg.save()
+    return problem
+
+
+def work(title, command):
+    """Nach dem Schliessen des Hauptfensters: kleines Fenster zeigen, den Helfer arbeiten lassen. "" oder Fehlertext."""
     from PySide6.QtCore import QObject, Qt, Signal
     from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
@@ -61,7 +84,7 @@ def install(cfg, offer):
     win.setFixedSize(min(560, win.screen().size().width() - 24), 170)
     box = QVBoxLayout(win)
     box.setContentsMargins(32, 28, 32, 28)
-    box.addWidget(ui.label("DartDeck wird aktualisiert", "title"))
+    box.addWidget(ui.label(title, "title"))
     text = ui.label("Bitte den Rechner nicht ausschalten.", "muted", wrap=True)
     box.addWidget(text)
     bridge.said.connect(lambda t: text.setText(t + " …\nBitte den Rechner nicht ausschalten."))
@@ -70,7 +93,7 @@ def install(cfg, offer):
     def run():
         helper = waydroid.Helper("upd_helper.py")
         try:
-            helper.ask("update", say=bridge.said.emit)
+            helper.ask(command, say=bridge.said.emit)
             problem = ""
         except (AppError, OSError) as e:
             problem = str(e)
@@ -82,8 +105,6 @@ def install(cfg, offer):
     while not result:
         QApplication.exec()
     win.hide()
-    cfg.update_failed = {"version": offer.version, "time": time.time()} if result[0] else {}
-    cfg.save()
     return result[0]
 
 

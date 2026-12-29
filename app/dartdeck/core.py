@@ -15,6 +15,7 @@ from pathlib import Path
 DATA = Path(os.environ.get("DARTDECK_HOME")
             or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "dartdeck")
 APKS, LOGS = DATA / "apks", DATA / "logs"
+HERE = Path(__file__).resolve().parent
 INSTALLED = Path(__file__).resolve().parent == Path("/opt/dartdeck/app/dartdeck")      # sonst Arbeitskopie
 UA = "Mozilla/5.0 (X11; Linux x86_64) DartDeck/1.0"
 
@@ -57,6 +58,12 @@ class Config:
     update_failed: dict = field(default_factory=dict)      # {"version", "time"} des letzten Fehlschlags
     tiles: str = "big"               # Ansicht „Spielen“: big | compact | list
     tile_size: int = 100             # Groesse der Kacheln in Prozent, siehe spielen.SIZES
+    layouts: dict = field(default_factory=dict)     # eigene Anordnung in „Spielen“, siehe spielen.Grid
+    background: str = "strong"       # Board im Hintergrund: strong | normal | off
+    board: str = "own"               # Design des Boards: Schluessel aus scheibe.DESIGNS | own = aus DartBridge
+    board_file: str = ""             # zuletzt gezeichnetes Bild
+    wallpaper: bool = False          # dasselbe Board auch auf dem Schreibtisch
+    wallpaper_old: dict = field(default_factory=dict)      # was dort vorher eingestellt war
     apps: list = field(default_factory=list)
     remove: list = field(default_factory=list)      # Paketnamen, beim naechsten Start von Android entfernen
     origins: dict = field(default_factory=dict)     # {Paketname: "play" | "file"}, zuletzt von Android gemeldet

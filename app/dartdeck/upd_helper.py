@@ -2,7 +2,8 @@
 """Root-Helfer, der DartDeck selbst aktualisiert; laeuft per pkexec, laut de.dartdeck.policy ohne Passwort.
 
 Deshalb nimmt er nichts vom Benutzer an: Er laedt das Paket selbst, prueft die Unterschrift und spielt nur eine
-neuere Fassung ein. Nur Standardbibliothek.
+neuere Fassung ein. Zurueck geht es nur zu der Fassung, die installieren.sh beim letzten Update aufgehoben hat.
+Nur Standardbibliothek.
 """
 import fcntl
 import http.client
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -70,13 +72,64 @@ def signed(data, signature, folder):
                           check=False).returncode == 0
 
 
-def update():
+def locked():
     STATE.mkdir(mode=0o755, parents=True, exist_ok=True)
     lock = open(STATE / "update.lock", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as e:
         raise Problem("DartDeck wird gerade schon aktualisiert.") from e
+    return lock
+
+
+def older():
+    """(Version, Ordner) der neuesten aufgehobenen Fassung, die aelter ist als diese, sonst None."""
+    now, found = key(version(APP)), []
+    for folder in APP.parents[1].glob("sicherung-*"):
+        try:
+            v = version(folder / "dartdeck")
+            if (folder / ".von-installieren.sh").exists() and key(v) < now:
+                found.append((folder.name, v, folder))
+        except (OSError, ValueError):
+            pass
+    return max(found)[1:] if found else None
+
+
+def back():
+    """Programmdateien gegen die aufgehobene Fassung tauschen; die jetzige wird dabei selbst zur Sicherung."""
+    lock = locked()
+    if not (found := older()):
+        raise Problem("Es ist keine ältere Fassung aufgehoben.")
+    old, folder = found
+    say(f"DartDeck {old} wird geprüft")
+    test = ("import importlib, pathlib, dartdeck\n"
+            "for f in sorted(pathlib.Path(dartdeck.__file__).parent.glob('*.py')):\n"
+            "    if f.stem not in ('__init__', '__main__'):\n"
+            "        importlib.import_module('dartdeck.' + f.stem)\n")
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "HOME": "/root", "PYTHONPATH": str(folder),
+           "PYTHONDONTWRITEBYTECODE": "1", "QT_QPA_PLATFORM": "offscreen"}
+    p = subprocess.run([str(APP.parents[1] / "venv/bin/python"), "-c", test], env=env, cwd="/", capture_output=True,
+                       stdin=subprocess.DEVNULL, timeout=120, check=False)
+    if p.returncode:
+        raise Problem(f"DartDeck {old} läuft hier nicht mehr. DartDeck bleibt auf dem jetzigen Stand.")
+    say(f"DartDeck {old} wird eingesetzt")
+    keep = APP.parents[1] / time.strftime("sicherung-%Y%m%d-%H%M%S")
+    keep.mkdir(mode=0o755)
+    (keep / ".von-installieren.sh").touch()
+    APP.rename(keep / "dartdeck")
+    try:
+        (folder / "dartdeck").rename(APP)
+    except OSError:
+        (keep / "dartdeck").rename(APP)
+        raise
+    shutil.rmtree(folder)
+    subprocess.run(["/usr/sbin/restorecon", "-R", str(APP)], check=False)
+    lock.close()
+    return {"version": old}
+
+
+def update():
+    lock = locked()
     folder = STATE / "update"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(mode=0o700)
@@ -105,6 +158,10 @@ def update():
         return {"version": new}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+        lock.close()
+
+
+COMMANDS = {"update": update, "back": back}
 
 
 def main():
@@ -112,9 +169,9 @@ def main():
     print(json.dumps({"ok": True}), flush=True)
     for line in sys.stdin:
         try:
-            if json.loads(line)["cmd"] != "update":
+            if (command := COMMANDS.get(json.loads(line)["cmd"])) is None:
                 raise Problem("unbekannter Befehl")
-            answer = {"ok": True, **update()}
+            answer = {"ok": True, **command()}
         except Problem as e:
             answer = {"ok": False, "error": str(e)}
         except Exception as e:  # noqa: BLE001    ein toter Helfer sagt niemandem, was los war

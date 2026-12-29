@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import autodarts, bridge, core, system
+from . import autodarts, bridge, core, erweiterungen, system
 from .sys_helper import CONF, PACKAGES, waydroid_config, IMAGE_TIME
 
 FILE = core.DATA / "einrichtung.json"
@@ -50,6 +50,10 @@ STEPS = (
          "Der Grafikchip spielt Videos ab, nicht der Prozessor. Kommt aus der Paketquelle RPM Fusion."),
     Step("autodarts", "Autodarts", autodarts.installed, lambda helper, say: autodarts.install(say), "wahl",
          "Automatische Wurferkennung mit Kameras. Nur sinnvoll, wenn du Kameras am Board hast."),
+    Step("extensions", "Browser-Erweiterungen für Autodarts", erweiterungen.all_active,
+         _root("extensions", dict.fromkeys(erweiterungen.EXTENSIONS, True)), "wahl",
+         "Stylus, Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
+         "und können mitlesen, was du auf der Spielseite tust."),
     Step("autologin", "Automatische Anmeldung", system.autologin, _root("autologin", True), "wahl",
          "Nach dem Einschalten ist der Rechner sofort spielbereit. Jeder, der ihn einschaltet, kommt an deine Daten."),
 )

@@ -5,19 +5,22 @@ import os
 import sys
 import threading
 import time
+from pathlib import Path
 
-from . import __version__, autodarts, core, finder, schritte, system, updates, waydroid
+from . import __version__, autodarts, core, finder, scheibe, schritte, system, updates, waydroid
 from .core import AppError
 
 
 def build_window(cfg):
     from PySide6.QtCore import QBuffer, QIODevice, Qt, QTimer, Signal
-    from PySide6.QtGui import QKeySequence, QShortcut
+    from PySide6.QtGui import QColor, QKeySequence, QPainter, QPixmap, QShortcut
     from PySide6.QtWidgets import QApplication, QBoxLayout, QButtonGroup, QStackedWidget, QWidget
 
     from . import ui
     from .assistent import Assistent
+    from .autodarts_seite import Autodarts
     from .browser import Browser, find
+    from .dartbridge_seite import DartBridge
     from .einrichtung import Einrichtung
     from .einstellungen import Einstellungen
     from .neue_apps import NeueApps
@@ -34,6 +37,7 @@ def build_window(cfg):
         offered = Signal(object)           # finder.play_infos
         checked = Signal(object)           # ui.State
         icon_loaded = Signal()
+        painted = Signal(str, str)         # Bild des Boards, Fehlertext
         update_seen = Signal(object, str)  # updates.Offer | None, Fehlertext
 
         def __init__(self):
@@ -53,7 +57,7 @@ def build_window(cfg):
             self.stopping = self.checking = False
             self.error = ""
             self.quit_after = False
-            self.after = ""                # nach dem Beenden: poweroff | reboot | update
+            self.after = ""                # nach dem Beenden: poweroff | reboot | update | back
             self.offer = None              # updates.Offer
             self.asked_update = False      # der Benutzer hat das Update selbst gestartet
             self.seeking = False
@@ -72,7 +76,10 @@ def build_window(cfg):
             name.setAlignment(Qt.AlignCenter)
             nav.addWidget(name)
             self.pages, self.group, self.views = QStackedWidget(), QButtonGroup(self), {}
-            for key, view in (("spielen", Spielen(self)), ("verwalten", Verwalten(self)),
+            self.back_key, self.back = None, QPixmap()
+            self.painting, self.wall, self.paint_problem = threading.Lock(), None, ""
+            for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)),
+                              ("dartbridge", DartBridge(self)), ("verwalten", Verwalten(self)),
                               ("neu", NeueApps(self)), ("einstellungen", Einstellungen(self))):
                 if key == "einstellungen":
                     nav.addStretch()
@@ -92,20 +99,26 @@ def build_window(cfg):
             self.synced.connect(self.sync)
             self.offered.connect(self.on_offered)
             self.checked.connect(self.on_checked)
+            self.painted.connect(self.on_painted)
             self.icon_loaded.connect(self.rebuild)
             self.rebuild()
             self.go("spielen")
             self.poll = QTimer(self, interval=3000)
             self.poll.timeout.connect(self.refresh_state)
             self.poll.start()
-            self.refresh_state()
-            self.look_up()
-            self.look_autodarts()
             self.update_seen.connect(self.on_update_seen)
             self.update_timer = QTimer(self, interval=10000)
             self.update_timer.timeout.connect(self.update_tick)
             if core.INSTALLED:
                 self.update_timer.start()
+            QTimer.singleShot(0, self, self.begin)
+
+        def begin(self):
+            """Erst wenn das Fenster fertig aufgebaut ist, fangen die Hintergrundaufgaben an."""
+            self.refresh_state()
+            self.paint_board()
+            self.look_up()
+            self.look_autodarts()
 
         def resizeEvent(self, e):
             """Hochkant liegt die Leiste unten, dort nimmt sie den Ansichten keine Breite weg."""
@@ -113,16 +126,44 @@ def build_window(cfg):
             tall = self.height() > self.width()
             self.frame.setDirection(QBoxLayout.BottomToTop if tall else QBoxLayout.LeftToRight)
             self.nav.setDirection(QBoxLayout.LeftToRight if tall else QBoxLayout.TopToBottom)
-            self.brand.setHidden(tall)
+            small = self.width() < 860 if tall else self.height() < 760
+            self.brand.setHidden(tall or self.height() < 640)
+            self.nav.setSpacing(4 if small else 10)
+            self.nav.setContentsMargins(*((6, 6, 6, 6) if small else (12, 16, 12, 16)))
+            for b in self.group.buttons():
+                ui.shrink_nav(b, small)
+
+        def paintEvent(self, _):
+            """Board im Hintergrund: hinter „Spielen“ kraeftig, hinter den anderen Seiten nur angedeutet."""
+            p = QPainter(self)
+            p.fillRect(self.rect(), QColor(ui.BACK))
+            force = {"strong": .8, "normal": .5}.get(cfg.background, 0) * self.pages.currentWidget().dim
+            if not force:
+                return
+            area = self.pages.geometry()
+            side = round(min(area.width(), area.height()) * 1.22)      # das Board selbst fuellt die kurze Seite
+            ratio = self.devicePixelRatioF()
+            if self.back_key != (cfg.board_file, side, ratio):
+                full = QPixmap(cfg.board_file)
+                if full.isNull():              # wird gerade erst gezeichnet
+                    return
+                self.back = full.scaled(round(side * ratio), round(side * ratio), Qt.IgnoreAspectRatio,
+                                        Qt.SmoothTransformation)
+                self.back.setDevicePixelRatio(ratio)
+                self.back_key = cfg.board_file, side, ratio
+            p.setOpacity(force)
+            p.setClipRect(area)
+            p.drawPixmap(area.center().x() - side // 2, area.center().y() - side // 2, self.back)
 
         # ------------------------------------------------------- Aktionen
         def go(self, key):
-            """Ansicht wechseln: spielen | verwalten | neu | einstellungen."""
+            """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | neu | einstellungen."""
             view = self.views[key]
             self.pages.setCurrentWidget(view)
             self.group.button(self.pages.currentIndex()).setChecked(True)
             self.setFocus()                # kein Rahmen um den zuletzt benutzten Knopf
             view.shown()
+            self.update()                  # der Hintergrund ist je Ansicht verschieden stark
 
         def busy(self):
             return self.session is not None or self.browser.running()
@@ -133,6 +174,7 @@ def build_window(cfg):
             cfg.save()
             self.appear()
             self.views["einstellungen"].refresh()
+            self.views["spielen"].refresh()        # Vollbild und Fenster haben eigene Anordnungen
 
         def set_tiles(self, mode):
             """Kacheln in „Spielen“: big | compact | list."""
@@ -145,6 +187,67 @@ def build_window(cfg):
             cfg.tile_size = percent
             cfg.save()
             self.views["spielen"].refresh()
+
+        def set_background(self, force):
+            cfg.background = force
+            cfg.save()
+            self.update()
+
+        def set_board(self, key):
+            """Design des Boards im Hintergrund."""
+            cfg.board = key
+            cfg.save()
+            self.paint_board()
+
+        def set_wallpaper(self, on):
+            cfg.wallpaper = on
+            cfg.save()
+            self.wall = None
+            if on:
+                return self.paint_board()
+
+            def restore():
+                with self.painting:            # sonst legt ein laufender Auftrag das Board gleich wieder hin
+                    system.set_wallpaper(cfg, None)
+            threading.Thread(target=self.quietly, args=(restore,), daemon=True).start()
+
+        def quietly(self, job):
+            try:
+                job()
+                problem = ""
+            except (AppError, OSError) as e:
+                problem = str(e)
+            if problem:
+                try:
+                    self.painted.emit("", problem)
+                except RuntimeError:           # Fenster inzwischen geschlossen
+                    pass
+
+        def paint_board(self):
+            """Bild zum eingestellten Design holen oder zeichnen. Das eigene Design kann sich in DartBridge jederzeit
+            aendern, deshalb laeuft das auch mit jeder Abfrage des Zustands mit."""
+            screen = QApplication.primaryScreen()
+            size = screen.size() * screen.devicePixelRatio()
+
+            def job():
+                with self.painting:
+                    if path := scheibe.picture(cfg):
+                        self.painted.emit(path, "")
+                    wall = (path or cfg.board_file, size.width(), size.height())
+                    if cfg.wallpaper and wall[0] and wall != self.wall:
+                        system.set_wallpaper(cfg, scheibe.desktop(Path(wall[0]), *wall[1:]))
+                        self.wall = wall
+            threading.Thread(target=self.quietly, args=(job,), daemon=True).start()
+
+        def on_painted(self, path, problem):
+            if problem:
+                if problem != self.paint_problem:      # nicht bei jedem Versuch neu melden
+                    self.paint_problem = problem
+                    ui.tell(self, "Hintergrund", problem, True)
+            elif path != cfg.board_file:
+                cfg.board_file = path
+                cfg.save()
+                self.update()
 
         def appear(self):
             if cfg.window_full:
@@ -195,6 +298,8 @@ def build_window(cfg):
 
         def show_state(self):
             self.state.busy = self.busy()
+            if not self.painting.locked() and (cfg.board == "own" or not cfg.board_file):
+                self.paint_board()
             self.state.ending = bool(self.session and self.session.stop_event.is_set())
             for view in self.views.values():
                 view.set_state(self.state)
@@ -210,15 +315,15 @@ def build_window(cfg):
             if autodarts.installed():
                 threading.Thread(target=ask, daemon=True).start()
 
-        def open_autodarts(self, url=autodarts.PLAY):
-            """Spielseite oder Oberflaeche des Boards im eigenen Fenster."""
+        def open_autodarts(self, url=autodarts.PLAY, plain=False):
+            """Spielseite oder Oberflaeche des Boards im eigenen Fenster; plain = mit Browserleiste."""
             if self.busy():
                 return
             if not find():
                 self.show_state()              # die Kachel wieder freigeben
                 return ui.tell(self, "Autodarts", "Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
                                "„Einstellungen → System → Einrichtung öffnen“.", True)
-            self.browser.open(url, cfg.fullscreen)
+            self.browser.open(url, cfg.fullscreen, plain)
             self.show_state()
 
         def on_browser(self, problem):
@@ -265,6 +370,7 @@ def build_window(cfg):
         def on_setup(self, d):
             if d.changed and d.only_darts and not cfg.window_full:
                 self.set_window_full(True)
+                self.set_wallpaper(True)
             self.refresh_state()
             self.look_autodarts()
             self.rebuild()
@@ -280,7 +386,9 @@ def build_window(cfg):
         def unused(self):
             """Seit zwei Minuten nichts getan und nichts offen: Ein Neustart von DartDeck stoert niemanden."""
             return not (self.busy() or self.android.running() or QApplication.activeModalWidget()
-                        or self.views["einstellungen"].setting or system.idle() < 120)
+                        or self.views["einstellungen"].setting or self.views["autodarts"].setting
+                        or self.views["autodarts"].working or self.views["spielen"].editing
+                        or system.idle() < 120)
 
         def seek_update(self):
             if self.seeking:
@@ -515,6 +623,10 @@ def gui():
     win.appear()
     QTimer.singleShot(0, win.first_start)
     code = qt.exec()
+    if win.after == "back":
+        if problem := updates.go_back(cfg):
+            ui.tell(None, "Alte Version", problem, True)
+        updates.restart(env)
     if win.offer and (win.after == "update" or updates.allowed(cfg, win.offer)):
         problem = updates.install(cfg, win.offer)
         if problem and win.asked_update:

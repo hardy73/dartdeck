@@ -1,13 +1,12 @@
 """Ansicht „Verwalten“: je App eine Karte mit Herkunft, Bildformat, Installieren, Wechseln, Entfernen."""
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QBoxLayout, QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from . import ui
 
-PAD = 18                                   # Innenrand einer Karte
-FORMATS = {"landscape": "Querformat", "portrait": "Hochformat"}
+FORMATS = {"landscape": "Quer", "portrait": "Hoch"}
 JOINED = """
-QPushButton { border: 2px solid #263140; border-radius: 0; padding: 0 16px; }
+QPushButton { border: 2px solid #263140; border-radius: 0; padding: 0 10px; min-height: 48px; }
 QPushButton:checked, QPushButton:focus { border-color: #4cc38a; }
 QPushButton:disabled { border-color: #1f2731; }
 QPushButton#first { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
@@ -21,7 +20,7 @@ class Verwalten(ui.View):
 
     def __init__(self, win):
         super().__init__(win, "Apps verwalten")
-        self.locked, self.key, self.cards, self.rows = False, None, [], []
+        self.locked, self.key, self.cards = False, None, []
         self.store = ui.button("Play Store einrichten", lambda: self.win.waydroid())
         self.top.addWidget(self.store)
         self.hint = ui.label("Erst die laufende App schließen, dann kannst du hier etwas ändern.", "muted", wrap=True)
@@ -30,7 +29,11 @@ class Verwalten(ui.View):
         body = QWidget()
         self.list = QVBoxLayout(body)
         self.list.setContentsMargins(0, 0, 0, 0)
-        self.list.setSpacing(14)
+        self.none = self.empty()
+        self.grid = ui.Cards()
+        self.list.addWidget(self.none)
+        self.list.addWidget(self.grid)
+        self.list.addStretch(1)                # 1: sonst wachsen in hohen Fenstern die Karten mit
         self.area = ui.scroll_area(body)
         self.box.addWidget(self.area, 1)
 
@@ -45,17 +48,14 @@ class Verwalten(ui.View):
         self.key = key
         bar = self.area.verticalScrollBar()
         pos = bar.value()
-        while self.list.count():
-            if w := self.list.takeAt(0).widget():
-                w.hide()
-                w.deleteLater()
-        self.rows = []
-        self.cards = [self.card(a) for a in cfg.apps] or [self.empty()]
+        old, self.cards = self.cards, [self.card(a) for a in cfg.apps]
         for c in self.cards:
             c.setEnabled(not self.locked)
-            self.list.addWidget(c)
-        self.list.addStretch(1)                # 1: sonst wachsen in hohen Fenstern die Karten mit
-        self.fit()
+        self.grid.show_cards(self.cards)
+        for c in old:
+            c.hide()
+            c.deleteLater()
+        self.none.setVisible(not self.cards)
         QTimer.singleShot(0, self, lambda: bar.setValue(pos))      # erst dann steht die neue Hoehe fest
 
     def set_state(self, state):
@@ -66,18 +66,6 @@ class Verwalten(ui.View):
         self.store.setEnabled(not self.locked)
         for c in self.cards:
             c.setEnabled(not self.locked)
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self.fit()
-
-    def fit(self):
-        """Knopfreihen umbrechen, wenn die Breite nicht reicht."""
-        m = self.box.contentsMargins()
-        room = self.width() - m.left() - m.right() - self.area.verticalScrollBar().sizeHint().width() - 2 * PAD
-        for row, width, formats, least in self.rows:
-            formats.name.setVisible(least <= room)
-            row.setDirection(QBoxLayout.LeftToRight if width <= room else QBoxLayout.TopToBottom)
 
     def empty(self):
         f = ui.card()
@@ -90,42 +78,23 @@ class Verwalten(ui.View):
         return f
 
     def card(self, app):
-        cfg, f = self.cfg, ui.card()
-        box = QVBoxLayout(f)
-        box.setContentsMargins(PAD, PAD, PAD, PAD)
-        box.setSpacing(20)
-        head = QHBoxLayout()
-        head.setSpacing(16)
-        head.addWidget(ui.app_picture(app, 72), 0, Qt.AlignTop)
-        text = QVBoxLayout()
-        text.setSpacing(4)
-        text.addStretch()
-        # Umbruch auch nach Punkten: fehlt der Name, steht dort der lange Paketname
-        text.addWidget(ui.label(cfg.label(app).replace(".", ".\u200b"), "heading", wrap=True))
+        cfg = self.cfg
         info = " · ".join(x for x in (app.version, cfg.origin(app)) if x) if app.installed else "Nicht installiert"
-        text.addWidget(ui.label(info, "muted", wrap=True))
-        text.addStretch()
-        head.addLayout(text, 1)
-        head.addSpacing(12)
-        # Entfernen steht allein oben rechts, weg von den uebrigen Knoepfen
-        head.addWidget(ui.button("Entfernen", lambda: self.win.remove(app), "danger"), 0, Qt.AlignTop)
-        box.addLayout(head)
-        row = QBoxLayout(QBoxLayout.LeftToRight)
-        row.setSpacing(16)
-        formats = self.formats(app)
-        row.addWidget(formats, 0, Qt.AlignLeft)
-        width = formats.sizeHint().width()
-        action = None
+        # Umbruch auch nach Punkten: fehlt der Name, steht dort der lange Paketname
+        name = ui.label(cfg.label(app).replace(".", ".\u200b"), "heading", wrap=True)
+        f, box, _ = ui.app_card(ui.app_picture(app, 88), name, [ui.label(info, "muted", wrap=True)])
+        box.addWidget(ui.label("Bildformat", "muted"))
+        box.addWidget(self.formats(app))
+        row = QHBoxLayout()
+        row.setSpacing(12)
         if not app.installed:
-            action = ui.button("Installieren", lambda: self.win.install(app), "primary")
+            row.addWidget(ui.button("Installieren", lambda: self.win.install(app), "primary"), 1)
         elif cfg.can_switch(app):
-            action = ui.button("Zum Play Store wechseln", lambda: self.win.switch(app))
-        if action:
-            row.addWidget(action, 0, Qt.AlignLeft)
-            width += row.spacing() + action.sizeHint().width()
-        row.addStretch()
+            row.addWidget(ui.button("Zum Play Store", lambda: self.win.switch(app)), 1)
+        else:
+            row.addStretch(1)
+        row.addWidget(ui.button("Entfernen", lambda: self.win.remove(app), "remove"))
         box.addLayout(row)
-        self.rows.append((row, width, formats, formats.sizeHint().width()))
         return f
 
     def formats(self, app):
@@ -135,9 +104,6 @@ class Verwalten(ui.View):
         row = QHBoxLayout(w)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
-        w.name = ui.label("Bildformat", "muted")
-        w.name.setContentsMargins(0, 0, 12, 0)
-        row.addWidget(w.name)
         group = QButtonGroup(w)
         auto = f"Auto ({FORMATS.get(app.detected, FORMATS['landscape'])})"
         for value, text, name in (("auto", auto, "first"), ("landscape", FORMATS["landscape"], ""),
@@ -150,7 +116,7 @@ class Verwalten(ui.View):
             b.setChecked(value == app.orientation)
             b.clicked.connect(lambda _=False, v=value: self.set_format(app, v))
             group.addButton(b)
-            row.addWidget(b)
+            row.addWidget(b, 1)
         return w
 
     def set_format(self, app, value):

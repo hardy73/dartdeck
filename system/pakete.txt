@@ -1,6 +1,8 @@
 # Python-Pakete von DartDeck, Versionen wie zuletzt in ApkStation erprobt
 apksearch==1.5.0
+PySide6_Addons==6.12.1
 PySide6_Essentials==6.12.1
+PySide6_WebEngine==6.12.1.140
 pyaxmlparser==0.3.31
 # davon benoetigt
 asn1crypto==1.5.1

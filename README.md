@@ -14,6 +14,18 @@ curl -fsSL https://raw.githubusercontent.com/hardy73/dartdeck/main/install.sh | 
 
 Danach öffnet sich DartDeck, ein Assistent führt durch den Rest.
 
+## Spielen
+
+Unter „Spielen“ startet ein Tipp auf die Kachel die App. Mit „Anordnen“ schiebst du die Kacheln auf einem Raster dorthin,
+wo du sie haben willst; Vollbild und Fenster merken sich ihre Anordnung getrennt. DartBridge ist in DartDeck eingebaut.
+
+Autodarts hat eine eigene Seite: spielen, Board einrichten, aktualisieren und auf Wunsch Browser-Erweiterungen (Stylus,
+Autodarts Layouts, Tools for Autodarts). Diese kommen aus dem Chrome Web Store und von anderen Entwicklern. DartDeck
+trägt sie als Richtlinie für Chromium ein, deshalb zeigt der Browser „Wird von deiner Organisation verwaltet“ an.
+
+Im Hintergrund hängt ein Dartboard im Design aus DartBridge. Unter „Einstellungen → Hintergrund“ kannst du stattdessen
+eins von neun festen Designs wählen und das Board auch als Hintergrundbild für den Schreibtisch benutzen.
+
 ## Touchscreen
 
 DartDeck lässt sich ganz mit dem Finger bedienen. Unter „Einstellungen → Bildschirm und Touch“ gibt es eine
@@ -24,6 +36,7 @@ aufgehängten Bildschirm.
 
 DartDeck aktualisiert sich selbst, wenn gerade niemand spielt oder beim Beenden. Abschalten lässt sich das unter
 „Einstellungen → Updates“. Installiert werden nur Fassungen mit gültiger Unterschrift.
+Dort geht es auch zurück zur vorherigen Version.
 
 ## Lizenz
 

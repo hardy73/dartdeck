@@ -99,6 +99,7 @@ PY
     (cd / && PYTHONPATH=$1 PYTHONDONTWRITEBYTECODE=1 "$NEU/venv/bin/python" -m dartdeck.main --check)
 }
 
+# Der eingebaute Browser fehlt hier mit Absicht: Umgebungen von vor 4.2 gehen den sicheren Weg ueber umgebung_erneuern
 umgebung_gut() {
     [ -e "$NEU/venv/vollstaendig" ] &&
         (cd / && "$NEU/venv/bin/python" -I -c 'import PySide6.QtQuick, PySide6.QtWidgets, pyaxmlparser, apksearch') 2>/dev/null
@@ -112,7 +113,7 @@ umgebung_erneuern() {
     sudo python3 -I -m venv "$n"
     sudo "$n/bin/python" -I -m pip install --quiet --no-cache-dir --disable-pip-version-check \
         --only-binary :all: -r system/pakete.txt
-    (cd / && "$n/bin/python" -I -c 'import PySide6.QtQuick, PySide6.QtWidgets, pyaxmlparser, apksearch')
+    (cd / && "$n/bin/python" -I -c 'import PySide6.QtQuick, PySide6.QtWebEngineWidgets, PySide6.QtWidgets, pyaxmlparser, apksearch')
     sudo install -m644 system/pakete.txt "$n/pakete.txt"
     sudo touch "$n/vollstaendig"
     sudo restorecon -R "$n"

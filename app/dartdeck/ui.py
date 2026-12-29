@@ -4,33 +4,35 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListView, QPushButton, QScrollArea,
                                QScroller, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from . import core, waydroid
 
 TOUCH = 64                                 # Mindesthoehe von allem, was man antippt
 TIGHT = 620                                # Ansichten unter dieser Breite: schmalere Raender und Knoepfe
+BACK = "#0c0f14"                           # Hintergrund, zugleich der Rand von board.jpg
 GREEN, RED, AMBER, MUTED = "#4cc38a", "#e5695e", "#e0a030", "#9aa7b5"
 
 STYLE = """
 * { font-size: 17px; }
-QWidget#root, QDialog { background: #11151b; }
-QWidget#nav { background: #0b0e13; }
+QDialog { background: #11151b; }
+QWidget#root { background: #0c0f14; }
+QWidget#nav { background: rgba(8, 10, 14, 225); }
 QLabel { color: #e8edf3; background: transparent; }
 QLabel#brand { font-size: 22px; font-weight: 700; color: #4cc38a; padding: 4px 0 10px 0; }
 QLabel#title { font-size: 30px; font-weight: 600; }
 QLabel#heading { font-size: 20px; font-weight: 600; }
 QLabel#muted { color: #9aa7b5; }
 QLabel#initial { background: #263140; border-radius: 16px; font-size: 32px; font-weight: 600; }
-QFrame#card { background: #1a2029; border-radius: 16px; }
+QFrame#card { background: rgba(26, 32, 41, 236); border-radius: 16px; }
 QLineEdit, QComboBox { background: #0b0e13; color: #e8edf3; border: 1px solid #364252;
   border-radius: 12px; padding: 0 16px; min-height: 62px; selection-background-color: #2f8f63; }
 QLineEdit:focus, QComboBox:focus { border: 2px solid #4cc38a; }
 QComboBox::drop-down { border: none; width: 44px; }
 QComboBox::down-arrow { image: url("@CHEVRON@"); width: 20px; height: 20px; }
 QComboBox QAbstractItemView { background: #1a2029; color: #e8edf3; selection-background-color: #2f8f63; }
-QComboBox QAbstractItemView::item { min-height: 56px; }
+QComboBox QAbstractItemView::item { min-height: 46px; padding: 0 12px; }
 QPushButton { background: #263140; color: #e8edf3; border: 2px solid transparent; border-radius: 12px;
   padding: 0 22px; min-height: 60px; }
 QPushButton:hover { background: #2d3a4b; }
@@ -41,12 +43,25 @@ QPushButton#primary { background: #4cc38a; color: #06140d; font-weight: 600; }
 QPushButton#primary:pressed { background: #37a472; }
 QPushButton#danger { background: #4a2327; color: #ffc9c4; }
 QPushButton#danger:pressed { background: #6b2f35; }
+QPushButton#quiet { background: transparent; color: #c3ccd6; border: 2px solid #364252; }
+QPushButton#quiet:pressed { background: #263140; }
+QPushButton#remove { background: transparent; color: #e5897f; border: 2px solid #5a3236; }
+QPushButton#remove:pressed { background: #4a2327; }
 QPushButton:disabled, QPushButton#primary:disabled, QPushButton#danger:disabled { background: #1f2731; color: #66727f; }
 QToolButton#nav { background: transparent; color: #9aa7b5; border: none; border-radius: 16px; font-size: 16px;
   padding: 10px 4px; }
 QToolButton#nav:pressed { background: #1a2029; }
 QToolButton#nav:focus { border: 2px solid #364252; }
 QToolButton#nav:checked { background: #1d4634; color: #e8edf3; font-weight: 600; }
+QToolButton#nav[small="true"] { font-size: 13px; padding: 4px 0; border-radius: 12px; }
+QToolButton#preview { background: transparent; color: #c3ccd6; border: 2px solid transparent; border-radius: 14px;
+  padding: 8px 2px; font-size: 16px; }
+QToolButton#preview:pressed { background: #263140; }
+QToolButton#preview:focus { border: 2px solid #364252; }
+QToolButton#preview:checked { background: #1d4634; color: #e8edf3; border: 2px solid #4cc38a; }
+QPushButton#section { background: transparent; color: #c3ccd6; text-align: left; padding: 0 18px; }
+QPushButton#section:pressed { background: #263140; }
+QPushButton#section:checked { background: #1d4634; color: #e8edf3; font-weight: 600; }
 QProgressBar { background: #263140; border: none; border-radius: 5px; min-height: 10px; max-height: 10px; }
 QProgressBar::chunk { background: #4cc38a; border-radius: 5px; }
 QScrollBar:vertical { background: transparent; width: 16px; margin: 0 0 0 8px; }
@@ -122,6 +137,7 @@ def label(text="", name="", wrap=False):
 def combo(items, value):
     """items [(Text, Wert)]"""
     c = QComboBox()
+    c.setView(QListView())                 # sonst gilt die Mindesthoehe der Eintraege aus STYLE nicht
     for text, data in items:
         c.addItem(text, data)
     c.setCurrentIndex(max(0, c.findData(value)))
@@ -162,6 +178,146 @@ class SwitchRow(QFrame):
         self.b.setEnabled(enabled)
 
 
+class Columns(QWidget):
+    """Karten in bis zu so vielen Spalten wie Listen; reicht die Breite nicht, untereinander.
+    columns [[build(Layout der Karte), …], …]; Karten werden nie breiter, als sich gut lesen laesst."""
+    LEAST, MOST, GAP = 460, 760, 18
+
+    def __init__(self, columns):
+        super().__init__()
+        self.row = QBoxLayout(QBoxLayout.TopToBottom, self)
+        self.row.setContentsMargins(0, 0, 0, 0)
+        self.row.setSpacing(self.GAP)
+        self.parts = []
+        for builds in columns:
+            part = QWidget()
+            column = QVBoxLayout(part)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(self.GAP)
+            for build in builds:
+                frame = card()
+                lay = QVBoxLayout(frame)
+                lay.setContentsMargins(22, 18, 22, 20)
+                lay.setSpacing(12)
+                build(lay)
+                column.addWidget(frame)
+            self.parts.append(part)
+            self.row.addWidget(part, 0, Qt.AlignTop)
+        self.row.addStretch(1)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        n = len(self.parts)
+        wide = n > 1 and self.width() >= n * self.LEAST + (n - 1) * self.GAP
+        self.row.setDirection(QBoxLayout.LeftToRight if wide else QBoxLayout.TopToBottom)
+        width = min(self.MOST, (self.width() - (n - 1) * self.GAP) // n if wide else self.width())
+        for part in self.parts:
+            part.setFixedWidth(width)
+
+    def minimumSizeHint(self):             # die Breite gibt der Rollbereich vor, nicht die Karten
+        return QSize(200, super().minimumSizeHint().height())
+
+
+class Cards(QWidget):
+    """Gleich grosse Karten nebeneinander, so viele, wie in die Breite passen."""
+    LEAST, GAP = 430, 16
+
+    def __init__(self):
+        super().__init__()
+        self.cards, self.count = [], 0
+        self.table = QGridLayout(self)
+        self.table.setContentsMargins(0, 0, 0, 0)
+        self.table.setSpacing(self.GAP)
+
+    def show_cards(self, cards):
+        for c in self.cards:
+            self.table.removeWidget(c)
+        self.cards, self.count = list(cards), 0
+        self.arrange()
+
+    def arrange(self):
+        count = max(1, min(4, (self.width() + self.GAP) // (self.LEAST + self.GAP)))
+        if count == self.count:
+            return
+        for i in range(max(count, self.table.columnCount())):
+            self.table.setColumnStretch(i, int(i < count))
+        self.count = count
+        for i, c in enumerate(self.cards):
+            self.table.addWidget(c, i // count, i % count)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.arrange()
+
+    def minimumSizeHint(self):             # die Breite gibt der Rollbereich vor
+        return QSize(200, super().minimumSizeHint().height())
+
+
+class Previews(QWidget):
+    """Auswahl aus Bildern. items [(Schluessel, Text)]; chosen(Schluessel) nur, wenn der Benutzer waehlt."""
+    LEAST, SIZE = 150, 112
+
+    def __init__(self, items, chosen):
+        super().__init__()
+        self.group, self.tiles, self.paths, self.count = QButtonGroup(self), {}, {}, 0
+        self.table = QGridLayout(self)
+        self.table.setContentsMargins(0, 0, 0, 0)
+        self.table.setSpacing(8)
+        for key, text in items:
+            b = QToolButton()
+            b.setObjectName("preview")
+            b.setText(text)
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setIconSize(QSize(self.SIZE, self.SIZE))
+            b.setCheckable(True)
+            b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            b.setMinimumHeight(self.SIZE + 46)
+            b.clicked.connect(lambda _=False, k=key: chosen(k))
+            self.group.addButton(b)
+            self.tiles[key] = b
+
+    def show_picture(self, key, path):
+        if path and self.paths.get(key) != path:
+            self.paths[key] = path
+            self.tiles[key].setIcon(QIcon(path))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        count = max(2, self.width() // self.LEAST)
+        if count != self.count:
+            for i in range(max(count, self.table.columnCount())):
+                self.table.setColumnStretch(i, int(i < count))
+            self.count = count
+            for i, b in enumerate(self.tiles.values()):
+                self.table.addWidget(b, i // count, i % count)
+
+    def minimumSizeHint(self):
+        return QSize(200, super().minimumSizeHint().height())
+
+
+def app_card(picture, name, info):
+    """(Karte, Layout darunter fuer Knoepfe, Zeile mit dem Bild): Bild und Text oben, Knoepfe immer am unteren Rand."""
+    f = card()
+    f.setStyleSheet("QPushButton { padding: 0 18px; min-height: 52px; }")
+    box = QVBoxLayout(f)
+    box.setContentsMargins(20, 20, 20, 20)
+    box.setSpacing(14)
+    head = QHBoxLayout()
+    head.setSpacing(18)
+    if picture:
+        head.addWidget(picture, 0, Qt.AlignTop)
+    text = QVBoxLayout()
+    text.setSpacing(4)
+    for lab in (name, *info):
+        lab.setMinimumWidth(1)             # ein langes Wort darf die Karte nicht verbreitern
+        text.addWidget(lab)
+    text.addStretch()
+    head.addLayout(text, 1)
+    box.addLayout(head)
+    box.addStretch()
+    return f, box, head
+
+
 def scroll_area(widget):
     """Liste, die sich mit dem Finger (oder gedrueckter Maustaste) schieben laesst."""
     area = QScrollArea(widgetResizable=True)
@@ -192,7 +348,7 @@ def app_picture(app, size):
 
 
 def symbol(name, size=40):
-    """Gezeichnetes Symbol fuer die Leiste: play | apps | plus | gear."""
+    """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | plus | gear."""
     icon = QIcon()
     for color, state in ((MUTED, QIcon.Off), (GREEN, QIcon.On)):
         pix = QPixmap(size * 2, size * 2)
@@ -202,7 +358,17 @@ def symbol(name, size=40):
         p.setRenderHint(QPainter.Antialiasing)
         p.scale(size / 40, size / 40)
         p.setPen(QPen(QColor(color), 3, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        if name == "play":                 # Dartscheibe
+        if name == "play":                 # Abspielen
+            p.drawEllipse(QPointF(20, 20), 16, 16)
+            p.drawPolygon([QPointF(16, 13), QPointF(27, 20), QPointF(16, 27)])
+        elif name == "bridge":             # Bogenbruecke
+            p.drawLine(4, 27, 36, 27)
+            p.drawLine(11, 10, 11, 32)
+            p.drawLine(29, 10, 29, 32)
+            for box, start, span in ((QRectF(11, 2, 18, 18), 180, 180), (QRectF(-7, 2, 18, 18), 270, 70),
+                                     (QRectF(29, 2, 18, 18), 200, 70)):
+                p.drawArc(box, start * 16, span * 16)
+        elif name == "target":             # Dartscheibe
             for r in (16, 9):
                 p.drawEllipse(QPointF(20, 20), r, r)
             p.setBrush(QColor(color))
@@ -240,10 +406,20 @@ def nav_button(text, icon):
     b.setIconSize(QSize(40, 40))
     b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
     b.setCheckable(True)
-    b.setMinimumSize(100, 76)              # auf kleinen Bildschirmen enger
+    b.setMinimumSize(68, 54)               # auf kleinen Bildschirmen enger, siehe shrink_nav
     b.setMaximumSize(136, 104)
     b.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
     return b
+
+
+def shrink_nav(b, small):
+    """Kleine Bildschirme: Symbol und Schrift kleiner, damit alle Knoepfe nebeneinander passen."""
+    if b.property("small") == small:
+        return
+    b.setProperty("small", small)
+    b.setIconSize(QSize(26, 26) if small else QSize(40, 40))
+    b.style().unpolish(b)
+    b.style().polish(b)
 
 
 # ---------------------------------------------------------------- Rueckfragen
@@ -294,6 +470,7 @@ def tell(parent, title, text, warning=False):
 class View(QWidget):
     """Eine Seite des Hauptfensters. win = Hauptfenster (siehe „Aktionen“ in main.py)."""
     title, icon = "", ""                   # Text und Symbol in der Leiste
+    dim = .35                              # Kraft des Hintergrunds, 1 = wie unter „Spielen“
 
     def __init__(self, win, heading):
         super().__init__()

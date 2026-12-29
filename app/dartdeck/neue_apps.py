@@ -3,55 +3,35 @@ import threading
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QBoxLayout, QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
-from . import autodarts, core, finder, ui
-from .core import AppError
-
-NARROW = 900                               # darunter stehen die Knoepfe unter dem Text
-
+from . import core, finder, ui
 
 class Row:
     """Karte einer App. found: ... = noch keine Antwort, None = kein Netz, sonst [Found]."""
 
     def __init__(self, view, package, name, maker):
         self.view, self.package, self.name, self.found, self.have = view, package, name, ..., None
-        self.card = ui.card()
-        self.box = QBoxLayout(QBoxLayout.LeftToRight, self.card)
-        self.box.setContentsMargins(16, 14, 16, 14)
-        self.box.setSpacing(14)
-        self.info = QHBoxLayout()
-        self.info.setSpacing(16)
         self.icon, self.pic = None, None
-        text = QVBoxLayout()
-        text.setSpacing(4)
         self.state = ui.label("", "muted", wrap=True)
-        for lab in (ui.label(f"{name}  –  {maker}" if maker else name, "heading", wrap=True), self.state):
-            lab.setMinimumWidth(1)         # ein langes Wort darf die Karte nicht verbreitern
-            text.addWidget(lab)
-        self.info.addLayout(text, 1)
-        self.box.addLayout(self.info, 1)
-        self.tools = QHBoxLayout()
-        self.tools.setSpacing(12)
-        self.web = ui.button("Im Browser", lambda: view.browse(self))
+        self.card, box, self.info = ui.app_card(None, ui.label(name, "heading", wrap=True),
+                                                [ui.label(maker, "muted", wrap=True)] * bool(maker) + [self.state])
+        tools = QHBoxLayout()
+        tools.setSpacing(12)
+        self.web = ui.button("Im Browser", lambda: view.browse(self), "quiet")
         self.get = ui.button("Installieren", lambda: view.get(self))
         self.play = ui.button("Play Store", lambda: view.win.from_play(package, name), "primary")
         for b in (self.web, self.get, self.play):
-            self.tools.addWidget(b)
-        self.box.addLayout(self.tools)
+            tools.addWidget(b, 1)
+        box.addLayout(tools)
 
     def picture(self):
         icon = self.have.icon if self.have else ""
         if icon != self.icon:
             if self.pic:
                 self.pic.deleteLater()
-            self.icon, self.pic = icon, ui.app_picture(core.App(self.package, self.name, icon=icon), 64)
-            self.info.insertWidget(0, self.pic, 0, Qt.AlignVCenter)
-
-    def fit(self, width):
-        """Ein einzelner Knopf passt immer neben den Text."""
-        below = width < NARROW and not (self.get.isHidden() and self.play.isHidden())
-        self.box.setDirection(QBoxLayout.TopToBottom if below else QBoxLayout.LeftToRight)
+            self.icon, self.pic = icon, ui.app_picture(core.App(self.package, self.name, icon=icon), 88)
+            self.info.insertWidget(0, self.pic, 0, Qt.AlignTop)
 
     def show(self, cfg, busy):
         """Text und Knoepfe nach Einstellungen und Suchergebnis; ohne Netz."""
@@ -61,7 +41,7 @@ class Row:
         offered = not have and cfg.offered(self.package)
         newer = False
         if google:
-            text = "Aus dem Google Play Store installiert, Updates kommen von dort"
+            text = "Aus dem Play Store installiert, Updates kommen von dort"
         elif found is ...:
             text = "Suche die neueste Version …"
         elif found is None:
@@ -87,104 +67,11 @@ class Row:
         self.get.setVisible(not google)
         self.get.setText("Aktualisieren" if have else "Vom Portal" if offered else "Installieren")
         self.get.setEnabled(not busy and found not in (..., None, []) and (newer or not have))
-        self.fit(self.view.width())
         name = "" if offered else "primary"
         if self.get.objectName() != name:
             self.get.setObjectName(name)
             self.get.style().unpolish(self.get)
             self.get.style().polish(self.get)
-
-
-class AutodartsCard(QWidget):
-    """Autodarts laeuft direkt unter Linux, nicht in Android; deshalb eine eigene Karte."""
-    step = Signal(str)
-    ended = Signal(str)                    # "" = fertig, sonst Fehlertext
-    looked = Signal(str, str)              # installierte und neueste Version
-
-    def __init__(self, view):
-        super().__init__()
-        self.view, self.working, self.have, self.new = view, False, "", ""
-        box = QVBoxLayout(self)
-        box.setContentsMargins(0, 0, 0, 0)
-        frame = ui.card()
-        box.addWidget(frame)
-        row = QHBoxLayout(frame)
-        row.setContentsMargins(16, 14, 16, 14)
-        row.setSpacing(14)
-        text = QVBoxLayout()
-        text.setSpacing(4)
-        self.state = ui.label("", "muted", wrap=True)
-        text.addWidget(ui.label("Autodarts  –  automatische Wurferkennung mit Kameras", "heading", wrap=True))
-        text.addWidget(self.state)
-        row.addLayout(text, 1)
-        self.setup = ui.button("Einrichten", lambda: view.win.go("einstellungen"))
-        self.get = ui.button("Installieren", self.install, "primary")
-        row.addWidget(self.setup)
-        row.addWidget(self.get)
-        self.step.connect(self.state.setText)
-        self.ended.connect(self.on_ended)
-        self.looked.connect(self.on_looked)
-        self.show_state()
-
-    def emit(self, signal, *args):
-        try:
-            signal.emit(*args)
-        except RuntimeError:               # Fenster inzwischen geschlossen
-            pass
-
-    def look(self):
-        threading.Thread(target=lambda: self.emit(self.looked, autodarts.version() if autodarts.installed() else "",
-                                                  autodarts.newest()), daemon=True).start()
-
-    def on_looked(self, have, new):
-        self.have, self.new = have, new
-        self.show_state()
-
-    def show_state(self):
-        have = autodarts.installed()
-        newer = bool(have and self.have and self.new and finder.is_newer(self.new, self.have))
-        if not self.working:
-            self.state.setText(f"Installiert{', Version ' + self.have if self.have else ''}"
-                               + (f". Neu: Version {self.new}" if newer else "") if have else
-                               "Läuft direkt auf diesem Rechner. Du brauchst dafür Kameras am Board und ein "
-                               "Autodarts-Konto.")
-        self.setup.setVisible(have)
-        self.get.setVisible(newer or not have)
-        self.get.setText("Aktualisieren" if have else "Installieren")
-        self.get.setEnabled(not (self.working or self.view.busy))
-
-    def install(self):
-        if not ui.ask(self.view.win, "Autodarts", "Autodarts jetzt installieren?" if not autodarts.installed() else
-                      "Autodarts jetzt aktualisieren?",
-                      "DartDeck lädt den offiziellen Installer von autodarts.sh und führt ihn aus. Autodarts läuft danach "
-                      "im Hintergrund und startet mit, wenn du dich am Rechner anmeldest. Deine Einstellungen in "
-                      "Autodarts bleiben erhalten.", "Aktualisieren" if autodarts.installed() else "Installieren"):
-            return
-        self.working = True
-        self.show_state()
-
-        def run():
-            try:
-                autodarts.install(lambda text: self.emit(self.step, text))
-                problem = ""
-            except AppError as e:
-                problem = str(e)
-            except Exception as e:  # noqa: BLE001
-                problem = f"Unerwarteter Fehler: {type(e).__name__}: {e}"
-            self.emit(self.ended, problem)
-        threading.Thread(target=run, daemon=False).start()
-
-    def on_ended(self, problem):
-        self.working = False
-        self.show_state()
-        self.look()
-        self.view.win.look_autodarts()
-        self.view.win.rebuild()
-        if problem:
-            ui.tell(self.view.win, "Autodarts", problem, True)
-        elif ui.ask(self.view.win, "Autodarts", "Autodarts ist installiert.",
-                    "Als Nächstes meldest du dein Board an und wählst die Kameras aus.", "Jetzt einrichten", "Später"):
-            self.view.win.go("einstellungen")
 
 
 class NeueApps(ui.View):
@@ -218,18 +105,16 @@ class NeueApps(ui.View):
         page = QVBoxLayout(inner)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(12)
-        self.autodarts = AutodartsCard(self)
-        page.addWidget(self.autodarts)
-        self.parts = {}                    # installiert? -> (Ueberschrift, Layout)
+        self.parts = {}                    # installiert? -> (Ueberschrift, Karten)
         for have, text in ((False, "Noch nicht installiert"), (True, "Schon installiert")):
-            head, part = ui.label(text, "heading"), QVBoxLayout()
-            part.setSpacing(12)
+            head, part = ui.label(text, "heading"), ui.Cards()
             head.hide()
             page.addWidget(head)
-            page.addLayout(part)
+            page.addWidget(part)
             self.parts[have] = head, part
         page.addSpacing(20)
         page.addWidget(self.own_app())
+        self.own.setMaximumWidth(900)
         page.addStretch()
         self.area = ui.scroll_area(inner)
         self.box.addWidget(self.area, 1)
@@ -262,7 +147,6 @@ class NeueApps(ui.View):
 
     # ------------------------------------------------------------ Hauptfenster
     def shown(self):
-        self.autodarts.look()
         if not self.searched:
             self.search()
 
@@ -270,7 +154,6 @@ class NeueApps(ui.View):
         if state.busy != self.busy:
             self.busy = state.busy
             self.lock()
-            self.autodarts.show_state()
             for row in self.rows.values():
                 row.show(self.cfg, self.busy)
 
@@ -288,11 +171,6 @@ class NeueApps(ui.View):
             if self.link.text().strip() == self.started:
                 self.link.clear()
             self.started = ""
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        for row in self.rows.values():
-            row.fit(self.width())
 
     def lock(self, _=None):
         text = bool(self.link.text().strip())
@@ -349,7 +227,7 @@ class NeueApps(ui.View):
             self.rows.pop(package).card.deleteLater()
         old, self.rows = self.rows, {}
         for package, name, maker in apps:
-            self.rows[package] = row = old.get(package) or Row(self, package, name, maker)
+            self.rows[package] = old.get(package) or Row(self, package, name, maker)
         self.refresh()
         self.arrange()
         self.count()
@@ -359,10 +237,8 @@ class NeueApps(ui.View):
         for have, (head, part) in self.parts.items():
             rows = [r for r in self.rows.values() if bool(r.have) == have]
             head.setVisible(bool(rows))
-            for r in rows:
-                for _, other in self.parts.values():
-                    other.removeWidget(r.card)
-                part.addWidget(r.card)
+            part.setVisible(bool(rows))
+            part.show_cards([r.card for r in rows])
 
     def on_offers(self, infos):
         self.cfg.set_play(infos)

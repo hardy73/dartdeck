@@ -36,6 +36,32 @@ def _set(schema, key, value):
         raise AppError("Die Einstellung ließ sich in GNOME nicht ändern.")
 
 
+WALL = "org.gnome.desktop.background"
+
+
+def _wall_now():
+    keys = ("picture-uri", "picture-uri-dark", "picture-options", "primary-color")
+    return {k: _run("gsettings", "get", WALL, k)[1].strip("'") for k in keys}
+
+
+def set_wallpaper(cfg, path):
+    """Bild auf den Schreibtisch legen und merken, was vorher da war; path None = das Vorherige zurueck."""
+    now = _wall_now()
+    ours = "/dartdeck/hintergrund/" in now["picture-uri"]
+    if path is None:
+        new = cfg.wallpaper_old if ours else {}            # inzwischen selbst geaendert: nicht anfassen
+        cfg.wallpaper_old = {}
+    else:
+        if not ours:
+            cfg.wallpaper_old = now
+        uri = path.as_uri()
+        new = {"picture-uri": uri, "picture-uri-dark": uri, "picture-options": "zoom", "primary-color": "#0c0f14"}
+    cfg.save()
+    for key, value in new.items():
+        if value != now.get(key):
+            _set(WALL, key, value)
+
+
 def installed(*packages):
     return _run("rpm", "-q", *packages)[0] == 0
 

@@ -2,7 +2,7 @@
 """Root-Helfer fuer die Einrichtung des Rechners und die Schalter unter „System“; laeuft per pkexec.
 
 Er kennt nur die festen Befehle unten: eine JSON-Zeile je Anfrage auf stdin. Lange Aufgaben melden zwischendurch
-{"progress": Text}, die letzte Zeile hat "ok". Aus Anfragen kommen nur Ja/Nein-Werte, nie Pfade, Pakete oder
+{"progress": Text}, die letzte Zeile hat "ok". Aus Anfragen kommen nur Ja/Nein-Werte und feste Namen, nie Pfade, Pakete oder
 Befehle: Mit der Freigabe ohne Passwort darf jedes Programm des Benutzers diesen Helfer rufen.
 Nur Standardbibliothek.
 """
@@ -46,6 +46,9 @@ GPU_RULE = Path("/etc/udev/rules.d/90-dartdeck-gpu.rules")
 LOGIN_SCREEN = Path("/etc/xdg/monitors.xml")                     # gilt fuer den Anmeldebildschirm
 GREETER = Path("/var/lib/gdm/seat0/config")                      # Einstellungen seines Benutzers
 BLUEZ = Path("/etc/bluetooth/main.conf")
+POLICY = Path("/etc/chromium/policies/managed/dartdeck.json")
+EXTENSIONS = {"stylus": "clngdbkpkpeebahjckkjfobafhncgmne", "layouts": "chjcoefebpojnaihcjegalpfmlblgkcf",
+              "tools": "oolfddhehmbpdnlmoljmllcdggmkgihh"}       # Kennungen im Chrome Web Store
 UNIT = Path("/etc/systemd/system/dartbridge.service")
 UNIT_TEXT = """[Unit]
 Description=DartBridge (Autodarts -> Darts-Apps)
@@ -504,8 +507,28 @@ polkit.addRule(function(action, subject) {{
     return {}
 
 
+def extensions(wanted):
+    """Browser-Erweiterungen fuer Autodarts ein- oder ausschalten: {Schluessel: Ja/Nein}. Chromium laedt sie selbst."""
+    if not isinstance(wanted, dict) or not set(wanted) <= set(EXTENSIONS):
+        raise Problem("ungültiger Wert")
+    try:
+        have = json.loads(POLICY.read_text())["ExtensionSettings"]
+    except (OSError, ValueError, KeyError, TypeError):
+        have = {}
+    on = [key for key, ident in EXTENSIONS.items() if yes(wanted.get(key, ident in have))]
+    if not on:
+        POLICY.unlink(missing_ok=True)
+        return {}
+    # normal_installed: Der Benutzer darf sie im Browser abschalten, aber nicht entfernen
+    write(POLICY, json.dumps({"ExtensionSettings": {EXTENSIONS[key]: {
+        "installation_mode": "normal_installed", "toolbar_pin": "force_pinned",
+        "update_url": "https://clients2.google.com/service/update2/crx"} for key in on}}, indent=2) + "\n")
+    return {}
+
+
 COMMANDS = {"packages": packages, "android": android, "dartbridge": dartbridge, "video": video,
-            "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin, "passwordless": passwordless}
+            "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin,
+            "passwordless": passwordless, "extensions": extensions}
 
 
 def main():

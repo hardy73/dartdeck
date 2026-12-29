@@ -31,13 +31,16 @@ def drop_stale_lock(profile):
         f.unlink(missing_ok=True)
 
 
-def flags(url, full):
+def flags(url, full, plain=False):
+    """plain = gewoehnliches Browserfenster mit Leiste, um Erweiterungen einzustellen."""
     # --password-store=basic: mit automatischer Anmeldung am Rechner ist der Schluesselbund zu und fragt sonst jedes Mal
     out = [f"--user-data-dir={PROFILE}", f"--load-extension={EXTENSION}", "--password-store=basic", "--no-first-run",
            "--no-default-browser-check", "--disable-session-crashed-bubble", "--noerrdialogs",
            "--check-for-update-interval=31536000"]
     if os.environ.get("WAYLAND_DISPLAY"):
         out.append("--ozone-platform=wayland")
+    if plain:
+        return out + ["--start-maximized", url]
     out.append("--kiosk" if full else "--window-size=1280,800")
     return out + [f"--app={url}"]
 
@@ -56,11 +59,11 @@ class Browser(QObject):
     def running(self):
         return self.proc.state() != QProcess.NotRunning
 
-    def open(self, url, full):
+    def open(self, url, full, plain=False):
         PROFILE.mkdir(parents=True, exist_ok=True)
         PROFILE.chmod(0o700)               # hier liegt die Anmeldung bei Autodarts
         drop_stale_lock(PROFILE)
-        self.proc.start(find(), flags(url, full))
+        self.proc.start(find(), flags(url, full, plain))
 
     def on_error(self, error):
         if error == QProcess.FailedToStart:    # sonst folgt "finished"

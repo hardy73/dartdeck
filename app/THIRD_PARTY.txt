@@ -2,6 +2,8 @@ DartDeck benutzt diese Bibliotheken; sie liegen unverändert in der
 Python-Umgebung (/opt/dartdeck/venv), die Lizenztexte jeweils daneben im Ordner <Paket>.dist-info:
 
 PySide6 Essentials, shiboken6 (Qt for Python)   LGPL-3.0-only (wahlweise GPL)  https://code.qt.io/cgit/pyside/pyside-setup.git
+PySide6 Addons, PySide6 WebEngine               LGPL-3.0-only (wahlweise GPL)  https://code.qt.io/cgit/pyside/pyside-setup.git
+  enthaelt Teile von Chromium                   BSD-3-Clause und andere        https://code.qt.io/cgit/qt/qtwebengine.git
 apksearch                                       MIT           https://github.com/AbhiTheModder/apksearch
 pyaxmlparser                                    Apache-2.0    https://github.com/appknox/pyaxmlparser
 requests                                        Apache-2.0    https://github.com/psf/requests
@@ -15,3 +17,6 @@ charset-normalizer                              MIT           https://github.com
 urllib3                                         MIT           https://github.com/urllib3/urllib3
 certifi                                         MPL-2.0       https://github.com/certifi/python-certifi
 typing_extensions                               PSF-2.0       https://github.com/python/typing_extensions
+
+Schriften im Ordner dartdeck/schriften (Aufdruck des Dartboards; gekürzt, umbenannt und umgewandelt):
+Space Grotesk, Oswald, Chakra Petch, Libre Baskerville, Pacifico, Righteous     OFL-1.1       Text und Urheber: schriften/OFL.txt

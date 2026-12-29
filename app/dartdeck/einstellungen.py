@@ -3,13 +3,12 @@ import threading
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QBoxLayout, QButtonGroup, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
-from . import __version__, anzeige, autodarts, core, schritte, system, ui, waydroid
+from . import __version__, anzeige, core, scheibe, schritte, system, ui, updates, waydroid
 from .spielen import SIZES
 
-WIDE = 1200                                # ab dieser Breite stehen die Karten in zwei Spalten
-
+WIDE = 820                                 # ab dieser Breite steht die Liste der Bereiche links, sonst eine Auswahl oben
 
 TURNS = (("Quer", 0), ("Kopfüber", 2), ("Hochkant links", 1), ("Hochkant rechts", 3))
 TEXT = {s.key: (s.title, s.text) for s in schritte.STEPS}
@@ -26,9 +25,8 @@ SYSTEM = (("autostart", "DartDeck startet automatisch", "Öffnet sich nach der A
 class Einstellungen(ui.View):
     title, icon = "Einstellungen", "gear"
     diagnosed = Signal(str, bool)          # Meldung, True = Fehler
-    looked = Signal(object)                # autodarts.Status
-    started = Signal(str)                  # Autodarts-Dienst: "" oder Fehlertext
     system_read = Signal(object)           # {Schalter: an}
+    previewed = Signal(str, str)           # Vorschau: Design, Pfad
     system_set = Signal(str)               # "" oder Fehlertext
     screens_read = Signal(object, object)  # Bildschirme (anzeige.py), sonst: Touchscreen, Tastatur, Zuordnung
     screens_set = Signal(str)              # "" oder Fehlertext
@@ -37,33 +35,45 @@ class Einstellungen(ui.View):
         super().__init__(win, "Einstellungen")
         self.switches = []                 # [(QButtonGroup, Werte, liest den aktuellen Wert)]
         self.board = win.state.board
-        self.busy = self.looking = False
+        self.busy = False
         self.setting = False               # eine Systemeinstellung wird gerade geaendert
         self.system_helper = waydroid.Helper("sys_helper.py")
         self.monitors, self.monitor, self.screens_busy = [], None, False
         self.sizes, self.size_group, self.touch_state = None, None, {}
         self.focused = None
-        inner = QWidget()
-        self.columns = QBoxLayout(QBoxLayout.TopToBottom, inner)
-        self.columns.setContentsMargins(0, 0, 0, 0)
-        self.columns.setSpacing(18)
-        for cards in ((self._autodarts, self._account, self._board, self._display, self._touch),
-                      (self._system, self._updates, self._help)):
-            column = QVBoxLayout()
-            column.setSpacing(18)
-            for build in cards:
-                frame = ui.card()
-                lay = QVBoxLayout(frame)
-                lay.setContentsMargins(22, 18, 22, 20)
-                lay.setSpacing(12)
-                build(lay)
-                column.addWidget(frame)
-            column.addStretch()
-            self.columns.addLayout(column, 1)
-        self.box.addWidget(ui.scroll_area(inner), 1)
+        self.section_group, self.stack = QButtonGroup(self), QStackedWidget()
+        side = self.side = QWidget()
+        side.setFixedWidth(270)
+        names = QVBoxLayout(side)
+        names.setContentsMargins(0, 0, 12, 0)
+        names.setSpacing(6)
+        sections = (("Anzeige", [[self._tiles], [self._windows]]),
+                    ("Hintergrund", [[self._designs], [self._background]]),
+                    ("Bildschirm und Touch", [[self._screens], [self._keyboard]]),
+                    ("Board", [[self._board]]),
+                    ("Google und Apps", [[self._account]]),
+                    ("System", [[self._system], [self._machine]]),
+                    ("Updates", [[self._updates], [self._older]]),
+                    ("Hilfe", [[self._help], [self._leave]]))
+        self.pick = ui.combo([(name, i) for i, (name, _) in enumerate(sections)], 0)
+        self.pick.activated.connect(self.open_section)
+        for i, (name, columns) in enumerate(sections):
+            b = ui.button(name, lambda n=i: self.open_section(n), "section")
+            b.setCheckable(True)
+            self.section_group.addButton(b, i)
+            names.addWidget(b)
+            self.stack.addWidget(ui.scroll_area(ui.Columns(columns)))
+        names.addStretch()
+        self.box.addWidget(self.pick)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addWidget(side)
+        row.addWidget(self.stack, 1)
+        self.box.addLayout(row, 1)
+        self.open_section(0)
+        self.looking = False               # Vorschaubilder werden gerade geholt
+        self.previewed.connect(self.designs.show_picture)
         self.diagnosed.connect(self.on_diagnosed)
-        self.looked.connect(self.on_looked)
-        self.started.connect(self.on_started)
         self.system_read.connect(self.on_system)
         self.system_set.connect(self.on_system_set)
         self.screens_read.connect(self.on_screens)
@@ -77,16 +87,6 @@ class Einstellungen(ui.View):
         self.refresh()
 
     # ------------------------------------------------------------ Karten
-    def _autodarts(self, lay):
-        lay.addWidget(ui.label("Autodarts", "heading"))
-        self.ad_state = ui.label("Wird geprüft …", wrap=True)
-        lay.addWidget(self.ad_state)
-        self.ad_hint = ui.label("", "muted", wrap=True)
-        lay.addWidget(self.ad_hint)
-        self.b_autodarts = ui.button("Board einrichten", self.open_board, "primary")
-        lay.addWidget(self.b_autodarts)
-        self.show_autodarts(None)
-
     def _account(self, lay):
         lay.addWidget(ui.label("Google-Konto und Play Store", "heading", wrap=True))
         lay.addWidget(ui.label("Mit einem Google-Konto in Android installiert DartDeck Apps direkt aus dem Play Store. "
@@ -95,23 +95,23 @@ class Einstellungen(ui.View):
         lay.addWidget(self.b_account)
 
     def _board(self, lay):
-        lay.addWidget(ui.label("Board", "heading"))
-        self._switch(lay, (("Virtuelles Board von DartBridge", "dartbridge"), ("Aus", "off")),
-                     lambda: self.cfg.bt_mode, self.set_board)
+        lay.addWidget(ui.label("Würfe in Android-Apps", "heading", wrap=True))
+        self.board_row = ui.SwitchRow("Virtuelles Board von DartBridge", "DartBridge meldet sich in Android als Bluetooth-"
+                                      "Dartboard. Die Apps verbinden sich damit und bekommen deine Würfe, erkannt von "
+                                      "Autodarts oder einem Board mit Bluetooth.",
+                                      lambda on: self.set_board("dartbridge" if on else "off"))
+        self.board_row.layout().setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.board_row)
+        lay.addWidget(ui.label("Ausgeschaltet findet keine App ein Board, dann gibst du die Würfe in der App von Hand ein. "
+                               "Autodarts im Browser läuft davon unabhängig.", "muted", wrap=True))
         self.board_state = ui.label("", wrap=True)
         lay.addWidget(self.board_state)
-        lay.addWidget(ui.button("DartBridge öffnen", lambda: QDesktopServices.openUrl(QUrl(self.cfg.dartbridge))))
+        lay.addWidget(ui.label("Woher die Würfe kommen, stellst du in DartBridge unter „Quelle“ ein.", "muted", wrap=True))
+        lay.addWidget(ui.button("DartBridge öffnen", lambda: self.win.go("dartbridge")))
+        lay.addWidget(ui.button("In eigenem Browser öffnen", lambda: QDesktopServices.openUrl(QUrl(self.cfg.dartbridge))))
 
-    def _display(self, lay):
-        lay.addWidget(ui.label("Anzeige", "heading"))
-        modes = (("Vollbild", True), ("Fenster", False))
-        lay.addWidget(ui.label("Android-Apps"))
-        self._switch(lay, modes, lambda: self.cfg.fullscreen, self.set_fullscreen)
-        lay.addSpacing(6)
-        lay.addWidget(ui.label("DartDeck selbst (mit Tastatur auch F11)", wrap=True))
-        self._switch(lay, modes, lambda: self.cfg.window_full, lambda full: self.win.set_window_full(full))
-        lay.addSpacing(6)
-        lay.addWidget(ui.label("Apps in „Spielen“"))
+    def _tiles(self, lay):
+        lay.addWidget(ui.label("Apps in „Spielen“", "heading", wrap=True))
         self._switch(lay, (("Große Kacheln", "big"), ("Kompakt", "compact"), ("Liste", "list")),
                      lambda: self.cfg.tiles, lambda mode: self.win.set_tiles(mode))
         lay.addSpacing(6)
@@ -125,16 +125,52 @@ class Einstellungen(ui.View):
         for w in (self.smaller, self.size_text, self.larger):
             row.addWidget(w, 1)
         lay.addLayout(row)
+        lay.addSpacing(6)
+        lay.addWidget(ui.label("Auf einem Raster verschieben und ausrichten kannst du die Kacheln unter „Spielen“ mit "
+                               "„Anordnen“. Vollbild und Fenster merken sich ihre Anordnung getrennt.", "muted",
+                               wrap=True))
 
-    def _touch(self, lay):
-        lay.addWidget(ui.label("Bildschirm und Touch", "heading", wrap=True))
+    def _windows(self, lay):
+        modes = (("Vollbild", True), ("Fenster", False))
+        lay.addWidget(ui.label("Vollbild oder Fenster", "heading", wrap=True))
+        lay.addWidget(ui.label("DartDeck selbst (mit Tastatur auch F11)", wrap=True))
+        self._switch(lay, modes, lambda: self.cfg.window_full, lambda full: self.win.set_window_full(full))
+        lay.addSpacing(6)
+        lay.addWidget(ui.label("Android-Apps und Autodarts", wrap=True))
+        self._switch(lay, modes, lambda: self.cfg.fullscreen, self.set_fullscreen)
+
+    def _designs(self, lay):
+        lay.addWidget(ui.label("Design des Dartboards", "heading", wrap=True))
+        self.designs = ui.Previews([("own", "Wie in DartBridge")] + [(key, d[0]) for key, d in scheibe.DESIGNS.items()],
+                                   self.pick_design)
+        lay.addWidget(self.designs)
+        lay.addWidget(ui.label("Das erste Bild zeigt das Design, das gerade in DartBridge eingestellt ist. Ist es gewählt, "
+                               "übernimmt DartDeck jede Änderung nach wenigen Sekunden.", "muted", wrap=True))
+        lay.addWidget(ui.button("Design in DartBridge ändern", lambda: self.win.go("dartbridge")))
+
+    def _background(self, lay):
+        lay.addWidget(ui.label("Dartboard im Hintergrund", "heading", wrap=True))
+        self._switch(lay, (("Kräftig", "strong"), ("Dezent", "normal"), ("Aus", "off")),
+                     lambda: self.cfg.background, lambda force: self.win.set_background(force))
+        self.wall_row = ui.SwitchRow("Auch auf dem Schreibtisch", "Legt das Board als Hintergrundbild von Fedora fest. "
+                                     "Ausgeschaltet kommt das vorherige Bild zurück.", self.win.set_wallpaper)
+        self.wall_row.layout().setContentsMargins(0, 6, 0, 0)
+        lay.addWidget(self.wall_row)
+
+    def _keyboard(self, lay):
+        lay.addWidget(ui.label("Tastatur", "heading"))
         self.keyboard_row = ui.SwitchRow(*TEXT["keyboard"], self.set_keyboard)
         self.keyboard_row.layout().setContentsMargins(0, 0, 0, 0)
         self.keyboard_row.set(False, False)
         lay.addWidget(self.keyboard_row)
+
+    def _screens(self, lay):
+        lay.addWidget(ui.label("Bildschirm", "heading"))
+        self.no_screens = ui.label("Größe und Drehung stellst du hier nur unter GNOME ein.", "muted", wrap=True)
+        lay.addWidget(self.no_screens)
         self.screens_box = QWidget()
         box = QVBoxLayout(self.screens_box)
-        box.setContentsMargins(0, 6, 0, 0)
+        box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(12)
         self.which = ui.combo([], None)
         self.which.activated.connect(self.pick_monitor)
@@ -165,6 +201,11 @@ class Einstellungen(ui.View):
             row.layout().setContentsMargins(0, 0, 0, 0)
             row.set(False, False)
             lay.addWidget(row)
+
+    def _machine(self, lay):
+        lay.addWidget(ui.label("Rechner", "heading"))
+        lay.addWidget(ui.label("Die Einrichtung installiert, was noch fehlt, und lässt alles Fertige in Ruhe.", "muted",
+                               wrap=True))
         self.b_setup = ui.button("Einrichtung öffnen", lambda: self.win.setup())
         lay.addWidget(self.b_setup)
         row = QHBoxLayout()
@@ -189,14 +230,26 @@ class Einstellungen(ui.View):
         self.update_asked = False
         self.show_update()
 
+    def _older(self, lay):
+        lay.addWidget(ui.label("Vorherige Version", "heading", wrap=True))
+        self.back_text = ui.label("", "muted", wrap=True)
+        lay.addWidget(self.back_text)
+        self.b_back = ui.button("Zurück", self.go_back)
+        lay.addWidget(self.b_back)
+        self.show_older()
+
     def _help(self, lay):
-        lay.addWidget(ui.label("Hilfe", "heading"))
+        lay.addWidget(ui.label("Fehlersuche", "heading"))
         self.android_state = ui.label("", "muted", wrap=True)
         lay.addWidget(self.android_state)
         lay.addWidget(ui.label("Die Diagnose packt Protokolle zur Fehlersuche in eine Datei in deinem persönlichen "
                                "Ordner. Sie wird nirgendwohin geschickt.", "muted", wrap=True))
         self.b_diagnose = ui.button("Diagnose speichern", self.diagnose)
         lay.addWidget(self.b_diagnose)
+
+    def _leave(self, lay):
+        lay.addWidget(ui.label(f"DartDeck {__version__}", "heading"))
+        lay.addWidget(ui.label("github.com/hardy73/dartdeck", "muted", wrap=True))
         lay.addWidget(ui.button("DartDeck beenden", self.leave, "danger"))
 
     def _switch(self, lay, options, read, write, columns=0):
@@ -215,10 +268,20 @@ class Einstellungen(ui.View):
         return group
 
     # ------------------------------------------------------------ Anzeige
+    def open_section(self, index):
+        self.stack.setCurrentIndex(index)
+        self.section_group.button(index).setChecked(True)
+        self.pick.setCurrentIndex(index)
+        if hasattr(self, "looking"):
+            self.look_designs()
+
     def refresh(self):
         for group, values, read in self.switches:
             if read() in values:
                 group.button(values.index(read())).setChecked(True)      # loest kein clicked aus
+        self.designs.tiles[self.cfg.board if self.cfg.board in self.designs.tiles else "own"].setChecked(True)
+        self.look_designs()
+        self.wall_row.set(self.cfg.wallpaper)
         size = self.tile_size()
         self.size_text.setText(f"{size} %")
         self.smaller.setEnabled(size != SIZES[0])
@@ -230,89 +293,15 @@ class Einstellungen(ui.View):
 
     def shown(self):
         self.refresh()
-        self.look()
+        self.show_older()
         self.read_system()
         self.read_screens()
-
-    def look(self):
-        """Autodarts nur abfragen, solange man die Karte auch sieht."""
-        if self.looking or not autodarts.installed():
-            return self.show_autodarts(None)
-        self.looking = True
-
-        def ask():
-            status = autodarts.status(self.cfg)
-            try:
-                self.looked.emit(status)
-            except RuntimeError:           # Fenster inzwischen geschlossen
-                pass
-        threading.Thread(target=ask, daemon=True).start()
-
-    def on_looked(self, status):
-        self.looking = False
-        self.show_autodarts(status)
-
-    def show_autodarts(self, s):
-        """s None = noch keine Antwort oder nicht installiert."""
-        have = autodarts.installed()
-        self.b_autodarts.setText("Zu „Neue Apps“" if not have else "Board einrichten" if s is None or s.running else
-                                 "Autodarts starten")
-        self.b_autodarts.setEnabled(not self.busy)
-        if not have:
-            lines, hint, color = ["Nicht installiert"], "Installieren kannst du es unter „Neue Apps“.", ui.MUTED
-        elif s is None:
-            return
-        elif not s.running:
-            lines, hint, color = ["Autodarts läuft nicht"], "Ohne Autodarts werden keine Würfe erkannt.", ui.RED
-        else:
-            lines = ["Board angemeldet" if s.account else "Noch kein Board angemeldet",
-                     f"{s.cams} Kamera{'' if s.cams == 1 else 's'} eingerichtet" if s.cams else "Keine Kamera eingerichtet"]
-            color = ui.GREEN if s.account and s.cams else ui.AMBER
-            hint = ("Im Fenster, das sich öffnet: oben rechts auf „Sign in“ anmelden, dann beim Kamerasymbol die "
-                    "Kameras auswählen." if color == ui.AMBER else "")
-            if s.source:
-                hint += ("\n" if hint else "") + (
-                    "DartBridge gibt die Würfe von Autodarts an die Android-Apps weiter." if s.source == "autodarts" else
-                    "DartBridge benutzt gerade ein Bluetooth-Board. Für Würfe von Autodarts dort die Quelle umstellen.")
-        self.ad_state.setText("\n".join(f"●  {x}" for x in lines))
-        self.ad_state.setStyleSheet(f"color: {color}")
-        self.ad_hint.setText(hint)
-        self.ad_hint.setVisible(bool(hint))
-
-    def open_board(self):
-        if not autodarts.installed():
-            return self.win.go("neu")
-        if url := autodarts.board_url():
-            return self.win.open_autodarts(url)
-        self.b_autodarts.setEnabled(False)
-        self.ad_state.setText("●  Autodarts wird gestartet …")
-
-        def run():
-            try:
-                autodarts.start()
-                problem = ""
-            except core.AppError as e:
-                problem = str(e)
-            try:
-                self.started.emit(problem)
-            except RuntimeError:           # Fenster inzwischen geschlossen
-                pass
-        threading.Thread(target=run, daemon=True).start()
-
-    def on_started(self, problem):
-        self.b_autodarts.setEnabled(not self.busy)
-        self.look()
-        if problem:
-            ui.tell(self.win, "Autodarts", problem, True)
 
     def set_state(self, state):
         self.board = state.board
         if state.busy != self.busy:
             self.busy = state.busy
-            self.b_autodarts.setEnabled(not self.busy)
             self.b_update.setEnabled(core.INSTALLED and not self.busy and not self.update_asked)
-        if self.isVisible():
-            self.look()
         self.b_account.setEnabled(not state.busy)
         self.b_setup.setEnabled(not state.busy)
         self.android_state.setText(state.android_text)
@@ -332,6 +321,14 @@ class Einstellungen(ui.View):
         self.b_update.setText("Jetzt aktualisieren" if offer else "Nach Updates suchen")
         self.b_update.setEnabled(core.INSTALLED and not self.busy and not self.update_asked)
 
+    def show_older(self):
+        version = updates.previous()
+        self.back_text.setText(
+            f"DartDeck {version} ist noch aufgehoben, falls etwas nicht mehr so läuft wie vorher. Deine Apps und "
+            "Einstellungen bleiben." if version else "Nach dem nächsten Update kannst du hier zur Version davor zurück.")
+        self.b_back.setText(f"Zurück zu {version}")
+        self.b_back.setVisible(bool(version))
+
     def show_board(self):
         """Nach dem Umschalten ist der letzte Zustand veraltet, bis das Hauptfenster neu gefragt hat."""
         off = self.cfg.bt_mode == "off"
@@ -340,12 +337,14 @@ class Einstellungen(ui.View):
         else:
             state = ui.State(board="off" if off else self.board)
             text, color = state.board_text, state.board_color
+        self.board_row.set(not off)
         self.board_state.setText(f"●  {text}")
         self.board_state.setStyleSheet(f"color: {color}")
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        self.columns.setDirection(QBoxLayout.LeftToRight if self.width() >= WIDE else QBoxLayout.TopToBottom)
+        self.side.setVisible(self.width() >= WIDE)
+        self.pick.setVisible(self.width() < WIDE)
 
     def hold_focus(self):
         """Vor dem Sperren von Knoepfen: Sonst wandert der Fokus zum naechsten freien, und die Seite blaettert mit."""
@@ -372,6 +371,34 @@ class Einstellungen(ui.View):
                   "DartDeck startet dabei neu, Android wird beendet.", "Installieren"):
             self.win.asked_update = True
             self.win.leave_for("update")
+
+    def go_back(self):
+        version = updates.previous()
+        if version and ui.ask(self, "Vorherige Version", f"Zurück zu DartDeck {version}?",
+                              "DartDeck startet dabei neu, Android wird beendet. Automatische Updates sind danach aus, "
+                              "sonst käme die neue Version gleich wieder. Die Anordnung der Kacheln kann verloren gehen.",
+                              "Zurück"):
+            self.win.leave_for("back")
+
+    def pick_design(self, key):
+        self.win.set_board(key)
+        self.refresh()
+
+    def look_designs(self):
+        """Vorschaubilder holen, solange man sie sieht; das Design aus DartBridge jedes Mal neu."""
+        if self.looking or not self.designs.isVisible():
+            return
+        self.looking = True
+        keys = ["own"] + [k for k in scheibe.DESIGNS if k not in self.designs.paths]
+
+        def run():
+            try:
+                for key in keys:
+                    self.previewed.emit(key, scheibe.preview(self.cfg, key))
+            except (RuntimeError, core.AppError, OSError):     # Fenster zu oder Platte voll: dann ohne Bild
+                pass
+            self.looking = False
+        threading.Thread(target=run, daemon=True).start()
 
     def set_board(self, mode):
         self.cfg.bt_mode = mode
@@ -454,6 +481,7 @@ class Einstellungen(ui.View):
     def show_monitor(self):
         m = self.monitor
         self.screens_box.setVisible(m is not None)
+        self.no_screens.setVisible(m is None)
         if m is None:
             return
         several = len(self.monitors) > 1
