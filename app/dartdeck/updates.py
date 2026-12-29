@@ -58,7 +58,7 @@ def install(cfg, offer):
     win.setAttribute(Qt.WA_StyledBackground)
     win.setWindowTitle("DartDeck")
     win.setWindowFlag(Qt.WindowCloseButtonHint, False)
-    win.setFixedSize(560, 170)
+    win.setFixedSize(min(560, win.screen().size().width() - 24), 170)
     box = QVBoxLayout(win)
     box.setContentsMargins(32, 28, 32, 28)
     box.addWidget(ui.label("DartDeck wird aktualisiert", "title"))

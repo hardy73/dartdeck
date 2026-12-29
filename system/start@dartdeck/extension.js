@@ -1,32 +1,28 @@
-// Aus SUIT uebernommen (no-overview), MIT-Lizenz, Copyright (c) 2026 IteraThor, https://github.com/IteraThor/SUIT
-// GNOME Shell opens the Activities overview after login. Its startup animation only shows it when the session
-// mode has an overview, so this hides the overview from the session mode until startup is over. GNOME 51 loads
-// extensions while that animation may already be running: then the overview is closed once startup is done.
+// Nach der Anmeldung soll gleich DartDeck zu sehen sein. GNOME zeigt beim Hochfahren sonst zuerst die Uebersicht der
+// Fenster. Solange der Start laeuft, geben wir deshalb an, dass es keine Uebersicht gibt. War GNOME schneller als diese
+// Erweiterung, ist sie schon offen und wird am Ende des Starts geschlossen.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-export default class DartDeckStart extends Extension {
+export default class OhneUebersicht extends Extension {
     enable() {
-        if (!Main.layoutManager._startingUp)
+        const start = Main.layoutManager;
+        if (!start._startingUp)
             return;
-        if (!Main.overview._shown) {
-            this._hadOverview = Main.sessionMode.hasOverview;
+        this._vorher = Main.sessionMode.hasOverview;
+        if (!Main.overview.visible)
             Main.sessionMode.hasOverview = false;
-        }
-        Main.layoutManager.connectObject('startup-complete', () => {
-            this._restore();
+        this._fertig = start.connect('startup-complete', () => {
+            this.disable();
             Main.overview.hide();
-        }, this);
+        });
     }
 
     disable() {
-        this._restore();
-    }
-
-    _restore() {
-        Main.layoutManager.disconnectObject(this);
-        if (this._hadOverview !== undefined)
-            Main.sessionMode.hasOverview = this._hadOverview;
-        delete this._hadOverview;
+        if (!this._fertig)
+            return;
+        Main.layoutManager.disconnect(this._fertig);
+        Main.sessionMode.hasOverview = this._vorher;
+        this._fertig = 0;
     }
 }

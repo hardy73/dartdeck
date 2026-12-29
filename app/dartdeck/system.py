@@ -1,4 +1,4 @@
-"""Zustand dieses Rechners lesen und umstellen. Gelesen wird immer der echte Zustand, auch wenn ihn SUIT gesetzt hat."""
+"""Zustand dieses Rechners lesen und umstellen. Gelesen wird immer der echte Zustand, egal wer ihn gesetzt hat."""
 import ast
 import getpass
 import re
@@ -6,13 +6,14 @@ import subprocess
 from pathlib import Path
 
 from .core import AppError
-from .sys_helper import CONF, GDM, GPU_RULE, GPU_RULE_SUIT, video_swaps
+from .sys_helper import CONF, GDM, GPU_RULE, touchscreens, video_swaps
 
 AUTOSTART = Path.home() / ".config/autostart/dartdeck.desktop"
 LAUNCHER = "/usr/local/bin/dartdeck"
 EXTENSION = "start@dartdeck"                   # nach der Anmeldung keine Aktivitaeten-Uebersicht vor DartDeck
-SAME_EXTENSIONS = ("no-overview@suit", "no-overview@fthx")
+KEYBOARD = "tastatur@dartdeck"                 # Bildschirmtastatur auch in Chromium
 SESSION, POWER, SHELL = ("org.gnome.desktop.session", "org.gnome.settings-daemon.plugins.power", "org.gnome.shell")
+A11Y, TOUCH = "org.gnome.desktop.a11y.applications", "org.gnome.desktop.peripherals.touchscreen"
 
 
 def _run(*args, timeout=15):
@@ -43,7 +44,7 @@ def installed(*packages):
 def performance():
     intel = list(Path("/sys/class/drm").glob("card[0-9]*/gt_RP0_freq_mhz"))
     return "throughput-performance" in _read("/etc/tuned/active_profile").split() and (
-        not intel or GPU_RULE.exists() or GPU_RULE_SUIT.exists())
+        not intel or GPU_RULE.exists())
 
 
 def screen():
@@ -67,6 +68,11 @@ def passwordless():
     return _read(CONF / "ohne-passwort") == getpass.getuser()
 
 
+def keyboard():
+    """Geht die Bildschirmtastatur auf, wenn man ein Textfeld antippt?"""
+    return _run("gsettings", "get", A11Y, "screen-keyboard-enabled")[1] == "true" and KEYBOARD in (_extensions() or [])
+
+
 def video():
     """Sind die vollstaendigen Videotreiber da (oder hier gar nicht noetig)?"""
     return all(installed(new) for _, new in video_swaps())
@@ -85,6 +91,37 @@ def set_screen(on):
         _set(POWER, key, "nothing" if on else "suspend")
 
 
+def set_keyboard(on):
+    _set(A11Y, "screen-keyboard-enabled", "true" if on else "false")
+    _extension(KEYBOARD, on)
+
+
+def keyboard_waits():
+    """True = GNOME kennt unsere Erweiterung noch nicht; das aendert sich erst mit der naechsten Anmeldung."""
+    return _run("gnome-extensions", "info", KEYBOARD)[0] != 0
+
+
+def _touch_path(device):
+    return f"{TOUCH}:/org/gnome/desktop/peripherals/touchscreens/{device}/"
+
+
+def touch_monitor():
+    """[Hersteller, Modell, Seriennummer, Anschluss] des Bildschirms, dem der Touchscreen fest zugeordnet ist, sonst []."""
+    for device in touchscreens():
+        try:
+            value = ast.literal_eval(_run("gsettings", "get", _touch_path(device), "output")[1])
+        except (ValueError, SyntaxError):
+            continue
+        if isinstance(value, list) and any(value):
+            return value
+    return []
+
+
+def set_touch_monitor(monitor):
+    for device in touchscreens():
+        _set(_touch_path(device), "output", str(list(monitor)))
+
+
 def idle():
     """Sekunden seit der letzten Eingabe am Rechner; 0, wenn GNOME nicht antwortet."""
     text = _run("gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path",
@@ -100,20 +137,23 @@ def set_autostart(on):
                              f"Exec={LAUNCHER}\nIcon=dartdeck\nTerminal=false\n")
     else:
         AUTOSTART.unlink(missing_ok=True)
-    _overview(on)
+    _extension(EXTENSION, on)
 
 
-def _overview(skip):
-    """Erweiterung fuer GNOME ein- oder austragen; fremde Eintraege bleiben, wie sie sind."""
+def _extensions():
+    """Eingeschaltete GNOME-Erweiterungen, None = nicht lesbar."""
     code, text = _run("gsettings", "get", SHELL, "enabled-extensions")
     try:
-        names = ast.literal_eval(text.removeprefix("@as "))
+        return None if code else ast.literal_eval(text.removeprefix("@as "))
     except (ValueError, SyntaxError):
-        return
-    if code or (EXTENSION in names) == skip or skip and any(x in names for x in SAME_EXTENSIONS):
-        return
-    new = [*names, EXTENSION] if skip else [x for x in names if x != EXTENSION]
-    _run("gsettings", "set", SHELL, "enabled-extensions", str(new))
+        return None
+
+
+def _extension(name, on):
+    """Erweiterung ein- oder austragen; fremde Eintraege bleiben, wie sie sind."""
+    names = _extensions()
+    if names is not None and (name in names) != on:
+        _run("gsettings", "set", SHELL, "enabled-extensions", str([*names, name] if on else [x for x in names if x != name]))
 
 
 def power(action):

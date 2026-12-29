@@ -13,7 +13,7 @@ from .core import AppError
 def build_window(cfg):
     from PySide6.QtCore import QBuffer, QIODevice, Qt, QTimer, Signal
     from PySide6.QtGui import QKeySequence, QShortcut
-    from PySide6.QtWidgets import QApplication, QButtonGroup, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
+    from PySide6.QtWidgets import QApplication, QBoxLayout, QButtonGroup, QStackedWidget, QWidget
 
     from . import ui
     from .assistent import Assistent
@@ -41,7 +41,7 @@ def build_window(cfg):
             self.setObjectName("root")
             self.setAttribute(Qt.WA_StyledBackground)
             self.setWindowTitle("DartDeck")
-            self.setMinimumSize(900, 600)
+            self.setMinimumSize(480, 400)      # kleiner Bildschirm mit „Sehr groß“; mehr verlangt sonst das Layout
             self.resize(1180, 760)
             self.cfg = cfg
             self.session = None
@@ -59,16 +59,16 @@ def build_window(cfg):
             self.seeking = False
             self.seek_at = time.monotonic() + 15       # erster Blick nach Updates; nach dem Einschalten fehlt oft das Netz
             self.state = ui.State()
-            box = QHBoxLayout(self)
+            box = self.frame = QBoxLayout(QBoxLayout.LeftToRight, self)
             box.setContentsMargins(0, 0, 0, 0)
             box.setSpacing(0)
             side = QWidget()
             side.setObjectName("nav")
             side.setAttribute(Qt.WA_StyledBackground)
-            nav = QVBoxLayout(side)
+            nav = self.nav = QBoxLayout(QBoxLayout.TopToBottom, side)
             nav.setContentsMargins(12, 16, 12, 16)
             nav.setSpacing(10)
-            name = ui.label("DartDeck", "brand")
+            name = self.brand = ui.label("DartDeck", "brand")
             name.setAlignment(Qt.AlignCenter)
             nav.addWidget(name)
             self.pages, self.group, self.views = QStackedWidget(), QButtonGroup(self), {}
@@ -106,6 +106,14 @@ def build_window(cfg):
             self.update_timer.timeout.connect(self.update_tick)
             if core.INSTALLED:
                 self.update_timer.start()
+
+        def resizeEvent(self, e):
+            """Hochkant liegt die Leiste unten, dort nimmt sie den Ansichten keine Breite weg."""
+            super().resizeEvent(e)
+            tall = self.height() > self.width()
+            self.frame.setDirection(QBoxLayout.BottomToTop if tall else QBoxLayout.LeftToRight)
+            self.nav.setDirection(QBoxLayout.LeftToRight if tall else QBoxLayout.TopToBottom)
+            self.brand.setHidden(tall)
 
         # ------------------------------------------------------- Aktionen
         def go(self, key):
@@ -234,7 +242,9 @@ def build_window(cfg):
             saved = schritte.load()
             if saved["phase"] == "play":
                 schritte.save("fertig", saved["choice"], saved["only_darts"])
-                if ui.ask(self, "Einrichtung", "Der Rechner ist eingerichtet. Jetzt das Google-Konto anmelden und "
+                # nach einer erneuten Einrichtung ist bei Google schon alles fertig
+                if not cfg.play_ready() and ui.ask(
+                          self, "Einrichtung", "Der Rechner ist eingerichtet. Jetzt das Google-Konto anmelden und "
                           "Dart-Apps installieren?", "Das geht später auch unter „Einstellungen“.", "Weiter", "Später"):
                     self.waydroid()
             elif saved["phase"] == "laeuft" or not saved["phase"] and not schritte.ready():

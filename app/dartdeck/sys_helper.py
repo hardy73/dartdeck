@@ -4,8 +4,9 @@
 Er kennt nur die festen Befehle unten: eine JSON-Zeile je Anfrage auf stdin. Lange Aufgaben melden zwischendurch
 {"progress": Text}, die letzte Zeile hat "ok". Aus Anfragen kommen nur Ja/Nein-Werte, nie Pfade, Pakete oder
 Befehle: Mit der Freigabe ohne Passwort darf jedes Programm des Benutzers diesen Helfer rufen.
-Nur Standardbibliothek. Leistung, Anmeldung und Videotreiber folgen SUIT (MIT, Copyright (c) 2026 IteraThor).
+Nur Standardbibliothek.
 """
+import configparser
 import hashlib
 import http.client
 import json
@@ -13,11 +14,14 @@ import os
 import pwd
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -39,7 +43,8 @@ PACKAGES = ("waydroid", "chromium", "container-selinux", "tuned", "bluez", "pyth
 RULE = Path("/etc/polkit-1/rules.d/49-dartdeck.rules")
 GDM = Path("/etc/gdm/custom.conf")
 GPU_RULE = Path("/etc/udev/rules.d/90-dartdeck-gpu.rules")
-GPU_RULE_SUIT = Path("/etc/udev/rules.d/90-suit-gpu-clock.rules")
+LOGIN_SCREEN = Path("/etc/xdg/monitors.xml")                     # gilt fuer den Anmeldebildschirm
+GREETER = Path("/var/lib/gdm/seat0/config")                      # Einstellungen seines Benutzers
 BLUEZ = Path("/etc/bluetooth/main.conf")
 UNIT = Path("/etc/systemd/system/dartbridge.service")
 UNIT_TEXT = """[Unit]
@@ -339,11 +344,11 @@ def performance(on):
         must="Das Leistungsprofil ließ sich nicht umstellen.")
     cards = [c for c in Path("/sys/class/drm").glob("card[0-9]*") if (c / "gt_RP0_freq_mhz").exists()]
     if on and cards:
-        write(GPU_RULE, 'ACTION=="add", SUBSYSTEM=="drm", KERNEL=="card[0-9]*", ATTR{gt_RP0_freq_mhz}=="?*", '
-                        'ATTR{gt_min_freq_mhz}="%s{gt_RP0_freq_mhz}"\n')
+        write(GPU_RULE, "# Von DartDeck: Der kleinste Takt der Intel-Grafik ist ihr hoechster\n"
+                        'SUBSYSTEM=="drm", ACTION!="remove", TEST=="gt_min_freq_mhz", '
+                        'ATTR{gt_min_freq_mhz}="$attr{gt_RP0_freq_mhz}"\n')
     elif not on:
         GPU_RULE.unlink(missing_ok=True)
-        GPU_RULE_SUIT.unlink(missing_ok=True)
     for card in cards:
         (card / "gt_min_freq_mhz").write_text((card / ("gt_RP0_freq_mhz" if on else "gt_RPn_freq_mhz")).read_text())
     return {}
@@ -358,18 +363,126 @@ def network(skip):
 
 def gdm_text(text, user):
     """custom.conf mit automatischer Anmeldung fuer user, "" = aus. Alles andere bleibt stehen."""
-    lines = [x for x in text.splitlines() if not re.match(r"\s*AutomaticLogin(Enable)?\s*=", x)]
-    if not any(x.strip() == "[daemon]" for x in lines):
-        lines = ["[daemon]", *lines]
-    at = next(i for i, x in enumerate(lines) if x.strip() == "[daemon]") + 1
-    lines[at:at] = ["AutomaticLoginEnable=True", f"AutomaticLogin={user}"] if user else ["AutomaticLoginEnable=False"]
-    return "\n".join(lines) + "\n"
+    entry = f"AutomaticLoginEnable=True\nAutomaticLogin={user}\n" if user else "AutomaticLoginEnable=False\n"
+    text = re.sub(r"(?m)^[ \t]*AutomaticLogin(Enable)?[ \t]*=.*\n?", "", text)
+    head = re.search(r"(?m)^[ \t]*\[daemon\][ \t]*(\n|\Z)", text)
+    if not head:
+        return f"[daemon]\n{entry}\n{text}"
+    return text[:head.start()] + "[daemon]\n" + entry + text[head.end():]
 
 
 def autologin(on):
     if not GDM.parent.is_dir():
         raise Problem("Die automatische Anmeldung geht nur mit dem Anmeldebildschirm von GNOME.")
     write(GDM, gdm_text(GDM.read_text() if GDM.exists() else "", caller().pw_name if yes(on) else ""))
+    return {}
+
+
+def touchscreens(text=None):
+    """["1234:abcd"] Kennungen der Touchscreens; Touchpads und Stifttabletts zaehlen nicht."""
+    out = []
+    for block in (Path("/proc/bus/input/devices").read_text(errors="replace") if text is None else text).split("\n\n"):
+        bits = dict(re.findall(r"(?m)^B: (\w+)=(.*)$", block))
+        ids = re.search(r"Vendor=(\w+) Product=(\w+)", block)
+        try:
+            words = bits["ABS"].split()                # 64-Bit-Woerter, das hoechste zuerst
+            multi = int(words[-1], 16) >> 0x35 & 1     # ABS_MT_POSITION_X
+            direct = int(bits["PROP"].split()[-1], 16) >> 1 & 1
+        except (KeyError, ValueError, IndexError):
+            continue
+        if multi and direct and ids:
+            out.append(f"{ids[1]}:{ids[2]}".lower())
+    return out
+
+
+def monitors_text(raw):
+    """monitors.xml eines Benutzers streng gelesen und neu geschrieben: Den Anmeldebildschirm liest ein anderer Benutzer."""
+    if len(raw) > 100_000 or b"<!" in raw.replace(b"<!--", b""):
+        raise ValueError
+    root = ET.fromstring(raw)
+    if root.tag != "monitors" or root.get("version") != "2" or root.find("configuration") is None:
+        raise ValueError
+
+    def copy(old, depth=0):
+        if depth > 8 or not re.fullmatch(r"[a-z_]{1,30}", old.tag):
+            raise ValueError
+        new = ET.Element(old.tag)
+        new.text = re.sub(r"[^\w .,:;+()/&'\"-]", "", (old.text or "").strip())[:120]
+        new.extend(copy(x, depth + 1) for x in old if isinstance(x.tag, str))
+        return new
+    clean = copy(root)
+    clean.set("version", "2")
+    ET.indent(clean)
+    return "<!-- Von DartDeck: Bildschirm bei der Anmeldung -->\n" + ET.tostring(clean, encoding="unicode") + "\n"
+
+
+def login_touch(text):
+    """dconf-Eintraege fuer den Anmeldebildschirm: Touchscreen dreht mit, Tastatur geht auf. {} = kein Touchscreen."""
+    devices = touchscreens()
+    if not devices:
+        return {}
+    out = {"org/gnome/desktop/a11y/applications": {"screen-keyboard-enabled": "true"}}
+    here = sorted(p.parent.name.split("-", 1)[1].replace("HDMI-A-", "HDMI-") for p in Path("/sys/class/drm").glob("card*-*/status")
+                  if p.read_text().strip() == "connected")
+    for config in ET.fromstring(text).findall("configuration"):
+        specs = {s.findtext("connector"): s for s in config.iter("monitorspec")}
+        first = next((m for m in config.findall("logicalmonitor") if m.findtext("primary") == "yes"), None)
+        if sorted(specs) == here and first is not None:
+            spec = first.find("monitor/monitorspec")
+            values = [re.sub(r"['\\\\]", "", spec.findtext(k) or "") for k in ("vendor", "product", "serial", "connector")]
+            for d in devices:
+                out[f"org/gnome/desktop/peripherals/touchscreens/{d}"] = {"output": str(values)}
+    return out
+
+
+def greeter_settings(new):
+    """Eintraege in die dconf-Datei des Anmeldebildschirms setzen, als dessen Benutzer; dessen Nummer vergibt GDM selbst."""
+    owner = GREETER.stat()
+    with tempfile.TemporaryDirectory(prefix="dartdeck-") as tmp:
+        tmp = Path(tmp)
+        tmp.chmod(0o755)
+        (tmp / "profil").write_text("user-db:user\n")          # nur seine eigenen Werte, keine Vorgaben
+        (tmp / "werte").mkdir()
+
+        def greeter(*args):
+            return subprocess.run(["setpriv", f"--reuid={owner.st_uid}", f"--regid={owner.st_gid}", "--clear-groups", "env",
+                                   "-i", "PATH=/usr/bin", f"HOME={GREETER.parent}", f"XDG_CONFIG_HOME={GREETER}",
+                                   f"DCONF_PROFILE={tmp / 'profil'}", *args], stdin=subprocess.DEVNULL, text=True, cwd="/",
+                                  timeout=20, capture_output=True, check=True).stdout
+        keys = configparser.RawConfigParser(delimiters="=", comment_prefixes=("#",), strict=False)
+        keys.optionxform = str
+        keys.read_string(greeter("dconf", "dump", "/"))
+        keys.read_dict(new)
+        with open(tmp / "werte/alle", "w") as f:
+            keys.write(f, space_around_delimiters=False)
+        greeter("mkdir", "-p", "-m700", str(GREETER / "dconf"))
+        greeter("dconf", "compile", str(GREETER / "dconf/user"), str(tmp / "werte"))
+
+
+def login_screen(_):
+    """Drehung und Groesse des Benutzers auch fuer den Anmeldebildschirm."""
+    user = caller()
+    try:
+        fd = os.open(Path(user.pw_dir) / ".config/monitors.xml", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with open(fd, "rb") as f:
+            info = os.fstat(fd)
+            if info.st_uid != user.pw_uid or not stat.S_ISREG(info.st_mode):
+                raise ValueError
+            text = monitors_text(f.read(100_001))
+    except FileNotFoundError:
+        LOGIN_SCREEN.unlink(missing_ok=True)   # Benutzer hat nichts umgestellt
+        return {}
+    except (OSError, ValueError, ET.ParseError) as e:
+        raise Problem("Die Einstellungen des Bildschirms sind nicht lesbar.") from e
+    write(LOGIN_SCREEN, text)
+    settings = login_touch(text)
+    if settings and GREETER.is_dir():
+        try:
+            greeter_settings(settings)
+        except (OSError, subprocess.SubprocessError, configparser.Error) as e:
+            log(f"Anmeldebildschirm: {e} {getattr(e, 'stderr', '')}")
+            raise Problem("Größe und Drehung gelten jetzt auch bei der Anmeldung, aber der Touchscreen ließ sich dort nicht "
+                          "zuordnen.") from e
     return {}
 
 
@@ -392,7 +505,7 @@ polkit.addRule(function(action, subject) {{
 
 
 COMMANDS = {"packages": packages, "android": android, "dartbridge": dartbridge, "video": video,
-            "performance": performance, "network": network, "autologin": autologin, "passwordless": passwordless}
+            "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin, "passwordless": passwordless}
 
 
 def main():

@@ -54,7 +54,7 @@ class Verwalten(ui.View):
         for c in self.cards:
             c.setEnabled(not self.locked)
             self.list.addWidget(c)
-        self.list.addStretch()
+        self.list.addStretch(1)                # 1: sonst wachsen in hohen Fenstern die Karten mit
         self.fit()
         QTimer.singleShot(0, self, lambda: bar.setValue(pos))      # erst dann steht die neue Hoehe fest
 
@@ -75,7 +75,8 @@ class Verwalten(ui.View):
         """Knopfreihen umbrechen, wenn die Breite nicht reicht."""
         m = self.box.contentsMargins()
         room = self.width() - m.left() - m.right() - self.area.verticalScrollBar().sizeHint().width() - 2 * PAD
-        for row, width in self.rows:
+        for row, width, formats, least in self.rows:
+            formats.name.setVisible(least <= room)
             row.setDirection(QBoxLayout.LeftToRight if width <= room else QBoxLayout.TopToBottom)
 
     def empty(self):
@@ -124,7 +125,7 @@ class Verwalten(ui.View):
             width += row.spacing() + action.sizeHint().width()
         row.addStretch()
         box.addLayout(row)
-        self.rows.append((row, width))
+        self.rows.append((row, width, formats, formats.sizeHint().width()))
         return f
 
     def formats(self, app):
@@ -134,8 +135,9 @@ class Verwalten(ui.View):
         row = QHBoxLayout(w)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
-        row.addWidget(ui.label("Bildformat", "muted"))
-        row.addSpacing(12)
+        w.name = ui.label("Bildformat", "muted")
+        w.name.setContentsMargins(0, 0, 12, 0)
+        row.addWidget(w.name)
         group = QButtonGroup(w)
         auto = f"Auto ({FORMATS.get(app.detected, FORMATS['landscape'])})"
         for value, text, name in (("auto", auto, "first"), ("landscape", FORMATS["landscape"], ""),

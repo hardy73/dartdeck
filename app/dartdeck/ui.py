@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, 
 from . import core, waydroid
 
 TOUCH = 64                                 # Mindesthoehe von allem, was man antippt
+TIGHT = 620                                # Ansichten unter dieser Breite: schmalere Raender und Knoepfe
 GREEN, RED, AMBER, MUTED = "#4cc38a", "#e5695e", "#e0a030", "#9aa7b5"
 
 STYLE = """
@@ -226,33 +227,46 @@ def symbol(name, size=40):
     return icon
 
 
+class NavButton(QToolButton):
+    def sizeHint(self):
+        return self.maximumSize()
+
+
 def nav_button(text, icon):
-    b = QToolButton()
+    b = NavButton()
     b.setObjectName("nav")
     b.setText(text)
     b.setIcon(symbol(icon))
     b.setIconSize(QSize(40, 40))
     b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
     b.setCheckable(True)
-    b.setFixedSize(136, 104)
-    b.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+    b.setMinimumSize(100, 76)              # auf kleinen Bildschirmen enger
+    b.setMaximumSize(136, 104)
+    b.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
     return b
 
 
 # ---------------------------------------------------------------- Rueckfragen
+def room(dialog):
+    """(Breite, Hoehe), die ein Fenster hoechstens haben darf: etwas Rand vom Hauptfenster, Titelzeile und GNOMEs Leiste."""
+    size = (dialog.parentWidget() or dialog.screen()).size()
+    return max(440, size.width() - 24), max(340, size.height() - 90)
+
+
 class Message(QDialog):
     def __init__(self, parent, title, text, info, buttons):
         """buttons [(Text, Ergebnis, Name)]; der erste ist vorgewaehlt."""
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.setFixedWidth(660)
+        width = min(660, room(self)[0])
+        self.setFixedWidth(width)
         box = QVBoxLayout(self)
         box.setContentsMargins(32, 28, 32, 24)
         box.setSpacing(18)
         for lab in [label(text, "heading", wrap=True)] + ([label(info, "muted", wrap=True)] if info else []):
             box.addWidget(lab)
             lab.ensurePolished()           # erst mit der richtigen Schrift stimmt die Hoehe; sonst wird Text beschnitten
-            lab.setMinimumHeight(lab.heightForWidth(660 - 64))
+            lab.setMinimumHeight(lab.heightForWidth(width - 64))
         row = QHBoxLayout()
         row.setSpacing(16)
         row.addStretch()
@@ -292,6 +306,14 @@ class View(QWidget):
         self.top.addWidget(label(heading, "title"))
         self.top.addStretch()
         self.box.addLayout(self.top)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        tight = "QPushButton { padding: 0 8px; }" if self.width() < TIGHT else ""
+        if tight != self.styleSheet():
+            self.setStyleSheet(tight)
+            side = 16 if tight else 28
+            self.box.setContentsMargins(side, 24, side, 20)
 
     def refresh(self):
         """Apps oder Einstellungen haben sich geaendert."""

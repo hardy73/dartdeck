@@ -1,7 +1,7 @@
 """Ansicht „Neue Apps“: Dart-Apps aus dem Play Store oder von den Portalen holen, eigene Apps laden."""
 import threading
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QBoxLayout, QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
@@ -400,7 +400,8 @@ class NeueApps(ui.View):
     def to_own(self):
         bar = self.area.verticalScrollBar()
         bar.setValue(bar.maximum())
-        self.link.setFocus()
+        # erst nach dem Blaettern, damit die Bildschirmtastatur die richtige Stelle des Feldes erfaehrt
+        QTimer.singleShot(200, self.link, self.link.setFocus)
 
     def paste(self):
         if text := QGuiApplication.clipboard().text().strip():

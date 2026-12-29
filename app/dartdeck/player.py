@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSize, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
@@ -54,6 +54,29 @@ def display_size(orientation, screen):
     return ((short, long) if orientation == "portrait" else (long, short)), density
 
 
+class Fingers(QObject):
+    """Qt meldet nach jedem Fingertipp an derselben Stelle auch eine schwebende Maus. Android bricht den Tipp dann ab.
+    Darum nehmen die Bilder von Android das Schweben nur an, solange wirklich eine Maus benutzt wird."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.scene = next(i for i in window.contentItem().childItems() if i.objectName() == "scene")
+        self.touching = False
+        window.installEventFilter(self)
+
+    def eventFilter(self, _window, event):
+        kind = event.type()
+        if kind == QEvent.Type.TouchBegin or (kind == QEvent.Type.MouseMove and self.touching):
+            self.touching = kind == QEvent.Type.TouchBegin
+            self.hover(self.scene, not self.touching)       # jedes Mal: Android oeffnet staendig neue Bilder
+        return False
+
+    def hover(self, item, on):
+        for child in item.childItems():
+            child.setAcceptHoverEvents(on)
+            self.hover(child, on)
+
+
 class Player(QObject):
     close_requested = Signal()
     diagnose = Signal()
@@ -73,6 +96,7 @@ class Player(QObject):
         self.root = self.engine.rootObjects()[0]
         # property("window") kann PySide nicht umwandeln, die Fensterliste schon
         self.window = next(w for w in QGuiApplication.topLevelWindows() if isinstance(w, QQuickWindow))
+        self.fingers = Fingers(self.window)
         self.root.closeRequested.connect(self.close_requested)
         self.root.diagnoseRequested.connect(self.diagnose)
         self.root.modeChanged.connect(self.mode_changed)

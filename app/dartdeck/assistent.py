@@ -27,9 +27,9 @@ class Assistent(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Apps aus dem Play Store")
         self.android, self.player, self.size_px = android, player, size
-        self.setMinimumSize(680, 520)
-        room = parent.size() if parent else self.screen().availableSize()
-        self.resize(min(1000, room.width() - 40), min(800, room.height() - 40))      # Rand vom Hauptfenster bleibt
+        width, height = ui.room(self)
+        self.setMinimumSize(440, 340)
+        self.resize(min(1000, width), min(800, height))
         self.cfg, self.helper, self.closing = cfg, waydroid.Helper(), threading.Event()
         self.state, self.device_id, self.rows, self.busy = {}, "", {}, False
         self.bus = self.Bus()
@@ -127,6 +127,10 @@ class Assistent(QDialog):
         lay.addStretch()
 
     def _page_apps(self, lay):
+        self.ready = _label("✓  Google-Konto und Play Store sind schon eingerichtet, hier ist nichts mehr zu tun. "
+                            "Bei Bedarf kannst du unten fehlende Apps installieren.")
+        self.ready.hide()
+        lay.addWidget(self.ready)
         lay.addWidget(_label("Ein Klick genügt: DartDeck bedient den Play Store selbst. Apps, die Google in deinem "
                              "Land nicht anbietet, findest du im Hauptfenster unter „Neue Apps“."))
         row = QHBoxLayout()
@@ -213,7 +217,13 @@ class Assistent(QDialog):
             raise AppError("Dieses Waydroid-Image enthält keinen Play Store. Es muss mit Google-Diensten (GAPPS) "
                            "eingerichtet sein.")
         self.helper.clean(self.cfg.remove, self.helper.ask("status").get("apps", {}), self.cfg.removed)
-        return self.helper.ask("status")       # neu lesen: "prepare" hat die Ersteinrichtung beendet
+        state = self.helper.ask("status")      # neu lesen: "prepare" hat die Ersteinrichtung beendet
+        for _ in range(10):                    # kurz nach dem Start kennt Android seine Konten evtl. noch nicht
+            if state.get("accounts") or not self.cfg.play_ready() or self.closing.is_set():
+                break
+            time.sleep(1)
+            state = self.helper.ask("status")
+        return state
 
     def sign_in(self):
         self.call("add_account", then=lambda _: self.show_android())
@@ -234,7 +244,10 @@ class Assistent(QDialog):
     def started(self, state):
         self.set_state(state)
         self.timer.start()
-        if state["accounts"]:
+        if state.get("accounts") and any(state["apps"].values()):      # der Play Store hat schon installiert
+            self.ready.show()
+            return self.go(3)
+        if state.get("accounts"):
             self.show_android()
             return self.go(2)
         self.go(1)

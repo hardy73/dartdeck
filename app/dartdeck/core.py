@@ -109,6 +109,10 @@ class Config:
         self.remove = [p for p in self.remove if p != package]
         self.save()
 
+    def play_ready(self):
+        """Der Play Store hat hier schon Apps installiert: Google-Konto und Geraet sind also eingerichtet."""
+        return "play" in self.origins.values()
+
     def set_origins(self, apps):
         """apps {Paketname: kommt aus dem Play Store} aus Android uebernehmen."""
         new = {package: "play" if play else "file" for package, play in apps.items()}

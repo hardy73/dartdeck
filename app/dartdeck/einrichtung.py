@@ -3,7 +3,7 @@ import socket
 import subprocess
 import threading
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from . import schritte, ui, waydroid
@@ -26,9 +26,9 @@ class Einrichtung(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Einrichtung")
-        self.setMinimumSize(680, 520)
-        room = parent.size() if parent else self.screen().availableSize()
-        self.resize(min(1000, room.width() - 40), min(860, room.height() - 40))
+        width, height = ui.room(self)
+        self.setMinimumSize(440, 340)
+        self.resize(min(1000, width), min(860, height))
         saved = schritte.load()
         self.only_darts, self.choice = saved["only_darts"], set(saved["choice"])
         self.have, self.rows, self.lines = {}, {}, {}

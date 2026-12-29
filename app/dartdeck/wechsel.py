@@ -160,7 +160,7 @@ class Wechsel(QDialog):
         self.cfg, self.player, self.size_px = cfg, player, size
         self.result_text, self.running, self.awaiting = None, True, 0
         self.setWindowTitle("Google Play Store")
-        self.setMinimumWidth(640)
+        self.setMinimumWidth(min(640, ui.room(self)[0]))
         box = QVBoxLayout(self)
         box.setContentsMargins(32, 28, 32, 24)
         box.setSpacing(18)

@@ -1,0 +1,7 @@
+{
+  "uuid": "tastatur@dartdeck",
+  "name": "DartDeck: Bildschirmtastatur",
+  "description": "Öffnet die Bildschirmtastatur von GNOME auch in Programmen, die sie nicht selbst anfordern (Chromium).",
+  "url": "https://github.com/hardy73/dartdeck",
+  "shell-version": ["50", "51", "52"]
+}

@@ -32,7 +32,7 @@ WaylandCompositor {
         defaultSeat.keymap.layout = keyboardLayout
         defaultSeat.keymap.variant = keyboardVariant
     }
-    onAndroidChanged: if (top) top.sendMaximized(android)
+    onAndroidChanged: if (top) resize(top)
 
     function present() {
         if (!win.visible) {            // sonst uebernimmt der Fenstermodus die Groesse des letzten Vollbilds
@@ -49,6 +49,35 @@ WaylandCompositor {
     function closeAndroid() { if (top) top.sendClose() }      // Waydroid beendet damit die offenen Apps
     function notify(t) { notice = t; noticeTimer.restart() }
 
+    // Waydroid legt sein Touchgeraet bei jeder Groessenmeldung neu an, auch bei gleicher Groesse; bei mehreren
+    // kurz nacheinander meldet Android es doppelt an und verliert Beruehrungen. Darum kommt die Groesse nur einmal,
+    // danach 0x0 ("bleibt so"). Qt wiederholt bei jedem Fokuswechsel die zuletzt gesendete Meldung, also auch 0x0.
+    function resize(toplevel) { toplevel.sendMaximized(android); keep(toplevel) }
+    function keep(toplevel) { toplevel.sendConfigure(Qt.size(0, 0), [XdgToplevel.MaximizedState]) }
+
+    // Qt teilt Groesse und Lage jedes Bildes durch die Skalierung des Bildschirms (z. B. 1,25), Beruehrungen aber nicht.
+    // Hier bleibt ein Punkt von Android ein Punkt; erst "scene" passt alles ins Fenster ein.
+    function unscale(item) {
+        if (!(item instanceof WaylandQuickItem) || item.objectName === "unscaled") return
+        item.objectName = "unscaled"
+        const ratio = win.Screen.devicePixelRatio
+        let x = Math.round(item.x * ratio), y = Math.round(item.y * ratio)
+        const fit = () => {
+            const size = item.surface ? item.surface.destinationSize : null
+            if (size && size.width > 0 && size.height > 0) { item.width = size.width; item.height = size.height }
+            item.x = x; item.y = y
+        }
+        const watch = () => {
+            if (item.surface) item.surface.subsurfacePositionChanged.connect(p => { x = p.x; y = p.y; fit() })
+            fit()
+        }
+        const inner = () => { for (let i = 0; i < item.children.length; i++) unscale(item.children[i]) }
+        for (const changed of [item.widthChanged, item.heightChanged, item.xChanged, item.yChanged]) changed.connect(fit)
+        item.surfaceChanged.connect(watch)
+        item.childrenChanged.connect(inner)
+        watch(); inner()
+    }
+
     function drop(index) {
         surfaces.remove(index)
         if (surfaces.count === 0) { picture = false; top = null }
@@ -58,8 +87,8 @@ WaylandCompositor {
 
     XdgShell {
         onToplevelCreated: (toplevel, xdgSurface) => {
-            toplevel.sendMaximized(root.android)
-            toplevel.setMaximized.connect(() => toplevel.sendMaximized(root.android))
+            root.resize(toplevel)
+            toplevel.setMaximized.connect(() => root.keep(toplevel))
             surfaces.append({ xdg: xdgSurface })
             root.top = toplevel
             root.picture = true
@@ -81,6 +110,7 @@ WaylandCompositor {
 
         Item {
             id: scene
+            objectName: "scene"                    // player.py sucht sie
             visible: !root.loading
             enabled: !root.locked                   // nimmt Android Maus, Finger und Tastatur weg
             width: root.android.width; height: root.android.height
@@ -93,7 +123,7 @@ WaylandCompositor {
                     focusOnClick: true
                     touchEventsEnabled: true
                     smooth: true
-                    Component.onCompleted: takeFocus()
+                    Component.onCompleted: { root.unscale(this); takeFocus() }
                     onVisibleChanged: if (visible) takeFocus()
                     onEnabledChanged: if (enabled) takeFocus()
                     onSurfaceDestroyed: root.drop(index)

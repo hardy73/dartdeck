@@ -42,6 +42,8 @@ STEPS = (
          "Der Rechner spart keinen Strom, dafür laufen Apps und Wurferkennung flüssiger."),
     Step("screen", "Bildschirm bleibt an", system.screen, lambda helper, say: system.set_screen(True), "empfohlen",
          "Kein Abdunkeln, keine Sperre und kein Standby, während du spielst."),
+    Step("keyboard", "Bildschirmtastatur", system.keyboard, lambda helper, say: system.set_keyboard(True), "wahl",
+         "Tippst du mit dem Finger auf ein Textfeld, öffnet sich eine Tastatur. Nur sinnvoll mit einem Touchscreen."),
     Step("network", "Schneller starten", system.network, _root("network", True), "empfohlen",
          "Beim Einschalten wartet der Rechner nicht auf das Netzwerk."),
     Step("video", "Videotreiber", system.video, _root("video"), "empfohlen",
@@ -56,7 +58,8 @@ BY_KEY = {s.key: s for s in STEPS}
 
 def preset(only_darts):
     """Vorauswahl nach der Art des Rechners."""
-    return {s.key for s in STEPS if s.kind == "empfohlen"} | ({"passwordless", "autologin"} if only_darts else set())
+    return {s.key for s in STEPS if s.kind == "empfohlen"} | ({"passwordless", "autologin"} if only_darts else set()) \
+        | ({"keyboard"} if system.touchscreens() else set())
 
 
 def ready():

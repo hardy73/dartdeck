@@ -14,6 +14,12 @@ curl -fsSL https://raw.githubusercontent.com/hardy73/dartdeck/main/install.sh | 
 
 Danach öffnet sich DartDeck, ein Assistent führt durch den Rest.
 
+## Touchscreen
+
+DartDeck lässt sich ganz mit dem Finger bedienen. Unter „Einstellungen → Bildschirm und Touch“ gibt es eine
+Bildschirmtastatur, drei Größen für die Darstellung und das Drehen des Bildes, zum Beispiel für einen hochkant
+aufgehängten Bildschirm.
+
 ## Updates
 
 DartDeck aktualisiert sich selbst, wenn gerade niemand spielt oder beim Beenden. Abschalten lässt sich das unter
