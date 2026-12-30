@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.9.0
+- DartDeck und DartBridge gleichen deine Designs ab: das aktuelle Design, deine eigenen Designs und die Logos, in beide Richtungen. Schalte dazu unter „Dartboard → Designs“ „Mit DartBridge abgleichen“ ein.
+- Hast du dasselbe Design auf beiden Seiten geändert, bleiben beide Fassungen. Was beim Abgleich ersetzt oder gelöscht wurde, holst du unter „Frühere Designs“ zurück.
+
 ## 4.8.0
 - Neu in der Leiste: „Dartboard“. Hier gestaltest du dein Board, auch ohne DartBridge: Farben, Zahlenring, Texte, Schriften und Logos. Bis zu zwölf eigene Designs kannst du speichern.
 - Dein Design kannst du auch in Autodarts benutzen. Schalte dazu unter „Dartboard → Autodarts“ „In Autodarts verwenden“ ein.

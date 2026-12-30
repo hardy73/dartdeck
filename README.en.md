@@ -27,6 +27,7 @@ policy for Chromium, which is why the browser says “Managed by your organizati
 
 Under “Dartboard” you design your own board with colors, texts, fonts and logos, or use the design from DartBridge. It hangs
 in the background and, if you like, on the desktop and on the drawn board in Autodarts.
+DartDeck can also sync your designs and logos with DartBridge in both directions.
 
 ## Touchscreen
 

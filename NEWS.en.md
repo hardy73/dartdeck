@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.9.0
+- DartDeck and DartBridge can sync your designs: the current design, your own designs and the logos, in both directions. Turn on “Sync with DartBridge” under “Dartboard → Designs”.
+- If you changed the same design on both sides, both versions are kept. Anything replaced or deleted during syncing can be brought back under “Earlier designs”.
+
 ## 4.8.0
 - New in the sidebar: “Dartboard”. Design your own board here, even without DartBridge: colors, number ring, texts, fonts and logos. You can save up to twelve designs of your own.
 - You can also use your design in Autodarts. Turn on “Use in Autodarts” under “Dartboard → Autodarts”.

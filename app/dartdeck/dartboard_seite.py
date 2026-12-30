@@ -1,15 +1,16 @@
 """Ansicht „Dartboard“: Designs waehlen, bearbeiten und speichern, in Autodarts verwenden."""
+import base64
 import copy
 import json
 import threading
 import time
 
-from PySide6.QtCore import QPointF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QRadialGradient
+from PySide6.QtCore import QBuffer, QIODevice, QPointF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QRadialGradient
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit,
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import autodarts_brett, designs, logo_editor, scheibe, ui
+from . import abgleich, autodarts_brett, designs, logo_editor, scheibe, ui
 from .core import AppError
 from .farben import Chooser, Dot, Dots, choose
 from .sprache import CODE, tr
@@ -25,10 +26,10 @@ READY = "#1fbf4a"
 TABS = (tr("Designs"), tr("Farben"), tr("Zahlen"), tr("Texte"), "Autodarts")
 
 
-def picture(st, side, ink=None):
+def picture(st, side, ink=None, pix=None):
     """Flaches Bild eines Designs."""
     d = scheibe.own(st)
-    pix = QPixmap(side, side)
+    pix = pix or QPixmap(side, side)
     pix.fill(Qt.transparent)
     p = QPainter(pix)
     p.translate(side / 2, side / 2)
@@ -36,6 +37,14 @@ def picture(st, side, ink=None):
     scheibe.flat(p, d, scheibe.logos_of(None, d), ink)
     p.end()
     return pix
+
+
+def thumb(st):
+    """Vorschaubild fuer DartBridge. QImage statt QPixmap: laeuft im Hintergrund"""
+    out = QBuffer()
+    out.open(QIODevice.WriteOnly)
+    picture(st, 160, pix=QImage(160, 160, QImage.Format_ARGB32_Premultiplied)).save(out, "WEBP", 90)
+    return "data:image/webp;base64," + base64.b64encode(bytes(out.data())).decode()
 
 
 class Board(QWidget):
@@ -110,10 +119,36 @@ class NameBox(QDialog):
         return box.name.text().strip() if box.exec() == QDialog.Accepted else ""
 
 
+class Earlier(QDialog):
+    """Designs aus den Sicherungen des Abgleichs"""
+
+    def __init__(self, parent, items):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Frühere Designs"))
+        wide, high = ui.room(self)
+        self.resize(min(640, wide), min(620, high))
+        self.chosen = None
+        box = QVBoxLayout(self)
+        box.setContentsMargins(28, 24, 28, 24)
+        box.setSpacing(16)
+        box.addWidget(ui.label(tr("Beim Abgleich ersetzte oder gelöschte Designs. Tippe eins an, um es zurückzuholen."),
+                               wrap=True))
+        tiles = ui.Previews([(x["id"], x["name"]) for x in items], self.take)
+        for x in items:
+            tiles.tiles[x["id"]].setIcon(QIcon(picture(x["st"], 2 * ui.Previews.SIZE)))
+        box.addWidget(ui.scroll_area(tiles), 1)
+        box.addWidget(ui.button(tr("Abbrechen"), self.reject))
+
+    def take(self, key):
+        self.chosen = key
+        self.accept()
+
+
 class Dartboard(ui.View):
     title, icon = tr("Dartboard"), "board"
     dim = 0                                # das Board ist hier schon gross zu sehen
     followed = Signal(object)              # Design aus DartBridge, None = nicht erreichbar
+    synced = Signal(object, object)        # Ergebnis von abgleich.run, Problem
 
     def __init__(self, win):
         super().__init__(win, tr("Dartboard"))
@@ -121,7 +156,8 @@ class Dartboard(ui.View):
         self.d = designs.Designs(self.start)
         self.follow = self.cfg.board == "own"      # zeigt, was in DartBridge eingestellt ist
         self.asking, self.sync, self.before, self.icons, self.tiles = False, [], None, {}, None
-        self.dirty = False
+        self.dirty = self.syncing = False
+        self.last, self.left, self.turn = None, 0, 0       # Merker, uebrige Designs, wievieltes Einschalten
         self.frame = QBoxLayout(QBoxLayout.LeftToRight)
         self.frame.setSpacing(18)
         self.board = Board()
@@ -150,6 +186,7 @@ class Dartboard(ui.View):
         self.drawer = QTimer(self, interval=0)     # Vorschaubilder nacheinander, damit die Seite sofort da ist
         self.drawer.timeout.connect(self.draw_tile)
         self.followed.connect(self.on_followed)
+        self.synced.connect(self.on_synced)
         self.open_tab(0)
         self.show_tiles()
         self.show_all()
@@ -255,6 +292,13 @@ class Dartboard(ui.View):
         lay.addWidget(self.count)
         self.b_back = ui.button(tr("Gelöschte Vorlagen wiederherstellen"), self.templates_back)
         lay.addWidget(self.b_back)
+        lay.addSpacing(6)
+        self.link = ui.SwitchRow(tr("Mit DartBridge abgleichen"), "", self.set_sync)
+        self.link.layout().setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(self.link)
+        self.b_lost = ui.button(tr("Frühere Designs …"), self.earlier)
+        lay.addWidget(self.b_lost)
+        self.show_link()
 
     def _colors(self, lay):
         lay.addWidget(ui.label(tr("Farben der Felder"), "heading", wrap=True))
@@ -437,13 +481,15 @@ class Dartboard(ui.View):
         if self.tiles:
             self.place.removeWidget(self.tiles)
             self.tiles.deleteLater()
-        items = [("own", tr("Wie in DartBridge"))] + [(x["id"], x["name"]) for x in self.d.own] + \
-            [(k, designs.NAMES[k]) for k in self.d.templates()]
+        # Beim Abgleich haben beide dasselbe Design, dann gibt es nichts zu uebernehmen
+        first = [] if self.cfg.board_sync and not self.follow else [("own", tr("Wie in DartBridge"))]
+        items = first + [(x["id"], x["name"]) for x in self.d.own] + [(k, designs.NAMES[k]) for k in self.d.templates()]
         if self.d.selected() not in dict(items):       # das gewaehlte Design steckt in einer ausgeblendeten Vorlage
             items.append((self.d.selected(), designs.NAMES[self.d.selected()]))
         self.tiles = ui.Previews(items, self.pick)
         self.place.addWidget(self.tiles)
         self.waiting = [k for k, _ in items]
+        self.b_lost.setVisible(bool(abgleich.lost(self.d.own, self.d.now)))
         if self.isVisible():
             self.drawer.start()
 
@@ -451,6 +497,8 @@ class Dartboard(ui.View):
         if not self.waiting:
             return self.drawer.stop()
         key = self.waiting.pop(0)
+        if key not in self.tiles.tiles:
+            return
         if key == "own":
             st = self.d.now if self.follow else getattr(self, "bridge", None)
             if not st:
@@ -662,10 +710,111 @@ class Dartboard(ui.View):
     def shown(self):
         self.asked = time.monotonic()
         self.show_all()
-        self.ask_bridge()
+        if self.follow or not self.cfg.board_sync:
+            self.ask_bridge()
         self.drawer.start()
 
+    # ------------------------------------------------------------ Abgleich
+    def show_link(self, problem=None):
+        if not self.cfg.board_sync:
+            text = tr("Beide zeigen dasselbe Design und haben dieselben eigenen Designs und Logos.")
+        elif problem:
+            text = str(problem) + (" " + tr("Änderungen gleicht DartDeck später ab.") if problem.gone else "")
+        elif self.last is None:
+            text = tr("Wird abgeglichen …")
+        else:
+            text = tr("DartDeck und DartBridge sind auf demselben Stand.")
+            if self.left:
+                text = tr("Nicht alles passt auf beide Seiten, denn mehr als {most} eigene Designs gehen nicht. Lösche "
+                          "welche, dann kommt der Rest nach.", most=designs.MOST)
+        self.link.set(self.cfg.board_sync)
+        self.link.text.setText(text)
+
+    def set_sync(self, on):
+        self.store()
+        self.cfg.board_sync = on
+        self.cfg.save()
+        self.last, self.left = None, 0
+        self.turn += 1                     # ein laufender Abgleich zaehlt nicht mehr
+        abgleich.forget()
+        self.show_link()
+        self.show_tiles()
+        self.show_state()
+        self.exchange()
+
+    def mine(self):
+        return copy.deepcopy({"now": self.d.now, "own": self.d.own, "gone": self.d.gone})
+
+    def exchange(self):
+        """Im Hintergrund abgleichen, wenn hier nichts mehr zu speichern ist."""
+        if not self.cfg.board_sync or self.syncing or self.dirty:
+            return
+        self.syncing = True
+        here, turn, follow, last = self.mine(), self.turn, self.follow, self.last
+
+        def run():
+            result = problem = None
+            try:
+                result = abgleich.run(self.cfg.dartbridge, here, abgleich.load(), follow, thumb, last)
+            except abgleich.Again:
+                result = "nochmal"
+            except abgleich.Problem as e:
+                problem = e
+            except Exception as e:  # noqa: BLE001     sonst stuende der Abgleich still, ohne dass es jemand merkt
+                problem = abgleich.Problem(f"{type(e).__name__}: {e}")
+            try:
+                self.synced.emit((here, turn, result), problem)
+            except RuntimeError:           # Fenster zu
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_synced(self, answer, problem):
+        self.syncing = False
+        here, turn, result = answer
+        if turn != self.turn or result == "nochmal":
+            return
+        if problem:
+            self.last = None
+        elif result:
+            new, shared, self.left, self.last = result
+            now = self.mine()
+            if now != here:                # inzwischen ging es hier weiter: beides zusammenfuehren
+                new = abgleich.merge(here, now, new)[0]
+            try:
+                self.take_over(now, new)
+                abgleich.store(shared)
+            except OSError as e:
+                self.last, problem = None, abgleich.Problem(tr("Das Design ließ sich nicht speichern.") + f" {e}")
+        self.show_link(problem)
+
+    def take_over(self, now, new):
+        """Den abgeglichenen Stand hier einsetzen."""
+        follow, self.follow = self.follow, False
+        if new == now and not follow and self.cfg.board == "mine":
+            return
+        self.d.now, self.d.own, self.d.gone = (copy.deepcopy(new[k]) for k in ("now", "own", "gone"))
+        self.d.save()
+        if follow or (new["own"], new["gone"]) != (now["own"], now["gone"]):
+            self.show_tiles()
+        if new != now:
+            self.tell("")                  # „Rueckgaengig“ wuerde auch das Neue aus DartBridge wegnehmen
+        self.show_all()
+        self.win.set_board("mine")
+
+    def earlier(self):
+        items = abgleich.lost(self.d.own, self.d.now)
+        window = Earlier(self.win, items)
+        if not items or window.exec() != QDialog.Accepted:
+            return
+        if len(self.d.own) >= designs.MOST:
+            return self.keep("")
+        x, before = next(x for x in items if x["id"] == window.chosen), self.d.snapshot()
+        self.d.now = copy.deepcopy(x["st"])
+        self.keep(self.d.free(x["name"]))
+        self.tell(tr("„{name}“ ist wieder da.", name=self.d.name()), before)
+
     def set_state(self, state):
+        self.exchange()
         if self.isVisible() and self.follow and time.monotonic() - getattr(self, "asked", 0) > 2:
             self.asked = time.monotonic()
             self.ask_bridge()

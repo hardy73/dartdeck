@@ -28,6 +28,7 @@ trägt sie als Richtlinie für Chromium ein, deshalb zeigt der Browser „Wird v
 
 Unter „Dartboard“ gestaltest du dein eigenes Board mit Farben, Texten, Schriften und Logos oder übernimmst das Design aus
 DartBridge. Es hängt im Hintergrund, auf Wunsch auch auf dem Schreibtisch und auf dem gezeichneten Board in Autodarts.
+Auf Wunsch gleicht DartDeck deine Designs und Logos in beide Richtungen mit DartBridge ab.
 
 ## Touchscreen
 
