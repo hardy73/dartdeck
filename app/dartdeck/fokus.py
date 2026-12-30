@@ -703,5 +703,5 @@ class Fokus(QDialog):
             ui.tell(self.parentWidget(), "Autodarts", problem, True)
         elif self.results or self.turned:
             ui.tell(self.parentWidget(), tr("Kameras scharfstellen"), tr(
-                "Die Kameras sind eingestellt\n\nDie Linsen sitzen jetzt anders. Kalibriere das Board neu: „Board einrichten“ öffnen "
-                "und dort die Kalibrierung starten."))
+                "Die Kameras sind eingestellt\n\nDie Linsen sitzen jetzt anders. Zieh alle Pfeile und tippe auf der Seite "
+                "„Autodarts“ auf „Kalibrieren“."))

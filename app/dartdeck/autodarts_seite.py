@@ -1,7 +1,8 @@
 """Ansicht „Autodarts“: spielen, Board einrichten, aktualisieren, Browser-Erweiterungen."""
 import threading
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
+from PySide6.QtWidgets import QGridLayout
 
 from . import autodarts, browser, erweiterungen, finder, fokus, ui, waydroid
 from .core import AppError
@@ -14,17 +15,24 @@ class Autodarts(ui.View):
     started = Signal(str)                  # Dienst: "" oder Fehlertext
     versions = Signal(str, str)            # installierte und neueste Version
     step = Signal(str)
+    read = Signal(str)                     # Zustand der Wurferkennung, siehe autodarts.state()
+    did = Signal(str, str)                 # Befehl, "" oder Fehlertext
     ended = Signal(str)                    # Installation: "" oder Fehlertext
     switched = Signal(str)                 # Erweiterungen: "" oder Fehlertext
 
     def __init__(self, win):
         super().__init__(win, "Autodarts")
-        self.busy = self.looking = self.working = self.setting = False
+        self.busy = self.looking = self.working = self.setting = self.reading = False
+        self.doing, self.now = "", None   # laufender Befehl, letzter Zustand (None = noch keiner)
         self.have = self.new = ""
         self.helper = waydroid.Helper("sys_helper.py")
-        self.columns = ui.Columns([[self._play, self._cameras, self._program], [self._extensions]])
+        self.columns = ui.Columns([[self._play, self._control, self._cameras, self._program], [self._extensions]])
         self.box.addWidget(ui.scroll_area(self.columns), 1)
         self.looked.connect(self.on_looked)
+        self.read.connect(self.on_read)
+        self.did.connect(self.on_did)
+        self.clock = QTimer(self, interval=1000)
+        self.clock.timeout.connect(self.watch)
         self.started.connect(self.on_started)
         self.versions.connect(self.on_versions)
         self.step.connect(self.program.setText)
@@ -43,6 +51,82 @@ class Autodarts(ui.View):
         lay.addWidget(self.b_play)
         self.b_board = ui.button(tr("Board einrichten"), self.open_board)
         lay.addWidget(self.b_board)
+
+    def _control(self, lay):
+        self.control_card = lay.parentWidget()
+        lay.addWidget(ui.label(tr("Steuerung"), "heading"))
+        self.live = ui.label("", wrap=True)
+        lay.addWidget(self.live)
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        self.controls = {}
+        for n, (what, text) in enumerate((("start", tr("Start")), ("stop", tr("Stop")), ("reset", tr("Reset")),
+                                          ("calibrate", tr("Kalibrieren")))):
+            self.controls[what] = b = ui.button(text, lambda w=what: self.control(w))
+            grid.addWidget(b, n // 2, n % 2)
+        lay.addLayout(grid)
+
+    LIVE = (("start", tr("Startet …"), ui.AMBER), ("stopping", tr("Hält an …"), ui.AMBER), ("stop", tr("Angehalten"), ui.RED),
+            ("calib", tr("Kalibriert …"), ui.AMBER), ("takeout", tr("Pfeile ziehen"), ui.AMBER),
+            ("error", tr("Autodarts meldet einen Fehler"), ui.RED), ("offline", tr("Keine Verbindung zu Autodarts"), ui.RED))
+    DOING = {"start": tr("Startet …"), "stop": tr("Hält an …"), "reset": tr("Wird zurückgesetzt …"),
+             "calibrate": tr("Kalibriert …")}
+
+    def watch(self):
+        """Jede Sekunde, solange man die Seite sieht."""
+        if self.reading or not autodarts.installed():
+            return
+        self.reading = True
+        threading.Thread(target=lambda: self.emit(self.read, autodarts.state()), daemon=True).start()
+
+    def on_read(self, state):
+        self.reading = False
+        changed = self.now is not None and bool(state) != bool(self.now)
+        self.now = state
+        self.show_control()
+        if changed:
+            self.look()
+
+    def show_control(self):
+        self.control_card.setVisible(autodarts.installed())
+        now = self.now or ""
+        text, color = (tr("Bereit"), ui.GREEN) if now else (tr("Autodarts läuft nicht"), ui.RED)
+        text, color = next(((t, c) for key, t, c in self.LIVE if now.startswith(key)), (text, color))
+        if self.now is None:
+            text, color = tr("Wird geprüft …"), ui.MUTED
+        if self.doing:
+            text, color = self.DOING[self.doing], ui.AMBER
+        self.live.setText("●  " + text)
+        self.live.setStyleSheet(f"color: {color}")
+        free = not (self.busy or self.working or self.doing or self.now is None)
+        halted = not now or now.startswith(("stop", "error", "offline"))
+        for what, b in self.controls.items():
+            b.setEnabled(free and (halted if what == "start" else bool(now) and not now.startswith("stop")))
+
+    def control(self, what):
+        if what == "calibrate" and not ui.ask(self.win, tr("Kalibrieren"), tr("Autodarts jetzt kalibrieren?"), tr(
+                "Zieh vorher alle Pfeile aus dem Board und schalte das Licht am Board ein."), tr("Kalibrieren")):
+            return
+        self.doing = what
+        self.show_control()
+
+        def run():
+            try:
+                autodarts.control(what)
+                problem = ""
+            except AppError as e:
+                problem = str(e)
+            self.emit(self.did, what, problem)
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_did(self, what, problem):
+        self.doing = ""
+        self.show_control()
+        self.watch()
+        if problem:
+            ui.tell(self.win, "Autodarts", problem, True)
+        elif what == "calibrate":
+            ui.tell(self.win, tr("Kalibrieren"), tr("Autodarts ist neu kalibriert"))
 
     def _cameras(self, lay):
         lay.addWidget(ui.label(tr("Kameras scharfstellen"), "heading", wrap=True))
@@ -85,12 +169,15 @@ class Autodarts(ui.View):
     # ------------------------------------------------------------ Zustand
     def refresh(self):
         self.show_status(None)
+        self.show_control()
         self.show_program()
         self.show_extensions()
 
     def shown(self):
         self.refresh()
         self.look()
+        self.watch()
+        self.clock.start()
         threading.Thread(target=lambda: self.emit(self.versions, autodarts.version() if autodarts.installed() else "",
                                                   autodarts.newest()), daemon=True).start()
 
@@ -142,7 +229,8 @@ class Autodarts(ui.View):
                 hint += ("\n" if hint else "") + (
                     tr("DartBridge gibt die Würfe von Autodarts an die Android-Apps weiter.") if s.source == "autodarts" else
                     tr("DartBridge benutzt gerade ein Bluetooth-Board. Für Würfe von Autodarts dort die Quelle umstellen."))
-        self.b_board.setText(tr("Board einrichten") if s is None or s.running else tr("Autodarts starten"))
+        self.b_board.setText(tr("Autodarts starten") if not (s is None or s.running) else
+                             tr("Boardmanager") if s and s.account and s.cams else tr("Board einrichten"))
         self.state.setText("\n".join(f"●  {x}" for x in lines))
         self.state.setStyleSheet(f"color: {color}")
         self.hint.setText(hint)
@@ -255,5 +343,6 @@ class Autodarts(ui.View):
     def hideEvent(self, e):
         """Der Root-Helfer laeuft nur, solange man die Schalter sieht."""
         super().hideEvent(e)
+        self.clock.stop()
         if not self.setting:
             self.helper.close()

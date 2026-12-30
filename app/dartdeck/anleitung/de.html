@@ -12,7 +12,7 @@
 <h2>Die Leiste</h2>
 <table>
 <tr><td>Spielen</td><td>Alle Apps als Kacheln. Ein Tipp startet sie. Das Schild sagt, ob es eine Android- oder eine Browser-App ist.</td></tr>
-<tr><td>Autodarts</td><td>Autodarts öffnen, Board einrichten, Kameras scharfstellen, aktualisieren.</td></tr>
+<tr><td>Autodarts</td><td>Autodarts öffnen, Board einrichten, Wurferkennung steuern, Kameras scharfstellen, aktualisieren.</td></tr>
 <tr><td>Dartboard</td><td>Eigenes Board gestalten und in Autodarts verwenden.</td></tr>
 <tr><td>DartBridge</td><td>Verteilt die Würfe an die Apps. Hier stellst du ein, woher sie kommen.</td></tr>
 <tr><td>Apps verwalten</td><td>Android- und Browser-Apps installieren, aktualisieren, ausblenden und entfernen.</td></tr>
@@ -89,6 +89,13 @@
 <li>Tippe auf „Board einrichten“. Melde dich im neuen Fenster oben rechts mit „Sign in“ an.</li>
 <li>Wähle dort beim Kamerasymbol die Kameras aus.</li></ol>
 <p>Ohne Kameras kannst du Autodarts trotzdem spielen. Dann gibst du die Würfe von Hand ein.</p>
+<p>Ist das Board eingerichtet, heißt der Knopf „Boardmanager“. Er öffnet dieselbe Seite.</p>
+<h2>Autodarts steuern</h2>
+<p>Unter „Autodarts → Steuerung“ siehst du, was die Wurferkennung gerade macht.</p>
+<ul>
+<li>„Start“ und „Stop“ schalten die Wurferkennung ein und aus.</li>
+<li>„Reset“ hilft, wenn Autodarts nach dem Ziehen der Pfeile hängen bleibt.</li>
+<li>„Kalibrieren“ stellt die Kameras neu auf das Board ein. Zieh vorher alle Pfeile und schalte das Licht am Board ein.</li></ul>
 <h2>Kameras scharfstellen</h2>
 <p>Für Kameras, deren Linse man von Hand dreht. DartDeck misst mit und führt dich zum schärfsten Punkt, für bis zu vier Kameras nacheinander. Autodarts macht solange Pause und startet danach von selbst wieder.</p>
 <ol>
@@ -98,7 +105,7 @@
 <li>Mach so weiter, auch wenn es wieder unschärfer wird. Erst dann weiß DartDeck, wo der beste Punkt liegt.</li>
 <li>Dreh in ganz kleinen Stücken zurück, bis „Scharf!“ erscheint und der Balken grün ist. Genau 100 % brauchst du nicht: Im kleineren Bild von Autodarts ist im grünen Bereich kein Unterschied zu sehen.</li>
 <li>Mach die Linse fest und warte noch eine Messung ab. Du kannst jede Kamera oben einzeln antippen, auch wenn sie schon fertig ist, oder alle der Reihe nach durchgehen.</li>
-<li>Kalibriere Autodarts danach neu.</li></ol>
+<li>Tippe danach auf „Autodarts → Kalibrieren“.</li></ol>
 <div class="note">Dreh nur leicht und nicht gegen einen Widerstand, sonst leidet das Gewinde.</div>
 <p>Die Töne kommen über die Standard-Soundkarte von Fedora. Ihr Name steht neben dem Knopf „Ton“. Hörst du nichts, prüfe, ob dein Bluetooth-Lautsprecher verbunden ist.</p>
 <p>Die Kamera schaut schräg aufs Board. Deshalb misst DartDeck hinten, in der Mitte und vorn getrennt und sucht den besten Ausgleich. Das große Bild ist eine Lupe. Tippe ins kleine Bild, um sie zu verschieben.</p>
@@ -114,6 +121,7 @@
 <tr><td>Bildformat</td><td>„Auto“ nimmt das Format, das die App vorgibt. Liegt sie falsch, wähle „Quer“ oder „Hoch“.</td></tr>
 <tr><td>Info</td><td>Zeigt Version, Quelle und Hersteller. Von dort öffnest du auch die Webseite.</td></tr>
 <tr><td>Sichtbar</td><td>Mit dem Schalter oben rechts blendest du die App unter „Spielen“ aus. Sie bleibt installiert.</td></tr>
+<tr><td>GranEye</td><td>Nur bei GranDarts, unter „Sichtbar“: Gibt das Kamerasystem GranEye an die App GranDarts weiter. Steckst du es am Rechner an, fragt DartDeck, ob es GranEye einschalten soll. Mit dem Schalter änderst du das später. Ist GranEye abgesteckt, ist der Schalter grau und behält seine Stellung. GranDarts fragt beim ersten Mal, ob es auf die USB-Geräte zugreifen darf: Erlaube das für alle Teile. Andere USB-Geräte sieht Android nicht.</td></tr>
 <tr><td>Zum Play Store</td><td>Erscheint bei Apps aus einer Datei, die es auch im Play Store gibt. Die Daten der App können dabei verloren gehen.</td></tr>
 <tr><td>Entfernen</td><td>Löscht die App mit allen Daten. Bei Browser-Apps verschwindet nur die Kachel.</td></tr></table>
 <h2>Apps aktualisieren</h2>
@@ -209,7 +217,7 @@
 <details><summary>Der Play Store meldet „Gerät nicht zertifiziert“</summary><p>Öffne „Einstellungen → Android → Einrichten oder Konto prüfen“ und gehe zum Schritt „Gerät registrieren“. Es kann einige Minuten dauern, bis Google die Kennung kennt.</p></details>
 <details><summary>Eine App aus dem Play Store startet nicht</summary><p>Manche Apps verlangen ein vom Hersteller geprüftes Gerät. In DartDeck laufen sie nicht, das lässt sich nicht umgehen.</p></details>
 <details><summary>Die App steht auf der Seite oder hat breite Ränder</summary><p>Stelle unter „Apps verwalten“ das Bildformat auf „Quer“ oder „Hoch“.</p></details>
-<details><summary>Autodarts erkennt keine Würfe</summary><p>Die Seite „Autodarts“ zeigt, ob das Programm läuft, das Board angemeldet ist und Kameras eingerichtet sind. Tippe auf „Board einrichten“, wenn etwas davon fehlt.</p></details>
+<details><summary>Autodarts erkennt keine Würfe</summary><p>Die Seite „Autodarts“ zeigt, ob das Programm läuft, das Board angemeldet ist und Kameras eingerichtet sind. Tippe auf „Board einrichten“, wenn etwas davon fehlt. Steht unter „Steuerung“ „Angehalten“, tippe auf „Start“.</p></details>
 <h2>Diagnose speichern</h2>
 <p>Unter „Einstellungen → Updates und Hilfe“ packt DartDeck Protokolle in eine Datei in deinem persönlichen Ordner. Während eines Android-Spiels geht das mit <kbd>F12</kbd>. Die Datei wird nirgendwohin geschickt. Du kannst sie anhängen, wenn du auf <a href="https://github.com/hardy73/dartdeck/issues">GitHub</a> ein Problem meldest. Schau sie vorher durch, der Eintrag dort ist öffentlich.</p>
 </section>

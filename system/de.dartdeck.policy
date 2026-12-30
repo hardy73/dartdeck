@@ -21,6 +21,16 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/wd_helper.py</annotate>
   </action>
+  <!-- Ohne Passwort: Der Helfer kann nur Apps beenden, die der Benutzer selbst installiert hat. -->
+  <action id="de.dartdeck.end">
+    <description>Close an app in Android</description>
+    <description xml:lang="de">App in Android beenden</description>
+    <message>DartDeck wants to close an app in Android.</message>
+    <message xml:lang="de">DartDeck möchte eine App in Android beenden.</message>
+    <icon_name>dartdeck</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/ende_helper.py</annotate>
+  </action>
   <!-- Ohne Passwort: Der Helfer nimmt nichts vom Benutzer an und installiert nur unterschriebene neuere Fassungen. -->
   <action id="de.dartdeck.update">
     <description>Update DartDeck</description>

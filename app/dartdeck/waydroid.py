@@ -151,6 +151,20 @@ class Android:
         Android.show_all()
 
     @staticmethod
+    def end(package):
+        """App in Android wirklich beenden, siehe ende_helper.py. False = ging nicht, dann laeuft sie weiter wie frueher."""
+        if not INSTALLED and "DARTDECK_WD_ROOT" not in os.environ:
+            return False                       # Arbeitskopie: die Freigabe ohne Passwort gilt nur fuer /opt
+        helper = Helper("ende_helper.py")
+        try:
+            helper.ask("end", package)
+            return True
+        except (AppError, OSError):
+            return False
+        finally:
+            helper.close()
+
+    @staticmethod
     def boots():
         """Wie oft die Android-Oberflaeche seit dem Start hochgefahren ist ("" = antwortet gerade nicht)."""
         try:

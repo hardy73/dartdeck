@@ -1,5 +1,11 @@
 # What's new in DartDeck
 
+## 4.15.0
+- You can now control the throw detection on the “Autodarts” page: Start, Stop, Reset and Calibrate. Above the buttons you see what it is doing.
+- Once the board is set up, the “Set up board” button is now called “Board manager”.
+- New under “Manage apps” on the GranDarts card: a switch for GranEye. It lets GranDarts use the GranEye camera system plugged into the computer. When you plug it in, DartDeck asks whether to switch this on. Android does not see any other USB devices.
+- Closing an Android app now really ends it. Before, it kept running unseen and sometimes could not be opened again.
+
 ## 4.14.0
 - New under “Autodarts”: “Focus the cameras”. You turn the lens a bit and take your hand away, DartDeck measures and leads you to the sharpest point with picture, bar and tones. This works with up to four cameras.
 - It measures at full resolution at the far side, the center and the near side of the board. With a printable test sheet you can compare the cameras.

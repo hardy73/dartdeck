@@ -177,6 +177,37 @@ def start():
     raise AppError(tr("Autodarts antwortet nicht. Starte den Rechner neu und versuche es noch einmal."))
 
 
+DO = {"start": ("PUT", "start"), "stop": ("PUT", "stop"), "reset": ("POST", "reset"),
+      "calibrate": ("POST", "config/calibration/auto")}
+
+
+def state():
+    """Zustand der Wurferkennung in Kleinbuchstaben: throw | takeout | starting | stopped | calibrating … "" = keine Antwort."""
+    for port in ports():
+        now = _json(f"http://127.0.0.1:{port}/api/state")
+        if isinstance(now, dict) and "running" in now:
+            text = str(now.get("status", "")).lower()
+            return text if now["running"] is True or text.startswith(("start", "stop", "calib", "error", "offline")) else "stopped"
+    return ""
+
+
+def control(what):
+    """Wurferkennung steuern (DO). Laeuft im Hintergrund; Kalibrieren dauert einige Sekunden."""
+    url = board_url()
+    if not url and what == "start":
+        start()                            # der Dienst selbst war aus
+        url = board_url()
+    if not url:
+        raise AppError(tr("Autodarts antwortet nicht. Tippe auf „Start“."))
+    method, path = DO[what]
+    try:
+        with _open(urllib.request.Request(url + "api/" + path, b"", method=method), 60):
+            pass
+    except (OSError, ValueError) as e:
+        raise AppError(tr("Die Kalibrierung hat nicht geklappt. Zieh alle Pfeile, schalte das Licht am Board ein und versuche es "
+                          "noch einmal.") if what == "calibrate" else tr("Autodarts hat das nicht angenommen: {e}", e=e)) from e
+
+
 def install(say):
     """Installieren oder aktualisieren mit dem offiziellen Installer, ohne root; Anmeldung und Kameras bleiben."""
     if OLD_UNIT.exists():

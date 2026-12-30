@@ -1,5 +1,11 @@
 # Neues in DartDeck
 
+## 4.15.0
+- Auf der Seite „Autodarts“ kannst du die Wurferkennung jetzt steuern: Start, Stop, Reset und Kalibrieren. Darüber steht, was sie gerade macht.
+- Ist das Board eingerichtet, heißt der Knopf „Board einrichten“ jetzt „Boardmanager“.
+- Neu unter „Apps verwalten“ auf der Karte von GranDarts: ein Schalter für GranEye. Damit nutzt GranDarts das Kamerasystem GranEye, das am Rechner steckt. Steckst du es an, fragt DartDeck, ob es den Schalter einschalten soll. Andere USB-Geräte sieht Android nicht.
+- Schließt du eine Android-App, wird sie jetzt wirklich beendet. Vorher lief sie unsichtbar weiter und ließ sich manchmal nicht wieder öffnen.
+
 ## 4.14.0
 - Neu unter „Autodarts“: „Kameras scharfstellen“. Du drehst ein Stück an der Linse und nimmst die Hand weg, DartDeck misst und führt dich mit Bild, Balken und Tönen zum schärfsten Punkt. Das geht mit bis zu vier Kameras.
 - Gemessen wird in voller Auflösung hinten, in der Mitte und vorn auf dem Board. Mit einem Testblatt zum Ausdrucken lassen sich die Kameras vergleichen.

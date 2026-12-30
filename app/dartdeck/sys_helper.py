@@ -669,6 +669,36 @@ def touch_power(connector):
     return {}
 
 
+def graneye(on):
+    """GranEye ueber USB fuer Android freigeben, siehe graneye.py. Android muss dafuer aus sein."""
+    if re.search(r"Session:\s*RUNNING", run("waydroid", "status")[1]):
+        raise Problem("Android läuft noch. Bitte beende es zuerst.")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))       # -I laesst den eigenen Ordner weg
+    try:
+        import graneye as usb
+    finally:
+        sys.path.pop(0)
+    if on is True:
+        if not usb.NODES.exists():
+            raise Problem("Waydroid ist nicht installiert.")
+        write(usb.UNIT, usb.UNIT_TEXT)
+        write(usb.RULES, usb.RULE)
+        run("systemctl", "daemon-reload")
+        run("udevadm", "control", "--reload")
+        run("systemctl", "enable", usb.UNIT.name, must="Der Start ließ sich nicht umstellen.")
+        run("systemctl", "restart", usb.UNIT.name, must="GranEye ließ sich nicht freigeben.")
+        return {}
+    run("systemctl", "disable", usb.UNIT.name)
+    for f in (usb.UNIT, usb.RULES):
+        f.unlink(missing_ok=True)
+    run("systemctl", "daemon-reload")
+    run("udevadm", "control", "--reload")
+    usb.container(False)
+    if usb.FOLDER.is_mount():
+        run("umount", str(usb.FOLDER))
+    return {}
+
+
 def monitors_text(raw):
     """monitors.xml eines Benutzers streng gelesen und neu geschrieben: Den Anmeldebildschirm liest ein anderer Benutzer."""
     if len(raw) > 100_000 or b"<!" in raw.replace(b"<!--", b""):
@@ -801,7 +831,7 @@ COMMANDS = {"packages": packages, "language": language, "android": android, "dar
             "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin,
             "passwordless": passwordless, "extensions": extensions, "dock": dock,
             "unused": unused, "unused_back": unused_back,
-            "touch_power": touch_power, "openssl": openssl, "freerdp": freerdp, "ssh": ssh, "tailscale": tailscale}
+            "touch_power": touch_power, "graneye": graneye, "openssl": openssl, "freerdp": freerdp, "ssh": ssh, "tailscale": tailscale}
 
 
 def main():

@@ -12,7 +12,7 @@
 <h2>The sidebar</h2>
 <table>
 <tr><td>Play</td><td>All apps as tiles. One tap starts them. The label tells you whether it is an Android or a browser app.</td></tr>
-<tr><td>Autodarts</td><td>Open Autodarts, set up the board, focus the cameras, update.</td></tr>
+<tr><td>Autodarts</td><td>Open Autodarts, set up the board, control the detection, focus the cameras, update.</td></tr>
 <tr><td>Dartboard</td><td>Design your own board and use it in Autodarts.</td></tr>
 <tr><td>DartBridge</td><td>Passes the throws on to the apps. Here you set where they come from.</td></tr>
 <tr><td>Manage apps</td><td>Install, update, hide and remove Android and browser apps.</td></tr>
@@ -89,6 +89,13 @@
 <li>Tap “Set up board”. In the new window, sign in at the top right with “Sign in”.</li>
 <li>Choose the cameras there next to the camera icon.</li></ol>
 <p>You can still play Autodarts without cameras. You then enter the throws by hand.</p>
+<p>Once the board is set up, the button is called “Board manager”. It opens the same page.</p>
+<h2>Control Autodarts</h2>
+<p>“Autodarts → Controls” shows what the throw detection is doing.</p>
+<ul>
+<li>“Start” and “Stop” turn the throw detection on and off.</li>
+<li>“Reset” helps when Autodarts gets stuck after you remove the darts.</li>
+<li>“Calibrate” aligns the cameras with the board again. First remove all darts and turn on the light at the board.</li></ul>
 <h2>Focus the cameras</h2>
 <p>For cameras with a lens that you turn by hand. DartDeck measures along and leads you to the sharpest point, for up to four cameras one after the other. Autodarts pauses meanwhile and starts again by itself afterwards.</p>
 <ol>
@@ -98,7 +105,7 @@
 <li>Keep going even if it gets blurrier again. Only then does DartDeck know where the best point is.</li>
 <li>Turn back in very small steps until “Sharp!” appears and the bar is green. You do not need exactly 100%: in the smaller picture that Autodarts uses, there is no visible difference within the green range.</li>
 <li>Lock the lens and wait for one more measurement. You can tap each camera at the top individually, even if it is already done, or go through all of them in order.</li>
-<li>Then calibrate Autodarts again.</li></ol>
+<li>Then tap “Autodarts → Calibrate”.</li></ol>
 <div class="note">Turn gently and never against resistance, or you may damage the thread.</div>
 <p>The tones come from Fedora’s default sound card. Its name is next to the “Sound” button. If you hear nothing, check whether your Bluetooth speaker is connected.</p>
 <p>The camera looks at the board at an angle. That is why DartDeck measures far, center and near separately and looks for the best balance. The large picture is a magnifier. Tap the small picture to move it.</p>
@@ -114,6 +121,7 @@
 <tr><td>Picture format</td><td>“Auto” uses the format the app asks for. If that is wrong, choose “Landscape” or “Portrait”.</td></tr>
 <tr><td>Info</td><td>Shows the version, source and maker. You can also open the website from there.</td></tr>
 <tr><td>Visible</td><td>Use the switch at the top right to hide the app under “Play”. It stays installed.</td></tr>
+<tr><td>GranEye</td><td>Only for GranDarts, below “Visible”: passes the GranEye camera system on to the GranDarts app. When you plug it into the computer, DartDeck asks whether to switch GranEye on. Use the switch to change this later. While GranEye is unplugged, the switch is gray and keeps its position. GranDarts asks the first time whether it may access the USB devices: allow this for all parts. Android does not see any other USB devices.</td></tr>
 <tr><td>To Play Store</td><td>Appears for apps from a file that are also in the Play Store. The app may lose its data.</td></tr>
 <tr><td>Remove</td><td>Deletes the app and all its data. For browser apps, only the tile goes away.</td></tr></table>
 <h2>Update apps</h2>
@@ -210,7 +218,7 @@
 <details><summary>The Play Store says the device is not certified</summary><p>Open “Settings → Android → Set up or check account” and go to the “Register device” step. It can take a few minutes until Google knows the ID.</p></details>
 <details><summary>An app from the Play Store does not start</summary><p>Some apps require a device certified by its manufacturer. They do not run in DartDeck, and there is no way around that.</p></details>
 <details><summary>The app is sideways or has wide borders</summary><p>Set the picture format to “Landscape” or “Portrait” under “Manage apps”.</p></details>
-<details><summary>Autodarts does not detect throws</summary><p>The “Autodarts” page shows whether the program is running, the board is signed in and cameras are set up. Tap “Set up board” if any of this is missing.</p></details>
+<details><summary>Autodarts does not detect throws</summary><p>The “Autodarts” page shows whether the program is running, the board is signed in and cameras are set up. Tap “Set up board” if any of this is missing. If “Controls” shows “Stopped”, tap “Start”.</p></details>
 <h2>Save diagnostics</h2>
 <p>Under “Settings → Updates and help”, DartDeck packs logs into a file in your home folder. During an Android game you do this with <kbd>F12</kbd>. The file is not sent anywhere. You can attach it when you report a problem on <a href="https://github.com/hardy73/dartdeck/issues">GitHub</a>. Look through it first, because what you post there is public.</p>
 </section>

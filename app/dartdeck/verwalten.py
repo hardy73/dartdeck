@@ -1,5 +1,6 @@
 """Ansicht „Apps verwalten“: installierte Apps, dann alles, was es noch gibt, zuletzt eigene Apps. Android- und Browser-Apps."""
 import threading
+import time
 import urllib.parse
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
@@ -7,9 +8,10 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QPushButton, QVBoxLayout,
                                QWidget)
 
-from . import autodarts, core, finder, ui, webapps
+from . import autodarts, core, finder, graneye, ui, waydroid, webapps
 from .sprache import tr
 
+GRANDARTS = "jp.luxza.GranDarts"          # die einzige App fuer GranEye
 FORMATS = {"landscape": tr("Quer"), "portrait": tr("Hoch")}
 KINDS = {"android": tr("Android-App"), "web": tr("Browser-App")}
 JOINED = """
@@ -44,17 +46,23 @@ class Row:
                                "" if have else "primary")
         self.remove = ui.button(tr("Entfernen"), lambda: win.remove(app), "remove")
         info = ui.button(tr("Info"), lambda: view.info(self), "quiet")
+        corner = QVBoxLayout()
+        corner.setSpacing(0)
         if have:
             self.shown = ui.Toggle(tr("{name} unter „Spielen“ zeigen", name=self.known), lambda _: self.toggle())
             self.shown_text = ui.label("", "small")
-            corner = QVBoxLayout()
-            corner.setSpacing(0)
             corner.addWidget(self.shown, 0, Qt.AlignRight)
             corner.addWidget(self.shown_text, 0, Qt.AlignRight)
-            corner.addStretch()
-            head.addLayout(corner)
             for b in (self.get, self.switch):      # je eine Zeile: nur da, wenn es etwas zu tun gibt
                 box.addWidget(b)
+        self.eye = None
+        if app.package == GRANDARTS and (have or graneye.enabled()):       # ohne die App nur noch zum Ausschalten
+            self.eye = ui.Toggle(tr("GranEye über USB"), view.set_eye)
+            self.eye_text = ui.label("", "small")
+            corner.addWidget(self.eye, 0, Qt.AlignRight)
+            corner.addWidget(self.eye_text, 0, Qt.AlignRight)
+        corner.addStretch()
+        head.addLayout(corner)
         last = QHBoxLayout()
         last.setSpacing(12)
         box.addLayout(last)
@@ -103,6 +111,16 @@ class Row:
             on = app.package not in cfg.hidden
             self.shown.setChecked(on)
             self.shown_text.setText(tr("Sichtbar") if on else tr("Ausgeblendet"))
+        eye = ""
+        if self.eye:
+            on = graneye.enabled()
+            self.eye.setChecked(on)
+            self.eye.setEnabled(view.eye_there and not view.eye_busy)      # behaelt abgesteckt seine Stellung
+            self.eye_text.setText(tr("GranEye an") if on else tr("GranEye aus"))
+            if view.eye_busy:
+                eye = "\n" + tr("Android wird umgestellt. Das kann eine Minute dauern …")
+            elif not view.eye_there:
+                eye = "\n" + tr("GranEye ist nicht angeschlossen")
         if self.special:
             self.state.setText(tr("Wurferkennung und Spielseite") if self.have else tr("Noch nicht installiert"))
             self.setup.show()
@@ -119,7 +137,7 @@ class Row:
         if self.have:
             new = self.newer()
             text = " · ".join(x for x in (app.version, cfg.origin(app)) if x)
-            self.state.setText(text + ("\n" + tr("Neue Version {new} verfügbar", new=new) if new else ""))
+            self.state.setText(text + ("\n" + tr("Neue Version {new} verfügbar", new=new) if new else "") + eye)
             self.get.setText(tr("Aktualisieren"))
             self.style(self.get, "primary")
             self.get.setVisible(bool(new))
@@ -127,6 +145,7 @@ class Row:
             return
         offered = cfg.offered(app.package)
         self.state.setText(tr("Im Play Store erhältlich") if offered else self.search_text())
+        self.state.setText(self.state.text() + eye)
         self.play.setVisible(offered)
         self.get.setVisible(not offered or found not in (..., None, []))
         self.get.setText(tr("Vom Portal") if offered else tr("Installieren"))
@@ -184,6 +203,8 @@ class Verwalten(ui.View):
     offers = Signal(object)                # finder.play_info je Paket
     result = Signal(str, object)
     finished = Signal()
+    eye_end = Signal()                     # GranEye: laufendes Spiel jetzt beenden
+    eye_set = Signal(str)                  # GranEye: "" oder Fehlertext
     icons = Signal()                       # Symbole der bekannten Browser-Apps sind da
     page = Signal(object, str)             # eigene Seite: core.App | None, Fehlertext
 
@@ -191,6 +212,10 @@ class Verwalten(ui.View):
         super().__init__(win, tr("Apps verwalten"))
         self.rows, self.found = {}, {}     # je Paket: Karte; ... = noch keine Antwort, None = kein Netz, sonst [Found]
         self.offered = list(finder.BUILTIN)
+        self.eye_busy = False              # Android wird gerade fuer GranEye umgestellt
+        self.eye_there, self.eye_gone = bool(graneye.find()), 0        # angesteckt? sonst: seit wie vielen Blicken weg
+        self.eye_set.connect(self.on_eye_set)
+        self.eye_end.connect(win.on_close)
         self.busy = self.searching = self.searched = self.adding = False
         self.started = ""
         self.listed.connect(self.on_listed)
@@ -270,6 +295,7 @@ class Verwalten(ui.View):
         self.own_row.setDirection(QBoxLayout.TopToBottom if tight else QBoxLayout.LeftToRight)
 
     def shown(self):
+        self.show_eye()
         if not self.searched:
             self.search()
 
@@ -278,6 +304,7 @@ class Verwalten(ui.View):
         QTimer.singleShot(50, self, lambda: self.area.verticalScrollBar().setValue(self.parts[False][0].y()))
 
     def set_state(self, state):
+        self.look_eye()
         if state.busy == self.busy:
             return
         self.busy = state.busy
@@ -340,6 +367,80 @@ class Verwalten(ui.View):
         self.b_file.setEnabled(not self.busy)
         self.b_load.setEnabled(bool(text) and not self.busy)
         self.b_web.setEnabled(bool(webapps.address(text)) and not self.busy and not self.adding)
+
+    # ------------------------------------------------------------ GranEye
+    def show_eye(self):
+        if row := self.rows.get(GRANDARTS):
+            row.show()
+
+    def look_eye(self):
+        """Alle paar Sekunden: GranEye an- oder abgesteckt? Ist es neu da und der Schalter aus, einmal nachfragen."""
+        there = bool(graneye.find())
+        self.eye_gone = 0 if there else self.eye_gone + 1
+        if self.eye_gone == 2 and self.cfg.eye_asked:      # nicht schon, wenn es sich nur kurz neu anmeldet
+            self.cfg.eye_asked = False
+            self.cfg.save()
+        if there != self.eye_there:
+            self.eye_there = there
+            self.show_eye()
+        if self.may_ask():
+            QTimer.singleShot(0, self, self.offer_eye)
+
+    def may_ask(self):
+        row = self.rows.get(GRANDARTS)
+        return bool(self.eye_there and not self.cfg.eye_asked and row and row.have and not graneye.enabled()
+                    and self.win.can_ask())
+
+    def offer_eye(self):
+        if self.may_ask():
+            self.set_eye(True, tr("GranEye ist angeschlossen. An GranDarts weitergeben?"))
+
+    def set_eye(self, on, question=tr("GranEye an Android weitergeben?")):
+        """Gilt erst nach einem Neustart von Android; das faehrt mit der naechsten App von selbst wieder hoch."""
+        if not self.cfg.eye_asked:         # auch wer selbst ausschaltet, will nicht gleich gefragt werden
+            self.cfg.eye_asked = True
+            self.cfg.save()
+        game = self.win.session            # gibt es nur bei der Frage von selbst, sonst ist die Karte gesperrt
+        if on and not self.win.ask_over_game(tr("GranEye über USB"), question, tr(
+                "Das laufende Spiel und Android werden dafür beendet. Öffne danach GranDarts. Es fragt beim ersten Mal, ob es "
+                "auf die USB-Geräte zugreifen darf. Erlaube das für alle Teile von GranEye.") if game else tr(
+                "Android wird dafür beendet und startet mit der nächsten App neu. GranDarts fragt danach beim ersten Mal, ob es "
+                "auf die USB-Geräte zugreifen darf. Erlaube das für alle Teile von GranEye."), tr("Einschalten"), tr("Nein")):
+            return self.show_eye()
+        self.eye_busy = True
+        self.show_eye()
+
+        def run():
+            problem, helper = "", waydroid.Helper("sys_helper.py")
+            try:
+                if self.win.android.foreign():
+                    raise core.AppError(tr("Waydroid läuft gerade außerhalb von DartDeck. Bitte beende es zuerst."))
+                helper.open()              # erst das Passwort, dann Android beenden
+                if game:
+                    self.eye_end.emit()
+                    end = time.monotonic() + 45
+                    while self.win.session is game and time.monotonic() < end:
+                        time.sleep(.2)
+                self.win.android.stop()
+                helper.ask("graneye", on)
+            except (core.AppError, OSError) as e:
+                problem = str(e)
+            finally:
+                helper.close()
+            self.eye_game = game
+            try:
+                self.eye_set.emit(problem)
+            except RuntimeError:           # Fenster inzwischen geschlossen
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_eye_set(self, problem):
+        self.eye_busy = False
+        self.show_eye()
+        game, self.eye_game = self.eye_game, None
+        if problem:
+            ui.tell(self.win, tr("GranEye über USB"), problem, True)
+        self.win.resume_game(game)         # laeuft noch, wenn das Passwort abgelehnt wurde
 
     # ------------------------------------------------------------ Suche
     def search(self):

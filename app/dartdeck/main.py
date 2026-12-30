@@ -571,7 +571,8 @@ def build_window(cfg):
         def working(self):
             """Der Benutzer oder DartDeck ist mitten in etwas, das man nicht unterbrechen darf."""
             return (self.views["einstellungen"].setting or self.views["einstellungen"].remote.busy
-                    or self.views["autodarts"].setting or self.views["autodarts"].working or self.views["spielen"].editing)
+                    or self.views["autodarts"].setting or self.views["autodarts"].working or self.views["spielen"].editing
+                    or self.views["verwalten"].eye_busy)
 
         def seek_update(self):
             if self.seeking:
@@ -756,6 +757,27 @@ def build_window(cfg):
                 if yes:
                     self.player.root.present()
                 self.session.answer.put(yes)
+
+        def can_ask(self):
+            """Darf jetzt eine Frage kommen, die der Benutzer nicht selbst ausgeloest hat? Ein laufendes Android-Spiel
+            unterbricht sie, einen Ladevorgang nicht. Ueber dem Vollbild des Browsers waere sie nicht zu sehen."""
+            s = self.session
+            return not (self.guarded or self.browser.running() or self.opening or self.working() or self.player.busy
+                        or QApplication.activeModalWidget() or s and (s.stop_event.is_set() or self.player.loading()))
+
+        def ask_over_game(self, *question):
+            """ui.ask, auch mitten im Android-Spiel; bei Nein geht es dort weiter."""
+            s = self.session
+            if s:
+                self.player.hide()
+            yes = ui.ask(self, *question)
+            if not yes:
+                self.resume_game(s)
+            return yes
+
+        def resume_game(self, session):
+            if session and session is self.session and not session.stop_event.is_set():
+                self.player.resume()
 
         def on_failed(self, text):
             self.error = text

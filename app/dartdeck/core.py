@@ -83,6 +83,7 @@ class Config:
     ring: str = ""                   # Statusanzeige in Autodarts, siehe autodarts_brett.RINGS
     ring_size: int = 4               # ihre Staerke, 1 bis 10
     ring_blink: str = "blink"        # solange das Board startet oder kalibriert: blink | pulse | off
+    eye_asked: bool = False          # nach dem angesteckten GranEye schon gefragt; gilt bis zum Abstecken
     board_sync: bool = False         # Designs mit DartBridge abgleichen, siehe abgleich.py
     wallpaper: bool = False          # dasselbe Board auch auf dem Schreibtisch
     wallpaper_old: dict = field(default_factory=dict)      # was dort vorher eingestellt war

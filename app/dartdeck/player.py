@@ -182,6 +182,14 @@ class Player(QObject):
     def has_picture(self):
         return bool(self.root.property("picture"))
 
+    def loading(self):
+        return bool(self.root.property("loading"))
+
+    def resume(self):
+        """Nach hide() mitten im Spiel wieder zeigen."""
+        self.root.present()
+        self.volume.start()
+
     def close_android(self):
         self.root.closeAndroid()
 

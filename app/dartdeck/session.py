@@ -45,7 +45,7 @@ class Session(QObject):
         self.answer = queue.Queue()
         self.picture = threading.Event()   # setzt das Hauptfenster, sobald Android ein Bild liefert
         self.lost = threading.Event()      # das Bild war zwischendurch weg
-        self.board = False
+        self.board = self.opened = False
 
     def start(self):
         threading.Thread(target=self._run, daemon=False).start()
@@ -121,6 +121,8 @@ class Session(QObject):
         finally:
             if self.board:
                 core.dartbridge(self.cfg, {"on": False}, timeout=20)
+            if self.opened and self.android.running():
+                self.android.end(self.app.package)     # sonst laeuft sie unsichtbar weiter und haelt etwa GranEye fest
             self.finished.emit()
 
     def _boots_again(self):
@@ -228,13 +230,18 @@ class Session(QObject):
         if self.app.package not in self.android.apps():
             raise AppError(tr("{name} ist in Waydroid nicht installiert. Lade die App unter „Apps verwalten“ "
                            "oder über einen Link.", name=self.app.name))
-        self.android.launch(self.app.package)
-        for attempt in range(3):               # im Ruhezustand zeichnet Android erst nach einem Anstoss
-            for _ in range(20):
-                if self.picture.is_set():
-                    return
-                self.wait(0.25)
-            self.android.refresh()
+        for again in range(2):
+            self.opened = True
+            self.android.launch(self.app.package)
+            for attempt in range(3):           # im Ruhezustand zeichnet Android erst nach einem Anstoss
+                for _ in range(20):
+                    if self.picture.is_set():
+                        return
+                    self.wait(0.25)
+                self.android.refresh()
+            # Lief die App noch, hat sie nichts neu zu zeichnen: beenden und frisch oeffnen
+            if again or not self.android.end(self.app.package):
+                break
         raise AppError(tr("Android läuft, liefert aber kein Bild. Bitte DartDeck neu starten."))
 
     def _connect_board(self):

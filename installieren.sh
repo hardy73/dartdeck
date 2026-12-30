@@ -161,7 +161,7 @@ programm() {
     dateien app/dartdeck | while IFS= read -r -d '' f; do
         sudo install -D -m644 "app/dartdeck/$f" "$NEU/app.neu/dartdeck/$f" </dev/null
     done
-    sudo chmod 755 "$NEU/app.neu/dartdeck/"{sys,upd,wd}_helper.py       # ruft pkexec direkt auf
+    sudo chmod 755 "$NEU/app.neu/dartdeck/"{ende,sys,upd,wd}_helper.py       # ruft pkexec direkt auf
     probe "$NEU/app.neu"
     sudo install -D -m644 app/THIRD_PARTY.txt "$NEU/app/THIRD_PARTY.txt"
     sudo install -D -m644 LICENSE "$NEU/app/LICENSE"
