@@ -1,0 +1,7 @@
+{
+  "uuid": "touch@dartdeck",
+  "name": "DartDeck: Obere Leiste",
+  "description": "Macht die obere Leiste von GNOME höher und ihre Symbole größer, einstellbar in DartDeck.",
+  "url": "https://github.com/hardy73/dartdeck",
+  "shell-version": ["50", "51", "52"]
+}

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import autodarts, bridge, core, erweiterungen, sprache, system
+from . import autodarts, bridge, core, erweiterungen, sprache, system, touch
 from .sys_helper import CONF, PACKAGES, waydroid_config, IMAGE_TIME
 from .sprache import tr
 
@@ -52,6 +52,14 @@ STEPS = (
          tr("Kein Abdunkeln, keine Sperre und kein Standby, während du spielst.")),
     Step("keyboard", tr("Bildschirmtastatur"), system.keyboard, lambda helper, say: system.set_keyboard(True), "wahl",
          tr("Tippst du mit dem Finger auf ein Textfeld, öffnet sich eine Tastatur. Nur sinnvoll mit einem Touchscreen.")),
+    Step("touch", tr("Größer für den Finger"), touch.is_finger, lambda helper, say: touch.finger(), "wahl",
+         tr("Schrift, obere Leiste und Fensterknöpfe von Fedora werden größer. Nur sinnvoll mit einem Touchscreen.")),
+    Step("desktop", tr("Direkt zum Schreibtisch"), system.desktop, lambda helper, say: system.set_desktop(True), "empfohlen",
+         tr("Nach der Anmeldung zeigt Fedora gleich den Schreibtisch statt der Aktivitätenübersicht.")),
+    Step("pinned", tr("DartDeck im Dock"), system.pinned, lambda helper, say: system.set_pinned(True), "empfohlen",
+         tr("DartDeck steht im Dock an erster Stelle.")),
+    Step("dock", tr("Dock immer sichtbar"), system.dock, lambda helper, say: system.set_dock(True, helper, say), "empfohlen",
+         tr("Das Dock steht unten auf dem Schreibtisch, nicht nur in der Aktivitätenübersicht. Im Vollbild ist es weg.")),
     Step("network", tr("Schneller starten"), system.network, _root("network", True), "empfohlen",
          tr("Beim Einschalten wartet der Rechner nicht auf das Netzwerk.")),
     Step("video", tr("Videotreiber"), system.video, _root("video"), "empfohlen",
@@ -62,6 +70,9 @@ STEPS = (
          _root("extensions", dict.fromkeys(erweiterungen.EXTENSIONS, True)), "wahl",
          tr("Stylus, Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
          "und können mitlesen, was du auf der Spielseite tust.")),
+    Step("unused", tr("Unbenutzte Apps entfernen"), lambda: not system.unused(), _root("unused", []), "wahl",
+         tr("Entfernt vorinstallierte Programme wie LibreOffice, Firefox, Karten, Kalender und Texteditor. Deine Dateien "
+         "bleiben. Zurückholen kannst du sie unter „Einstellungen → System“.")),
     Step("autologin", tr("Automatische Anmeldung"), system.autologin, _root("autologin", True), "wahl",
          tr("Nach dem Einschalten ist der Rechner sofort spielbereit. Jeder, der ihn einschaltet, kommt an deine Daten.")),
 )
@@ -70,8 +81,8 @@ BY_KEY = {s.key: s for s in STEPS}
 
 def preset(only_darts):
     """Vorauswahl nach der Art des Rechners."""
-    return {s.key for s in STEPS if s.kind == "empfohlen"} | ({"passwordless", "autologin"} if only_darts else set()) \
-        | ({"keyboard"} if system.touchscreens() else set())
+    return {s.key for s in STEPS if s.kind == "empfohlen"} | ({"passwordless", "autologin", "unused"} if only_darts else set()) \
+        | ({"keyboard", "touch"} if system.touchscreens() else set())
 
 
 def ready():

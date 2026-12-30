@@ -133,6 +133,41 @@ def prepare(language):
     return {}
 
 
+# Browser, Rechner, Kalender, Kamera, Uhr, Kontakte, Bilder, Musik, Recorder; je nach Image mit altem oder neuem Namen.
+# Nicht dabei ist com.android.documentsui: Ohne sie kann keine App mehr eine Datei auswaehlen.
+UNUSED = ("org.lineageos.jelly", "com.android.calculator2", "com.android.providers.calendar", "org.lineageos.etar",
+          "org.lineageos.aperture", "com.android.deskclock", "com.android.contacts", "com.android.gallery3d",
+          "org.lineageos.glimpse", "org.lineageos.eleven", "org.lineageos.twelve", "org.lineageos.recorder")
+STORE = "com.aurora.store"
+
+
+def slim(value):
+    """Unbenutzte Apps abschalten (nicht loeschen) und dunkles Design; aus stellt beides zurueck."""
+    on, night = value["on"] is True, value["night"]
+    if night not in ("yes", "no", "auto"):
+        raise ValueError("ungültiges Design")
+    have = {x.removeprefix("package:") for x in android("pm", "list", "packages").splitlines()}
+    if not have:
+        raise ValueError("Android antwortet nicht")
+    for name in UNUSED:
+        if name in have:
+            android("pm", *(("disable-user",) if on else ("enable",)), "--user", "0", name)
+    off = {x.removeprefix("package:") for x in android("pm", "list", "packages", "-d").splitlines()}
+    if any((name in off) != on for name in UNUSED if name in have):
+        raise ValueError("Android hat nicht alles übernommen")
+    if on:
+        m = re.search(r"Night mode: (yes|no|auto)", android("cmd", "uimode", "night"))
+        night = m[1] if m else "no"
+    android("cmd", "uimode", "night", "yes" if on else night)
+    return {"night": night}
+
+
+def store_rights(_):
+    """Der Aurora Store darf Apps installieren, ohne dass man das erst in den Einstellungen von Android sucht."""
+    android("appops", "set", STORE, "REQUEST_INSTALL_PACKAGES", "allow")
+    return {}
+
+
 def repaint(_):
     """Alles zeigen und einmal neu zeichnen: erst dann oeffnet Waydroid sein Fenster."""
     android("setprop", "waydroid.active_apps", "Waydroid")
@@ -313,7 +348,8 @@ def restore_all():
 
 COMMANDS = {"repaint": repaint, "prepare": prepare, "keyboard": set_keyboard, "install": install, "status": status,
             "device_id": device_id, "add_account": add_account, "play": play,
-            "restart_play": restart_play, "uninstall": uninstall, "rights": rights, "play_fresh": play_fresh,
+            "restart_play": restart_play, "uninstall": uninstall, "rights": rights, "slim": slim,
+            "store_rights": store_rights, "play_fresh": play_fresh,
             "play_look": play_look,
             "play_progress": play_progress, "play_press": play_press, "detach": detach, "restore": restore}
 

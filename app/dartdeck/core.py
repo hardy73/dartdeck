@@ -56,6 +56,7 @@ class Config:
     language: str = ""               # Schluessel aus sprache.LANGUAGES, "" = noch nie gewaehlt, dann wie Fedora
     android_language: str = ""       # diese Sprache hat Android schon uebernommen
     android_keyboard: str = ""       # ebenso seine Tastatur
+    android_slim: dict = field(default_factory=dict)       # {"night": Design davor}, wenn Android aufgeraeumt ist
     dartbridge_language: str = ""    # ebenso DartBridge im eingebauten Browser
     bt_mode: str = "dartbridge"      # dartbridge | off
     dartbridge: str = "http://127.0.0.1:3190"

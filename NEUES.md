@@ -1,5 +1,16 @@
 # Neues in DartDeck
 
+## 4.5.0
+- DartDeck steht jetzt im Dock, und das Dock ist auf dem Schreibtisch immer zu sehen.
+- Nach der Anmeldung kommt gleich der Schreibtisch, ohne die Aktivitätenübersicht.
+- Unbenutzte Apps wie LibreOffice, Karten und Kalender lassen sich entfernen und wieder zurückholen. Bei „Nur zum Dartspielen“ macht das die Einrichtung.
+- Wer DartDeck schon hat, findet alles unter Einstellungen → System.
+- Bildschirm und Touch: Bildschirm, Schrift, obere Leiste und Fensterknöpfe per Schieberegler vergrößern, mit Vorschau in Echtzeit.
+- Fenster bekommen auf Wunsch Knöpfe zum Minimieren und Maximieren.
+- Reagiert ein Touchscreen nach einem Stromausfall nicht, kann der Rechner das beim Start selbst beheben.
+- Erweiterte Einstellungen unter System: Android aufräumen, Android-Einstellungen und Aurora Store.
+- Behoben: Größe und Drehung des Bildschirms fehlten seit 4.3.0 in den Einstellungen.
+
 ## 4.4.0
 - Neu in der Leiste: eine Anleitung zu DartDeck, auf Deutsch und Englisch, mit Suche und auch ohne Internet.
 

@@ -30,8 +30,9 @@ nine fixed designs instead and also use the board as your desktop wallpaper.
 
 ## Touchscreen
 
-DartDeck can be operated entirely by finger. “Settings → Screen and touch” offers an on-screen keyboard, three display
-sizes and picture rotation, for example for a screen mounted in portrait.
+DartDeck can be operated entirely by finger. “Settings → Screen and touch” offers an on-screen keyboard, sliders with a
+preview for the size of the picture, text, bar and window buttons, and picture rotation, for example for a screen mounted
+in portrait.
 
 ## Language
 

@@ -42,6 +42,85 @@ FILES = (("system.img", "system/waydroid_x86_64/lineage-23.2-20260717-GAPPS-wayd
 # Waydroid, Browser fuer Autodarts; ab python3.14: fuer DartBridge, deren Pakete mit Python 3.15 noch nicht laufen
 PACKAGES = ("waydroid", "chromium", "container-selinux", "tuned", "bluez", "python3.14", "python3.14-devel",
             "dbus-devel", "gcc", "kernel-headers")
+DOCK_PACKAGE = "gnome-shell-extension-dash-to-dock"
+# Vorinstallierte Apps, die ein Dartrechner nicht braucht; dieselbe Auswahl wie in SUIT
+UNUSED = ("gnome-contacts", "gnome-weather", "gnome-clocks", "mediawriter", "gnome-maps", "simple-scan", "gnome-boxes",
+          "libreoffice-core", "showtime", "snapshot", "gnome-characters", "gnome-tour", "yelp", "gnome-font-viewer", "papers",
+          "gnome-connections", "malcontent-control", "firefox", "gnome-text-editor", "gnome-calculator", "gnome-calendar",
+          "loupe", "decibels")
+UNUSED_TOO = {"unoconv"}                                         # gehoert zu LibreOffice, hat aber eine eigene Quelle
+TOUCH_UNIT = Path("/etc/systemd/system/dartdeck-touch.service")
+TOUCH_SCRIPT = Path("/usr/local/sbin/dartdeck-touch")
+TOUCH_MARK = Path("/var/lib/dartdeck/touch-versucht")
+TOUCH_BIOS = Path("/var/lib/dartdeck/touch-bios.json")           # was vorher im BIOS stand
+# Idee und Ablauf aus SUIT von IteraThor (MIT, siehe THIRD_PARTY.txt)
+TOUCH_UNIT_TEXT = """# Von DartDeck: Einstellungen -> Bildschirm und Touch -> Touch nach Stromausfall
+[Unit]
+Description=DartDeck: Touchscreen nach einem Stromausfall zurueckholen
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/sbin/dartdeck-touch
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target
+"""
+TOUCH_SCRIPT_TEXT = """#!/bin/sh
+# Von DartDeck. Manche USB-Touchscreens melden sich nach einem Stromausfall erst wieder, wenn der Rechner noch einmal
+# ganz aus war. Fehlt der Touchscreen beim Start, obwohl sein Bildschirm da ist, schaltet sich der Rechner aus und
+# 30 Sekunden spaeter durch seine Uhr wieder ein. Hoechstens einmal hintereinander.
+TOUCH=@TOUCH@
+CONNECTOR=@CONNECTOR@
+MARK=/var/lib/dartdeck/touch-versucht
+SYS=/sys
+
+touch_da() {
+    for d in "$SYS"/bus/usb/devices/*; do
+        [ "$(cat "$d/idVendor" 2>/dev/null):$(cat "$d/idProduct" 2>/dev/null)" = "$TOUCH" ] && return 0
+    done
+    return 1
+}
+
+# 0 = Bildschirm da, 1 = nicht da, 2 = noch nicht zu sagen
+bildschirm() {
+    for c in "$SYS"/class/drm/card*-"$CONNECTOR"; do
+        [ -e "$c/status" ] || continue
+        for a in "$c"/drm_dp_aux*; do          # DisplayPort und USB-C: Ein echter Bildschirm antwortet hier
+            [ -e "$a" ] || continue
+            [ "$(dd if="/dev/${a##*/}" bs=1 count=1 status=none 2>/dev/null | wc -c)" = 1 ] && return 0
+            return 1
+        done
+        [ "$(cat "$c/status")" = connected ] && return 0
+        return 1
+    done
+    return 2
+}
+
+i=0
+weg=0
+while [ $i -lt 10 ]; do
+    touch_da && { rm -f "$MARK"; exit 0; }
+    bildschirm
+    if [ $? = 1 ]; then weg=$((weg + 1)); else weg=0; fi
+    [ $weg -ge 3 ] && { echo "Bildschirm $CONNECTOR ist nicht angeschlossen"; exit 0; }
+    sleep 1
+    i=$((i + 1))
+done
+bildschirm || { echo "Bildschirm $CONNECTOR nicht sicher erkannt"; exit 0; }
+if [ -e "$MARK" ]; then
+    rm -f "$MARK"
+    echo "Touchscreen $TOUCH fehlt auch nach dem Aus- und Einschalten"
+    exit 0
+fi
+# Erst die Uhr stellen: Klappt das nicht, bleibt der Rechner an
+echo 0 > "$SYS/class/rtc/rtc0/wakealarm" && echo +30 > "$SYS/class/rtc/rtc0/wakealarm" || exit 0
+: > "$MARK" || exit 0
+echo "Touchscreen $TOUCH fehlt: Rechner aus und in 30 Sekunden wieder an"
+systemctl --no-block poweroff
+"""
+UNUSED_FILE = Path("/var/lib/dartdeck/apps-entfernt.json")
 RULE = Path("/etc/polkit-1/rules.d/49-dartdeck.rules")
 GDM = Path("/etc/gdm/custom.conf")
 GPU_RULE = Path("/etc/udev/rules.d/90-dartdeck-gpu.rules")
@@ -132,7 +211,7 @@ def write(path, text, mode=0o644):
 def dnf_line(text):
     """dnf meldet je Paket "[ 3/57] Installing …"."""
     if m := re.match(r"\[\s*(\d+)/(\d+)\]\s+(\S+)", text):
-        what = {"Installing": "Installiere", "Upgrading": "Aktualisiere", "Verify": "Prüfe",
+        what = {"Installing": "Installiere", "Upgrading": "Aktualisiere", "Verify": "Prüfe", "Removing": "Entferne",
                 "Prepare": "Bereite vor"}.get(m[3], "Lade")
         say(f"{what} Paket {m[1]} von {m[2]}")
 
@@ -150,6 +229,68 @@ def packages(_):
         say("Paketlisten werden geladen")
         dnf("install", *need, must="Die Pakete ließen sich nicht installieren. Prüfe die Internetverbindung.")
         return {"fresh": True}
+    return {}
+
+
+def dock(_):
+    if need := missing([DOCK_PACKAGE]):
+        say("Das Dock wird installiert")
+        dnf("install", *need, must="Das Dock ließ sich nicht installieren. Prüfe die Internetverbindung.")
+    return {}
+
+
+def unused_state():
+    """removed: von DartDeck entfernte Pakete, kept: Apps, die ein anderes Programm noch braucht."""
+    try:
+        data = json.loads(UNUSED_FILE.read_text())
+        return {key: [str(x) for x in data[key]] for key in ("removed", "kept")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"removed": [], "kept": []}
+
+
+def _source(package):
+    return re.sub(r"-[^-]+-[^-]+$", "", run("rpm", "-q", "--qf", "%{SOURCERPM}", package)[1])
+
+
+def _family(name, chosen):
+    """Die App mit allen Paketen, die zu ihr gehoeren; leer, wenn ein fremdes Programm sie braucht."""
+    group, source = {name}, _source(name)
+    while True:
+        out = run("rpm", "-e", "--test", *sorted(group))[1]
+        more = {re.sub(r"-(\d+:)?[^-]+-[^-]+$", "", x) for x in re.findall(r"is needed by \(installed\) (\S+)", out)} - group
+        if not more:
+            return group
+        if any(x not in chosen and x not in UNUSED_TOO and _source(x) != source for x in more):
+            return set()
+        group |= more
+
+
+def unused(names):
+    """Unbenutzte Apps entfernen, [] = alle. Bibliotheken bleiben: dnf naehme sonst auch Schriften und Sprachpakete mit."""
+    if not isinstance(names, list) or not all(isinstance(x, str) and x in UNUSED for x in names):
+        raise Problem("ungültiger Wert")
+    names = names or list(UNUSED)
+    gone = set(missing(names))
+    names = [n for n in names if n not in gone]
+    say("Unbenutzte Apps werden entfernt")
+    state, remove, kept = unused_state(), set(), []
+    for name in names:
+        if group := _family(name, names):
+            remove |= group
+        else:
+            kept.append(name)
+    if remove:
+        dnf("remove", "--no-autoremove", *sorted(remove), must="Die Apps ließen sich nicht entfernen.")
+    write(UNUSED_FILE, json.dumps({"removed": sorted(remove | set(state["removed"])), "kept": sorted({*state["kept"], *kept})}))
+    return {"count": len(names) - len(kept), "kept": kept}
+
+
+def unused_back(_):
+    """Was DartDeck entfernt hat, wieder installieren."""
+    if need := missing(unused_state()["removed"]):
+        say("Paketlisten werden geladen")
+        dnf("install", *need, must="Die Pakete ließen sich nicht installieren. Prüfe die Internetverbindung.")
+    UNUSED_FILE.unlink(missing_ok=True)
     return {}
 
 
@@ -421,6 +562,68 @@ def touchscreens(text=None):
     return out
 
 
+def usb_touchscreens():
+    """Die Touchscreens, die per USB angeschlossen sind; andere fallen nach einem Stromausfall nicht aus."""
+    usb = set()
+    for d in Path("/sys/bus/usb/devices").glob("*"):
+        try:
+            usb.add(f"{(d / 'idVendor').read_text().strip()}:{(d / 'idProduct').read_text().strip()}".lower())
+        except OSError:
+            continue
+    return [x for x in touchscreens() if x in usb]
+
+
+def drm_connector(name):
+    """Anschluss aus GNOME ("HDMI-1") so, wie der Kernel ihn nennt ("HDMI-A-1"); "" = gibt es nicht."""
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,31}", name):
+        raise Problem("ungültiger Wert")
+    have = {re.sub(r"^card\d+-", "", c.name) for c in Path("/sys/class/drm").glob("card*-*")}
+    return next((x for x in (name, re.sub(r"^HDMI-(\d+)$", r"HDMI-A-\1", name), re.sub(r"^DVI-(\d+)$", r"DVI-D-\1", name))
+                 if x in have), "")
+
+
+def _touch_bios(off):
+    """USB-C-Buchsen bei ausgeschaltetem Rechner stromlos machen, wo das BIOS (HP) das zulaesst, oder zuruecknehmen."""
+    try:
+        old = json.loads(TOUCH_BIOS.read_text())
+    except (OSError, ValueError):
+        old = {}
+    for a in Path("/sys/class/firmware-attributes").glob("*/attributes/*USB Type-C Downstream Charging*"):
+        try:
+            now = (a / "current_value").read_text().strip()
+            want = "Disable" if off else old.get(a.name)
+            if want and want != now and want in [x.strip() for x in (a / "possible_values").read_text().split(";")]:
+                (a / "current_value").write_text(want)
+                old.setdefault(a.name, now)
+                log(f"BIOS {a.name}: {now} -> {want}")
+        except OSError as e:                   # zum Beispiel mit BIOS-Passwort: dann bleibt es, wie es ist
+            log(f"BIOS {a.name}: {e}")
+    if off and old:
+        write(TOUCH_BIOS, json.dumps(old))
+    elif not off:
+        TOUCH_BIOS.unlink(missing_ok=True)
+
+
+def touch_power(connector):
+    """Pruefung beim Start einrichten; connector = Anschluss des Touchscreens, None = Pruefung entfernen."""
+    if connector is None:
+        run("systemctl", "disable", TOUCH_UNIT.name)
+        for f in (TOUCH_UNIT, TOUCH_SCRIPT, TOUCH_MARK):
+            f.unlink(missing_ok=True)
+        run("systemctl", "daemon-reload")
+        _touch_bios(False)
+        return {}
+    port, found = drm_connector(connector), usb_touchscreens()
+    if not port or not found:
+        raise Problem("Es ist kein Touchscreen mit USB angeschlossen.")
+    write(TOUCH_SCRIPT, TOUCH_SCRIPT_TEXT.replace("@TOUCH@", found[0]).replace("@CONNECTOR@", port), 0o755)
+    write(TOUCH_UNIT, TOUCH_UNIT_TEXT)
+    run("systemctl", "daemon-reload")          # nur fuer die naechsten Starts, jetzt gleich koennte es den Rechner ausschalten
+    run("systemctl", "enable", TOUCH_UNIT.name, must="Der Start ließ sich nicht umstellen.")
+    _touch_bios(True)
+    return {}
+
+
 def monitors_text(raw):
     """monitors.xml eines Benutzers streng gelesen und neu geschrieben: Den Anmeldebildschirm liest ein anderer Benutzer."""
     if len(raw) > 100_000 or b"<!" in raw.replace(b"<!--", b""):
@@ -551,7 +754,9 @@ def extensions(wanted):
 
 COMMANDS = {"packages": packages, "language": language, "android": android, "dartbridge": dartbridge, "video": video,
             "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin,
-            "passwordless": passwordless, "extensions": extensions}
+            "passwordless": passwordless, "extensions": extensions, "dock": dock,
+            "unused": unused, "unused_back": unused_back,
+            "touch_power": touch_power}
 
 
 def main():

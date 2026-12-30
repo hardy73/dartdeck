@@ -5,9 +5,11 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
-from . import __version__, anzeige, core, scheibe, schritte, system, ui, updates, waydroid
+from . import __version__, anzeige, aufraeumen, core, extras, scheibe, schritte, system, touch, ui, updates, waydroid
 from .spielen import SIZES
 from .sprache import CODE, LANGUAGES, tr
+from .sys_helper import TOUCH_UNIT, unused_state, usb_touchscreens
+from .vorschau import Vorschau
 
 WIDE = 820                                 # ab dieser Breite steht die Liste der Bereiche links, sonst eine Auswahl oben
 
@@ -16,6 +18,9 @@ TEXT = {s.key: (s.title, s.text) for s in schritte.STEPS}
 # (Schalter, Titel, Text, liest den Zustand, stellt um); None = ueber den Root-Helfer
 SYSTEM = (("autostart", tr("DartDeck startet automatisch"), tr("Öffnet sich nach der Anmeldung von selbst."),
            system.autostart, system.set_autostart),
+          ("desktop", *TEXT["desktop"], system.desktop, system.set_desktop),
+          ("pinned", *TEXT["pinned"], system.pinned, system.set_pinned),
+          ("dock", *TEXT["dock"], system.dock, None),
           ("performance", *TEXT["performance"], system.performance, None),
           ("screen", *TEXT["screen"], system.screen, system.set_screen),
           ("network", *TEXT["network"], system.network, None),
@@ -30,9 +35,12 @@ class Einstellungen(ui.View):
     previewed = Signal(str, str)           # Vorschau: Design, Pfad
     language_step = Signal(str)            # Zwischenstand beim Umstellen der Sprache
     language_set = Signal(str, str, bool)  # Sprache, Hinweis oder Fehlertext, umgestellt?
-    system_set = Signal(str)               # "" oder Fehlertext
+    unused_step = Signal(str)              # Zwischenstand beim Entfernen von Apps
+    system_set = Signal(str, bool)         # Hinweis, True = Fehler
     screens_read = Signal(object, object)  # Bildschirme (anzeige.py), sonst: Touchscreen, Tastatur, Zuordnung
+    sizes_set = Signal(str)                # "" oder Hinweis
     screens_set = Signal(str)              # "" oder Fehlertext
+    slim_set = Signal(str)                 # "" oder Fehlertext
 
     def __init__(self, win):
         super().__init__(win, tr("Einstellungen"))
@@ -40,9 +48,11 @@ class Einstellungen(ui.View):
         self.board = win.state.board
         self.busy = False
         self.setting = False               # eine Systemeinstellung wird gerade geaendert
+        self.slimming = False              # Android wird gerade aufgeraeumt
         self.system_helper = waydroid.Helper("sys_helper.py")
         self.monitors, self.monitor, self.screens_busy = [], None, False
-        self.sizes, self.size_group, self.touch_state = None, None, {}
+        self.scales, self.sliders, self.touch_state = [], {}, {}
+        self.size_jobs, self.sizing = {}, False
         self.focused = None
         self.section_group, self.stack = QButtonGroup(self), QStackedWidget()
         side = self.side = QWidget()
@@ -53,10 +63,10 @@ class Einstellungen(ui.View):
         sections = ((tr("Sprache"), [[self._language]]),
                     (tr("Anzeige"), [[self._tiles], [self._windows]]),
                     (tr("Hintergrund"), [[self._designs], [self._background]]),
-                    (tr("Bildschirm und Touch"), [[self._screens], [self._keyboard]]),
+                    (tr("Bildschirm und Touch"), [[self._sizes], [self._screens, self._keyboard]]),
                     (tr("Board"), [[self._board]]),
                     (tr("Google und Apps"), [[self._account]]),
-                    (tr("System"), [[self._system], [self._machine]]),
+                    (tr("System"), [[self._system], [self._machine, self._unused, self._advanced]]),
                     (tr("Updates"), [[self._updates], [self._older]]),
                     (tr("Hilfe"), [[self._help], [self._leave]]))
         self.pick = ui.combo([(name, i) for i, (name, _) in enumerate(sections)], 0)
@@ -79,10 +89,13 @@ class Einstellungen(ui.View):
         self.previewed.connect(self.designs.show_picture)
         self.diagnosed.connect(self.on_diagnosed)
         self.system_read.connect(self.on_system)
+        self.slim_set.connect(self.on_slim_set)
+        self.unused_step.connect(self.unused_text.setText)
         self.system_set.connect(self.on_system_set)
         self.language_step.connect(lambda text: self.language_text.setText(text + " …"))
         self.language_set.connect(self.on_language_set)
         self.screens_read.connect(self.on_screens)
+        self.sizes_set.connect(self.on_sizes_set)
         self.screens_set.connect(self.on_screens_set)
         self.screens_timer = QTimer(self, singleShot=True, interval=700)      # GNOME meldet jede Aenderung mehrfach
         self.screens_timer.timeout.connect(self.read_screens)
@@ -163,34 +176,76 @@ class Einstellungen(ui.View):
         self.wall_row.layout().setContentsMargins(0, 6, 0, 0)
         lay.addWidget(self.wall_row)
 
+    def _sizes(self, lay):
+        lay.addWidget(ui.label(tr("Größen"), "heading"))
+        self.which = ui.combo([], None)
+        self.which.activated.connect(self.pick_monitor)
+        self.which.hide()
+        lay.addWidget(self.which)
+        self.preview = Vorschau()
+        lay.addWidget(self.preview)
+        lay.addWidget(ui.label(tr("Die Vorschau zeigt alles so groß, wie es wird. Umgestellt wird beim Loslassen."), "muted",
+                               wrap=True))
+        self._slider(lay, "scale", tr("Alles auf dem Bildschirm"), 0, 1, 1)
+        self._slider(lay, "text", tr("Schrift"), *touch.RANGES["text"])
+        self._slider(lay, "bar", tr("Obere Leiste"), *touch.RANGES["bar"])
+        self._slider(lay, "buttons", tr("Knöpfe an Fenstern"), *touch.RANGES["buttons"])
+        lay.addWidget(ui.label(tr("Offene Programme übernehmen die Knöpfe erst, wenn du sie neu öffnest. DartDeck selbst ändert "
+                               "sich nur mit „Alles auf dem Bildschirm“."), "muted", wrap=True))
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addWidget(ui.button(tr("Normal"), lambda: self.set_sizes(dict.fromkeys(touch.FINGER, 100))), 1)
+        row.addWidget(ui.button(tr("Für Touchscreen"), lambda: self.set_sizes(touch.FINGER)), 1)
+        lay.addLayout(row)
+
+    def _slider(self, lay, key, title, least, most, step=5):
+        box = QWidget()
+        col = QVBoxLayout(box)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(0)
+        head = QHBoxLayout()
+        head.addWidget(ui.label(title), 1)
+        value = ui.label("100 %")
+        head.addWidget(value)
+        col.addLayout(head)
+        slider = ui.Slider(title)
+        slider.setRange(least, most)
+        slider.setSingleStep(step)
+        slider.setPageStep(step)
+        slider.valueChanged.connect(lambda v: self.show_size(key, v))
+        slider.chosen.connect(lambda v: self.set_size(key, v))
+        col.addWidget(slider)
+        lay.addWidget(box)
+        self.sliders[key] = slider, value, box
+
     def _keyboard(self, lay):
-        lay.addWidget(ui.label(tr("Tastatur"), "heading"))
+        lay.addWidget(ui.label(tr("Bedienung mit dem Finger"), "heading", wrap=True))
         self.keyboard_row = ui.SwitchRow(*TEXT["keyboard"], self.set_keyboard)
-        self.keyboard_row.layout().setContentsMargins(0, 0, 0, 0)
-        self.keyboard_row.set(False, False)
-        lay.addWidget(self.keyboard_row)
+        self.extra_row = ui.SwitchRow(tr("Minimieren und Maximieren"), tr("Zwei weitere Knöpfe an Fenstern, neben dem Schließen."),
+                                      lambda on: self.screens_job(lambda: touch.set_extra(on)))
+        self.power_row = ui.SwitchRow(tr("Touch nach Stromausfall"), tr("Manche Touchscreens reagieren nach einem Stromausfall "
+                                      "nicht mehr. Fehlt er beim Start, schaltet sich der Rechner einmal aus und nach 30 Sekunden "
+                                      "wieder ein."), self.set_touch_power)
+        for row in (self.keyboard_row, self.extra_row, self.power_row):
+            row.layout().setContentsMargins(0, 0, 0, 0)
+            row.set(False, False)
+            lay.addWidget(row)
+        self.power_row.hide()
 
     def _screens(self, lay):
-        lay.addWidget(ui.label(tr("Bildschirm"), "heading"))
+        self.screen_name = ui.label(tr("Bildschirm"), "heading", wrap=True)
+        lay.addWidget(self.screen_name)
         self.no_screens = ui.label(tr("Größe und Drehung stellst du hier nur unter GNOME ein."), "muted", wrap=True)
         lay.addWidget(self.no_screens)
         self.screens_box = QWidget()
         box = QVBoxLayout(self.screens_box)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(12)
-        self.which = ui.combo([], None)
-        self.which.activated.connect(self.pick_monitor)
-        box.addWidget(self.which)
-        box.addWidget(ui.label(tr("Größe von allem auf dem Bildschirm"), wrap=True))
-        self.size_row = QHBoxLayout()
-        self.size_row.setSpacing(12)
-        box.addLayout(self.size_row)
-        box.addSpacing(6)
         box.addWidget(ui.label(tr("Bild drehen")))
         self.turns = self._switch(box, TURNS, lambda: self.monitor and self.monitor["turn"],
                                   lambda turn: self.change_screen(turn=turn), 2)
-        box.addWidget(ui.label(tr("Nach jeder Änderung fragt Fedora, ob sie bleiben soll. Ohne Antwort ist nach 20 "
-                               "Sekunden alles wie vorher."), "muted", wrap=True))
+        box.addWidget(ui.label(tr("Drehst du das Bild oder änderst „Alles auf dem Bildschirm“, fragt Fedora, ob es so bleiben "
+                               "soll. Ohne Antwort ist nach 20 Sekunden alles wie vorher."), "muted", wrap=True))
         self.b_touch = ui.button(tr("Touchscreen gehört zu diesem Bildschirm"), self.set_touch_monitor)
         self.b_touch.setCheckable(True)
         box.addWidget(self.b_touch)
@@ -277,9 +332,39 @@ class Einstellungen(ui.View):
         lay.addWidget(self.b_setup)
         row = QHBoxLayout()
         row.setSpacing(12)
-        row.addWidget(ui.button(tr("Neu starten"), lambda: self.power("reboot")), 1)
-        row.addWidget(ui.button(tr("Ausschalten"), lambda: self.power("poweroff"), "danger"), 1)
+        self.b_reboot = ui.button(tr("Neu starten"), lambda: self.power("reboot"))
+        self.b_off = ui.button(tr("Ausschalten"), lambda: self.power("poweroff"), "danger")
+        row.addWidget(self.b_reboot, 1)
+        row.addWidget(self.b_off, 1)
         lay.addLayout(row)
+
+    def _unused(self, lay):
+        lay.addWidget(ui.label(tr("Unbenutzte Apps"), "heading", wrap=True))
+        self.unused_text = ui.label("", "muted", wrap=True)
+        lay.addWidget(self.unused_text)
+        self.b_unused = ui.button(tr("Apps auswählen"), self.pick_unused)
+        self.b_unused_back = ui.button(tr("Wieder installieren"), lambda: self.change_unused("unused_back", None))
+        lay.addWidget(self.b_unused)
+        lay.addWidget(self.b_unused_back)
+        self.show_unused([], False)
+
+    def _advanced(self, lay):
+        """Fuer Android, das Waydroid ausfuehrt."""
+        lay.addWidget(ui.label(tr("Erweiterte Einstellungen"), "heading", wrap=True))
+        self.slim_row = ui.SwitchRow(tr("Android aufräumen"), tr("Schaltet Apps ab, die beim Dartspielen nur Speicher "
+                                     "brauchen, etwa Browser, Kalender und Kamera. Android wird dunkel."), self.set_slim)
+        self.slim_row.layout().setContentsMargins(0, 0, 0, 0)
+        self.slim_row.set(bool(self.cfg.android_slim))
+        lay.addWidget(self.slim_row)
+        self.slim_text = ui.label("", "muted", wrap=True)
+        self.slim_text.hide()
+        lay.addWidget(self.slim_text)
+        self.b_android = ui.button(tr("Android-Einstellungen"), lambda: self.win.open_tool("settings"))
+        lay.addWidget(self.b_android)
+        lay.addWidget(ui.label(tr("Der Aurora Store lädt Android-Apps ohne Google-Konto. Fehlt er, installiert DartDeck ihn. "
+                                  "Manche Dart-Apps laufen nur aus dem Google Play Store."), "muted", wrap=True))
+        self.b_aurora = ui.button(tr("Aurora Store öffnen"), lambda: self.win.open_tool("aurora"))
+        lay.addWidget(self.b_aurora)
 
     def _updates(self, lay):
         lay.addWidget(ui.label(tr("Updates"), "heading"))
@@ -370,7 +455,9 @@ class Einstellungen(ui.View):
             self.busy = state.busy
             self.b_update.setEnabled(core.INSTALLED and not self.busy and not self.update_asked)
         self.b_account.setEnabled(not state.busy)
-        self.b_setup.setEnabled(not state.busy)
+        self.b_setup.setEnabled(not state.busy and not self.setting)
+        for b in (self.b_android, self.b_aurora, self.slim_row.b):
+            b.setEnabled(not state.busy and not self.slimming)
         self.android_state.setText(state.android_text)
         self.refresh()
 
@@ -520,7 +607,8 @@ class Einstellungen(ui.View):
             except core.AppError:
                 monitors = []              # kein GNOME: Karte zeigt nur die Tastatur
             state = {"touch": bool(system.touchscreens()), "keyboard": system.keyboard(),
-                     "assigned": system.touch_monitor(), "autologin": system.autologin()}
+                     "assigned": system.touch_monitor(), "autologin": system.autologin(), "sizes": touch.read(),
+                     "power": TOUCH_UNIT.exists(), "usb": bool(usb_touchscreens())}
             try:
                 self.screens_read.emit(monitors, state)
             except RuntimeError:           # Fenster inzwischen geschlossen
@@ -531,6 +619,12 @@ class Einstellungen(ui.View):
         if self.screens_busy:
             return
         self.keyboard_row.set(state["keyboard"])
+        self.extra_row.set(state["sizes"]["extra"])
+        self.power_row.set(state["power"])
+        self.power_row.setVisible(state["power"] or state["usb"])
+        self.preview.show_sizes(extra=state["sizes"]["extra"])
+        for key in touch.RANGES:
+            self.put_slider(key, state["sizes"][key])
         chosen = self.monitor and self.monitor["connector"]
         self.monitors, self.touch_state = monitors, state
         self.monitor = next((m for m in monitors if m["connector"] == chosen),
@@ -548,31 +642,103 @@ class Einstellungen(ui.View):
     def show_monitor(self):
         m = self.monitor
         self.screens_box.setVisible(m is not None)
+        self.sliders["scale"][2].setVisible(m is not None and len(anzeige.groessen(m)) > 1)
         self.no_screens.setVisible(m is None)
         if m is None:
             return
         several = len(self.monitors) > 1
         self.which.setCurrentIndex(self.monitors.index(m))
         self.which.setVisible(several)
-        sizes = anzeige.stufen(m)
-        if self.sizes != sizes:                # andere Bildschirme koennen andere Groessen
-            self.sizes, self.focused = sizes, None
-            while item := self.size_row.takeAt(0):
-                item.widget().deleteLater()
-            self.size_group = QButtonGroup(self)
-            for i, (name, scale) in enumerate(sizes):
-                b = ui.button(name, lambda s=scale: self.change_screen(scale=s))
-                b.setCheckable(True)
-                self.size_group.addButton(b, i)
-                self.size_row.addWidget(b, 1)
-        self._check(self.size_group, next((i for i, (_, s) in enumerate(sizes) if abs(s - m["scale"]) < .01), -1))
+        self.screen_name.setText(tr("Bildschirm: {name}", name=self.which.currentText()) if several else tr("Bildschirm"))
+        scales = anzeige.groessen(m)
+        if scales != self.scales:              # andere Bildschirme koennen andere Groessen
+            self.scales = scales
+            slider = self.sliders["scale"][0]
+            slider.blockSignals(True)
+            slider.setRange(0, len(scales) - 1)
+            slider.blockSignals(False)
+        self.put_slider("scale", min(range(len(scales)), key=lambda i: abs(scales[i] - m["scale"])))
         self._check(self.turns, next((i for i, (_, t) in enumerate(TURNS) if t == m["turn"]), -1))
         self.b_touch.setVisible(several and self.touch_state["touch"])
         self.b_touch.setChecked(self.touch_state["assigned"] == [*m["id"], m["connector"]])
         self.b_login.setVisible(not self.touch_state["autologin"])
-        for w in (self.which, self.b_touch, self.b_login, *self.size_group.buttons(), *self.turns.buttons()):
+        for w in (self.which, self.b_touch, self.b_login, *self.turns.buttons()):
             w.setEnabled(True)
         self.release_focus()
+
+    # Groessen: beim Ziehen aendert sich nur die Vorschau
+    def put_slider(self, key, value):
+        """Zeigt, was wirklich gilt, ausser der Benutzer stellt gerade etwas ein."""
+        slider = self.sliders[key][0]
+        slider.setEnabled(True)
+        if not slider.busy() and key not in self.size_jobs and not self.sizing:
+            slider.setValue(value)
+            self.show_size(key, value)
+
+    def show_size(self, key, value):
+        if key == "scale":
+            if not self.scales:
+                return
+            value = self.scales[value]
+            self.preview.show_sizes(scale=value)
+            value = round(value * 100)
+        else:
+            self.preview.show_sizes(**{key: value})
+        self.sliders[key][1].setText(f"{value} %")
+
+    def set_size(self, key, value):
+        if key == "scale":
+            return self.change_screen(scale=self.scales[value])
+        self.size_jobs[key] = value
+        self.work_sizes()
+
+    def set_sizes(self, sizes):
+        for key, value in sizes.items():
+            self.sliders[key][0].setValue(value)
+            self.size_jobs[key] = value
+        self.work_sizes()
+
+    def work_sizes(self):
+        """Eine nach der anderen im Hintergrund; was inzwischen dazukommt, folgt danach."""
+        if self.sizing or not self.size_jobs:
+            return
+        self.sizing, jobs = True, self.size_jobs
+        self.size_jobs = {}
+        write = {"text": touch.set_text, "bar": touch.set_bar, "buttons": touch.set_buttons}
+
+        def run():
+            notes = []
+            for key, value in jobs.items():
+                try:
+                    notes.append(write[key](value) or "")
+                except (core.AppError, OSError) as e:
+                    notes.append(f"⚠  {e}")
+            try:
+                self.sizes_set.emit("\n\n".join(x for x in notes if x))
+            except RuntimeError:           # Fenster inzwischen geschlossen
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_sizes_set(self, text):
+        self.sizing = False
+        if self.size_jobs:
+            return self.work_sizes()
+        self.read_screens()                # zeigt, was wirklich gilt
+        if text:
+            ui.tell(self.win, tr("Bildschirm und Touch"), text)
+
+    def set_touch_power(self, on):
+        port = (self.touch_state["assigned"] or [""])[-1] or (self.monitors[0]["connector"] if len(self.monitors) == 1 else "")
+        if on and not port:
+            self.power_row.set(False)
+            return ui.tell(self.win, tr("Touch nach Stromausfall"), tr("Ordne den Touchscreen zuerst einem Bildschirm zu."))
+        if on and not ui.ask(self, tr("Touch nach Stromausfall"), tr("Darf sich der Rechner beim Start selbst aus- und wieder "
+                             "einschalten?"), tr("Das passiert nur, wenn der Bildschirm da ist, der Touchscreen aber fehlt, und "
+                             "höchstens einmal hintereinander. Bei Rechnern von HP schaltet DartDeck dafür außerdem im BIOS das "
+                             "Laden über USB-C bei ausgeschaltetem Rechner ab. Schaltest du das hier wieder aus, stellt "
+                             "DartDeck es zurück."), tr("Einschalten")):
+            return self.power_row.set(False)
+        self.screens_job(lambda: self.system_helper.ask("touch_power", port if on else None))
 
     @staticmethod
     def _check(group, index):
@@ -596,7 +762,7 @@ class Einstellungen(ui.View):
     def set_keyboard(self, on):
         def job():
             system.set_keyboard(on)
-            if on and system.keyboard_waits():
+            if on and system.waits(system.KEYBOARD):
                 return tr("Die Tastatur ist eingeschaltet.\n\nVollständig arbeitet sie nach dem nächsten Neustart.")
             return ""
         self.screens_job(job)
@@ -615,8 +781,8 @@ class Einstellungen(ui.View):
         """job laeuft im Hintergrund; gibt er Text zurueck, wird er angezeigt."""
         self.screens_busy = True
         self.hold_focus()
-        for w in (self.keyboard_row.b, self.which, self.b_touch, self.b_login, *self.turns.buttons(),
-                  *(self.size_group.buttons() if self.size_group else [])):
+        for w in (self.keyboard_row.b, self.extra_row.b, self.power_row.b, self.which, self.b_touch, self.b_login,
+                  *self.turns.buttons(), self.sliders["scale"][0]):
             w.setEnabled(False)
 
         def run():
@@ -643,6 +809,7 @@ class Einstellungen(ui.View):
     def read_system(self):
         def ask():
             state = {key: read() for key, _, _, read, _ in SYSTEM}
+            state["unused"] = system.unused(), bool(unused_state()["removed"])
             try:
                 self.system_read.emit(state)
             except RuntimeError:           # Fenster inzwischen geschlossen
@@ -652,6 +819,7 @@ class Einstellungen(ui.View):
 
     def on_system(self, state):
         if not self.setting:
+            self.show_unused(*state.pop("unused"))
             for key, on in state.items():
                 self.system_rows[key].set(on)
             self.release_focus()
@@ -669,27 +837,100 @@ class Einstellungen(ui.View):
         write = next(w for k, _, _, _, w in SYSTEM if k == key)
 
         def run():
+            text, bad = "", False
             try:
-                if write:
+                if key == "dock":
+                    text = system.set_dock(on, self.system_helper)
+                elif write:
                     write(on)
                 else:
                     self.system_helper.ask(key, on)
-                problem = ""
             except (core.AppError, OSError) as e:
-                problem = str(e)
+                text, bad = str(e), True
             try:
-                self.system_set.emit(problem)
+                self.system_set.emit(text, bad)
             except RuntimeError:           # Fenster inzwischen geschlossen
                 pass
         threading.Thread(target=run, daemon=True).start()
 
-    def on_system_set(self, problem):
+    def set_slim(self, on):
+        self.slimming = True
+        self.hold_focus()
+        for b in (self.b_android, self.b_aurora, self.slim_row.b):
+            b.setEnabled(False)
+        self.slim_text.setText(tr("Android wird umgestellt. Das kann eine Minute dauern …"))
+        self.slim_text.show()
+        self.win.android_size()            # setzt die Schriftgroesse, falls Android erst startet
+
+        def run():
+            problem = ""
+            try:
+                extras.set_slim(self.cfg, self.win.android, on)
+            except (core.AppError, OSError) as e:
+                problem = str(e)
+            try:
+                self.slim_set.emit(problem)
+            except RuntimeError:           # Fenster inzwischen geschlossen
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_slim_set(self, problem):
+        self.slimming = False
+        self.slim_text.hide()
+        self.slim_row.set(bool(self.cfg.android_slim))
+        for b in (self.b_android, self.b_aurora, self.slim_row.b):
+            b.setEnabled(not self.busy)
+        self.release_focus()
+        if problem:
+            ui.tell(self.win, tr("Android aufräumen"), problem, True)
+
+    def show_unused(self, have, gone):
+        self.unused = have
+        self.unused_text.setText(
+            tr("Vorinstallierte Programme wie LibreOffice, Karten und Kalender braucht ein Dartrechner nicht. Hier kannst du "
+               "sie entfernen.") if have else tr("Hier gibt es nichts mehr zu entfernen."))
+        self.b_unused.setVisible(bool(have))
+        self.b_unused_back.setVisible(gone)
+        for b in (self.b_unused, self.b_unused_back, self.b_reboot, self.b_off):
+            b.setEnabled(True)
+
+    def pick_unused(self):
+        window = aufraeumen.Aufraeumen(self, self.unused)
+        if window.exec():
+            self.change_unused("unused", sorted(window.chosen))
+
+    def change_unused(self, cmd, names):
+        """Entfernen oder zurueckholen; der Text zeigt solange, wie weit es ist."""
+        self.setting = True
+        self.hold_focus()
+        for b in (self.b_unused, self.b_unused_back, self.b_setup, self.b_reboot, self.b_off,
+                  *(row.b for row in self.system_rows.values())):
+            b.setEnabled(False)
+
+        def run():
+            try:
+                answer = self.system_helper.ask(cmd, names, self.unused_step.emit)
+                text, bad = tr("Die Apps sind wieder da.") if cmd == "unused_back" else tr("Die Apps sind entfernt."), False
+                if answer.get("kept"):
+                    text = tr("Diese Apps bleiben, weil ein anderes Programm sie braucht: {names}",
+                              names=", ".join(aufraeumen.NAMES[x] for x in answer["kept"]))
+            except (core.AppError, OSError) as e:
+                text, bad = str(e), True
+            except RuntimeError:           # Fenster inzwischen geschlossen
+                return
+            try:
+                self.system_set.emit(text, bad)
+            except RuntimeError:
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_system_set(self, text, bad):
         self.setting = False
         if not self.isVisible():
             self.system_helper.close()
         self.read_system()                 # zeigt, was wirklich gilt
-        if problem:
-            ui.tell(self.win, tr("System"), problem, True)
+        if text:
+            ui.tell(self.win, tr("System"), text, bad)
 
     def hideEvent(self, e):
         """Der Root-Helfer laeuft nur, solange man die Schalter sieht."""

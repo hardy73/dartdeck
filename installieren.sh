@@ -75,7 +75,7 @@ quelle_pruefen() {
     local f
     for f in app/dartdeck/{main.py,core.py,upd_helper.py,fenster.qml,sprachen/en.json} app/THIRD_PARTY.txt LICENSE \
              system/{dartdeck,dartdeck.desktop,dartdeck.svg,de.dartdeck.policy,umgebung.py,pakete.txt} \
-             system/{start,tastatur}@dartdeck/{metadata.json,extension.js} android/{dartdeck_waydroid.cil,hwcomposer-korrektur.py} \
+             system/{start,tastatur,touch}@dartdeck/{metadata.json,extension.js} android/{dartdeck_waydroid.cil,hwcomposer-korrektur.py} \
              android/overlay/$RC/dartdeck-video.rc; do
         [ -s "$f" ] || fehler "$(t "In der Arbeitskopie fehlt $f." "$f is missing from the package.")"
     done
@@ -243,11 +243,11 @@ system_eintraege() {
     dateien android | while IFS= read -r -d '' f; do
         sudo install -D -m644 "android/$f" "$NEU/android/$f" </dev/null
     done
-    for f in {start,tastatur}@dartdeck/{metadata.json,extension.js}; do
+    for f in {start,tastatur,touch}@dartdeck/{metadata.json,extension.js}; do
         sudo install -D -m644 "system/$f" "$ERWEITERUNGEN/$f"
     done
     sudo install -D -m644 system/de.dartdeck.policy "$RECHTE/de.dartdeck.policy"
-    sudo restorecon -R "$NEU/bin" "$NEU/android" "$ERWEITERUNGEN"/{start,tastatur}@dartdeck "$RECHTE/de.dartdeck.policy"
+    sudo restorecon -R "$NEU/bin" "$NEU/android" "$ERWEITERUNGEN"/{start,tastatur,touch}@dartdeck "$RECHTE/de.dartdeck.policy"
     sudo install -D -m644 system/dartdeck.svg "$SYMBOL/dartdeck.svg"
     sudo install -D -m644 system/dartdeck.desktop "$MENUE/dartdeck.desktop"
     sudo restorecon "$BIN/dartdeck" "$SYMBOL/dartdeck.svg" "$MENUE/dartdeck.desktop"

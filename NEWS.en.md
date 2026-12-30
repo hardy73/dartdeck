@@ -1,5 +1,16 @@
 # What's new in DartDeck
 
+## 4.5.0
+- DartDeck is now in the dock, and the dock is always visible on the desktop.
+- After you sign in, the desktop appears right away, without the activities overview.
+- Unused apps such as LibreOffice, Maps and Calendar can be removed and brought back. With “Only for darts”, the setup does this.
+- If you already have DartDeck, you will find everything under Settings → System.
+- Screen and touch: make the screen, text, top bar and window buttons larger with sliders and a live preview.
+- Windows can get buttons to minimize and maximize.
+- If a touchscreen stops responding after a power cut, the computer can fix this by itself when it starts.
+- Advanced settings under System: clean up Android, Android settings and Aurora Store.
+- Fixed: screen size and rotation had been missing from the settings since 4.3.0.
+
 ## 4.4.0
 - New in the sidebar: a guide to DartDeck, in English and German, with search and available offline.
 

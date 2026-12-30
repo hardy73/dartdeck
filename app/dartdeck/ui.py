@@ -2,10 +2,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListView, QPushButton, QScrollArea,
-                               QScroller, QSizePolicy, QToolButton, QVBoxLayout, QWidget)
+                               QScroller, QSizePolicy, QSlider, QToolButton, QVBoxLayout, QWidget)
 
 from . import core, waydroid
 from .sprache import tr
@@ -179,6 +179,81 @@ class SwitchRow(QFrame):
         self.b.setEnabled(enabled)
 
 
+class Slider(QSlider):
+    """Schieberegler fuer den Finger. chosen(Wert) kommt erst beim Loslassen, valueChanged schon beim Ziehen."""
+    chosen = Signal(int)
+    KNOB = 38
+
+    def __init__(self, name):
+        super().__init__(Qt.Horizontal)
+        self.setAccessibleName(name)
+        self.setFixedHeight(TOUCH - 8)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.keys = QTimer(self, singleShot=True, interval=600)      # Pfeiltasten: erst, wenn man fertig ist
+        self.keys.timeout.connect(lambda: self.chosen.emit(self.value()))
+        self.held = False
+
+    def _at(self, x):
+        room = max(1, self.width() - self.KNOB)
+        part = min(1, max(0, (x - self.KNOB / 2) / room))
+        step = self.singleStep()
+        self.setValue(self.minimum() + round(part * (self.maximum() - self.minimum()) / step) * step)
+
+    def mousePressEvent(self, e):
+        self.held = True
+        self.keys.stop()
+        self._at(e.position().x())
+
+    def mouseMoveEvent(self, e):
+        if self.held:
+            self._at(e.position().x())
+
+    def mouseReleaseEvent(self, e):
+        if self.held:
+            self.held = False
+            self.chosen.emit(self.value())
+
+    def wheelEvent(self, e):                   # beim Blaettern soll sich nichts verstellen
+        e.ignore()
+
+    def keyPressEvent(self, e):
+        old = self.value()
+        super().keyPressEvent(e)
+        if self.value() != old:
+            self.keys.start()
+
+    def busy(self):
+        """Der Benutzer ist gerade dabei, ihn zu verstellen."""
+        return self.held or self.keys.isActive()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        on, r, y = self.isEnabled(), self.KNOB / 2, self.height() / 2
+        part = (self.value() - self.minimum()) / max(1, self.maximum() - self.minimum())
+        x = r + part * (self.width() - 2 * r)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#364252"))
+        p.drawRoundedRect(QRectF(r / 2, y - 5, self.width() - r, 10), 5, 5)
+        p.setBrush(QColor(GREEN if on else "#3a5a4b"))
+        p.drawRoundedRect(QRectF(r / 2, y - 5, x - r / 2, 10), 5, 5)
+        p.setBrush(QColor("#e8edf3" if on else "#66727f"))
+        if self.hasFocus():
+            p.setPen(QPen(QColor(GREEN), 4))
+        p.drawEllipse(QPointF(x, y), r - 3, r - 3)
+
+
+class _SliderGuard(QObject):
+    """Auf einem Schieberegler zieht der Finger diesen und blaettert nicht."""
+    def eventFilter(self, viewport, e):
+        if e.type() == QEvent.Type.ScrollPrepare:
+            w = viewport.childAt(e.startPos().toPoint())
+            if isinstance(w, Slider) and w.isEnabled():
+                e.ignore()
+                return True
+        return False
+
+
 class Columns(QWidget):
     """Karten in bis zu so vielen Spalten wie Listen; reicht die Breite nicht, untereinander.
     columns [[build(Layout der Karte), …], …]; Karten werden nie breiter, als sich gut lesen laesst."""
@@ -324,6 +399,8 @@ def scroll_area(widget):
     area = QScrollArea(widgetResizable=True)
     area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     area.setWidget(widget)
+    area.guard = _SliderGuard(area)
+    area.viewport().installEventFilter(area.guard)
     QScroller.grabGesture(area.viewport(), QScroller.LeftMouseButtonGesture)
     return area
 

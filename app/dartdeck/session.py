@@ -35,10 +35,12 @@ class Session(QObject):
     installed = Signal(object)             # core.App
     synced = Signal(object)                # {Paketname: Name} in Android
 
-    def __init__(self, cfg, android, source=None, app=None, expect=""):
+    def __init__(self, cfg, android, source=None, app=None, expect="", tool=False, missing=None):
         super().__init__()
         self.cfg, self.android, self.source, self.app = cfg, android, source, app
         self.expect = expect               # Paketname, den die geladene Datei haben muss
+        self.tool = tool                   # Hilfsprogramm statt Dart-App: kein Board, keine Kachel
+        self.missing = missing             # liefert den Link, falls die App in Android fehlt
         self.stop_event = threading.Event()
         self.answer = queue.Queue()
         self.picture = threading.Event()   # setzt das Hauptfenster, sobald Android ein Bild liefert
@@ -87,6 +89,10 @@ class Session(QObject):
                                         package.detected, source=link, version=package.version)
                 self.check()
                 self._start_android()
+                if self.missing and self.app.package not in self.android.apps():
+                    self.progress.emit(tr("Lade App herunter"), -1)
+                    self.source, self.expect = self.missing(), self.app.package
+                    package, _ = self._load(tmp)
                 if package:
                     self._install(package)
             boots = self._boots_again()        # vor dem Oeffnen: gerade dabei stuerzt Android am ehesten ab
@@ -200,11 +206,15 @@ class Session(QObject):
         try:
             answer = helper.ask("install", {"package": package.package, "apks": [str(f) for f in package.apks],
                                             "obbs": [str(f) for f in package.obbs]})
+            if self.tool and answer["done"]:
+                helper.ask("store_rights")
         finally:
             helper.close()
         if not answer["done"]:
             reason = re.search(r"INSTALL_[A-Z_]+", answer["out"])
             raise AppError(REASONS.get(reason[0] if reason else "", tr("Installation fehlgeschlagen:\n") + answer["out"]))
+        if self.tool:
+            return
         if package.icon:
             icons = core.DATA / "icons"
             icons.mkdir(exist_ok=True)
@@ -229,7 +239,7 @@ class Session(QObject):
 
     def _connect_board(self):
         """DartBridge meldet sein Board im simulierten Funkraum von Waydroid an."""
-        if self.cfg.bt_mode == "off":
+        if self.tool or self.cfg.bt_mode == "off":
             return
         self.progress.emit(tr("Verbinde DartBridge mit Android"), -1)
         state = core.dartbridge(self.cfg, timeout=3)

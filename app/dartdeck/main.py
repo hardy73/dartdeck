@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, core, finder, scheibe, schritte, sprache, system, updates, waydroid
+from . import __version__, autodarts, core, extras, finder, scheibe, schritte, sprache, system, updates, waydroid
 from .core import AppError
 from .sprache import tr
 
@@ -529,7 +529,12 @@ def build_window(cfg):
                 self.rebuild()
 
         # -------------------------------------------------------- Sitzung
-        def run(self, source=None, app=None, expect=""):
+        def open_tool(self, name):
+            """Hilfsprogramm in Android oeffnen, siehe extras.py."""
+            app, missing = extras.tool(name)
+            self.run(app=app, tool=True, missing=missing)
+
+        def run(self, source=None, app=None, expect="", tool=False, missing=None):
             if self.busy():
                 return
             self.error = ""
@@ -537,7 +542,7 @@ def build_window(cfg):
                 orientation = app.detected if app.orientation == "auto" else app.orientation
             else:
                 orientation = "landscape"
-            s, p = Session(cfg, self.android, source, app, expect), self.player
+            s, p = Session(cfg, self.android, source, app, expect, tool, missing), self.player
             self.session = s
             s.progress.connect(p.set_progress)
             s.ready.connect(p.set_ready)
@@ -600,10 +605,12 @@ def build_window(cfg):
 
         def on_finished(self):
             self.picture.stop()
-            self.session = None
+            tool, self.session = self.session.tool, None
             self.hide_player()
             if self.quit_after:
                 return self.close()
+            if tool:                       # dort kann man Apps installiert oder entfernt haben
+                self.sync()
             if self.error:
                 ui.tell(self, "DartDeck", self.error, True)
 

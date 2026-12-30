@@ -9,11 +9,12 @@ nimmt sie ohne Antwort nach 20 Sekunden zurueck.
 import json
 import subprocess
 import sys
-from .sprache import tr
+
+if __package__:                                # allein, mit dem Python von Fedora, gibt es das Paket nicht
+    from .sprache import tr
 
 ZIEL = ("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig")
 DREHUNGEN = (0, 1, 2, 3)                       # Vierteldrehungen nach links, wie bei Wayland
-STUFEN = ((tr("Normal"), 1.0), (tr("Groß"), 1.25), (tr("Sehr groß"), 1.6))
 
 
 # ---------------------------------------------------------------- Teil mit gi (eigenes Programm)
@@ -59,7 +60,7 @@ def _setzen(want):
     for m in have:
         w = wish.get(m["connector"], m)
         if w["turn"] not in DREHUNGEN and w["turn"] != m["turn"] or min(abs(w["scale"] - s) for s in m["scales"]) > .01:
-            raise ValueError(tr("Das kann der Bildschirm nicht."))
+            raise ValueError("Das kann der Bildschirm nicht.")
         new[m["connector"]] = {**m, "turn": w["turn"], "scale": min(m["scales"], key=lambda s, w=w: abs(s - w["scale"]))}
     config = []
     for x, y, _, _, primary, members, _ in logical:
@@ -99,18 +100,10 @@ def setzen(monitors):
     return _rufen("setzen", data={"monitors": monitors})
 
 
-def stufen(monitor):
-    """[(Name, Skalierung)] mit den Groessen, die dieser Bildschirm wirklich kann, ohne doppelte.
-
-    "Normal" haengt nur an der Aufloesung: Was GNOME empfiehlt, aendert sich mit der eingestellten Groesse."""
+def groessen(monitor):
+    """Skalierungen, mit denen noch genug auf den Bildschirm passt, und immer die eingestellte."""
     short = min(monitor["width"], monitor["height"])
-    normal = min((s for s in monitor["scales"] if short / s <= 1440), default=max(monitor["scales"]))
-    out = []
-    for name, factor in STUFEN:
-        best = min(monitor["scales"], key=lambda s, f=factor: abs(s - normal * f))
-        if all(abs(best - s) > .01 for _, s in out):
-            out.append((name, best))
-    return out
+    return sorted(s for s in monitor["scales"] if short / s >= 540 or abs(s - monitor["scale"]) < .01)
 
 
 if __name__ == "__main__":

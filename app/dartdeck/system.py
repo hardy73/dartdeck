@@ -8,14 +8,17 @@ import time
 from pathlib import Path
 
 from .core import AppError
-from .sys_helper import CONF, GDM, GPU_RULE, touchscreens, video_swaps
+from .sys_helper import CONF, DOCK_PACKAGE, GDM, GPU_RULE, UNUSED, touchscreens, unused_state, video_swaps
 from .sprache import LANGUAGES, tr
 
 AUTOSTART = Path.home() / ".config/autostart/dartdeck.desktop"
 LAUNCHER = "/usr/local/bin/dartdeck"
-EXTENSION = "start@dartdeck"                   # nach der Anmeldung keine Aktivitaeten-Uebersicht vor DartDeck
+DESKTOP = "start@dartdeck"                     # nach der Anmeldung keine Aktivitaeten-Uebersicht
+DOCK = "dash-to-dock@micxgx.gmail.com"         # aus den Paketquellen von Fedora
 KEYBOARD = "tastatur@dartdeck"                 # Bildschirmtastatur auch in Chromium
+FAVORITE = "dartdeck.desktop"
 SESSION, POWER, SHELL = ("org.gnome.desktop.session", "org.gnome.settings-daemon.plugins.power", "org.gnome.shell")
+DOCK_SCHEMA = "org.gnome.shell.extensions.dash-to-dock"
 A11Y, TOUCH = "org.gnome.desktop.a11y.applications", "org.gnome.desktop.peripherals.touchscreen"
 
 
@@ -102,6 +105,28 @@ def keyboard():
     return _run("gsettings", "get", A11Y, "screen-keyboard-enabled")[1] == "true" and KEYBOARD in (_extensions() or [])
 
 
+def unused():
+    """Vorinstallierte Apps, die sich entfernen lassen und noch da sind."""
+    have = _run("rpm", "-q", "--qf", "%{NAME}\n", *UNUSED)[1].split("\n")
+    kept = unused_state()["kept"]
+    return [x for x in UNUSED if x in have and x not in kept]
+
+
+def desktop():
+    """Kommt nach der Anmeldung gleich der Schreibtisch, ohne die Uebersicht?"""
+    return DESKTOP in (_extensions() or [])
+
+
+def pinned():
+    return FAVORITE in (_names("favorite-apps") or [])
+
+
+def dock():
+    """Ist das Dock immer zu sehen, auch ausserhalb der Uebersicht?"""
+    return DOCK in (_extensions() or []) and installed(DOCK_PACKAGE) and \
+        _run("gsettings", "get", DOCK_SCHEMA, "dock-fixed")[1] == "true"
+
+
 def video():
     """Sind die vollstaendigen Videotreiber da (oder hier gar nicht noetig)?"""
     return all(installed(new) for _, new in video_swaps())
@@ -125,9 +150,32 @@ def set_keyboard(on):
     _extension(KEYBOARD, on)
 
 
-def keyboard_waits():
-    """True = GNOME kennt unsere Erweiterung noch nicht; das aendert sich erst mit der naechsten Anmeldung."""
-    return _run("gnome-extensions", "info", KEYBOARD)[0] != 0
+def waits(extension):
+    """True = GNOME kennt die Erweiterung noch nicht; das aendert sich erst mit der naechsten Anmeldung."""
+    return _run("gnome-extensions", "info", extension)[0] != 0
+
+
+def set_desktop(on):
+    _extension(DESKTOP, on)
+
+
+def set_pinned(on):
+    """DartDeck als Erstes ins Dock legen oder herausnehmen; alles andere bleibt."""
+    names = _names("favorite-apps")
+    if names is None:
+        raise AppError(tr("Die Einstellung ließ sich in GNOME nicht ändern."))
+    if (FAVORITE in names) != on:
+        _set(SHELL, "favorite-apps", str([FAVORITE, *names] if on else [x for x in names if x != FAVORITE]))
+
+
+def set_dock(on, helper, say=lambda text: None):
+    """Ergebnis: Hinweis, falls das Dock erst nach der naechsten Anmeldung kommt, sonst ""."""
+    if on:
+        if not installed(DOCK_PACKAGE):
+            helper.ask("dock", None, say)
+        _set(DOCK_SCHEMA, "dock-fixed", "true")
+    _extension(DOCK, on)
+    return tr("Das Dock ist eingeschaltet. Zu sehen ist es nach dem nächsten Neustart.") if on and waits(DOCK) else ""
 
 
 INPUT = "org.gnome.desktop.input-sources"
@@ -206,16 +254,19 @@ def set_autostart(on):
                              f"Exec={LAUNCHER}\nIcon=dartdeck\nTerminal=false\n")
     else:
         AUTOSTART.unlink(missing_ok=True)
-    _extension(EXTENSION, on)
 
 
-def _extensions():
-    """Eingeschaltete GNOME-Erweiterungen, None = nicht lesbar."""
-    code, text = _run("gsettings", "get", SHELL, "enabled-extensions")
+def _names(key):
+    """Liste aus den Einstellungen von GNOME, None = nicht lesbar."""
+    code, text = _run("gsettings", "get", SHELL, key)
     try:
         return None if code else ast.literal_eval(text.removeprefix("@as "))
     except (ValueError, SyntaxError):
         return None
+
+
+def _extensions():
+    return _names("enabled-extensions")
 
 
 def _extension(name, on):
@@ -223,6 +274,9 @@ def _extension(name, on):
     names = _extensions()
     if names is not None and (name in names) != on:
         _run("gsettings", "set", SHELL, "enabled-extensions", str([*names, name] if on else [x for x in names if x != name]))
+    off = _names("disabled-extensions") or []          # geht in GNOME vor
+    if on and name in off:
+        _run("gsettings", "set", SHELL, "disabled-extensions", str([x for x in off if x != name]))
 
 
 def power(action):

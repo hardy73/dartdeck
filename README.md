@@ -32,8 +32,8 @@ eins von neun festen Designs wählen und das Board auch als Hintergrundbild für
 ## Touchscreen
 
 DartDeck lässt sich ganz mit dem Finger bedienen. Unter „Einstellungen → Bildschirm und Touch“ gibt es eine
-Bildschirmtastatur, drei Größen für die Darstellung und das Drehen des Bildes, zum Beispiel für einen hochkant
-aufgehängten Bildschirm.
+Bildschirmtastatur, Schieberegler mit Vorschau für die Größe von Bild, Schrift, Leiste und Fensterknöpfen und das Drehen
+des Bildes, zum Beispiel für einen hochkant aufgehängten Bildschirm.
 
 ## Sprache
 
