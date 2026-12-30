@@ -46,7 +46,7 @@ buttons also belong in `LABELS` and `BLOCKED` in `wd_helper.py`.
 
 ## Updates
 
-DartDeck updates itself when nobody is playing or when you quit. You can turn this off under “Settings → Updates”. Only
+DartDeck updates itself when nobody is playing or when you quit. You can turn this off under “Settings → Updates and help”. Only
 versions with a valid signature are installed. You can also return to the previous version there.
 
 ## License

@@ -17,7 +17,7 @@
 <tr><td>DartBridge</td><td>Passes the throws on to the apps. Here you set where they come from.</td></tr>
 <tr><td>Manage apps</td><td>Change the picture format, remove apps, find and update more dart apps.</td></tr>
 <tr><td>Guide</td><td>These pages. They work without internet too.</td></tr>
-<tr><td>Settings</td><td>Language, display, screen, system and updates.</td></tr></table>
+<tr><td>Settings</td><td>Display, screen, Android, language, system and updates.</td></tr></table>
 <p>“Shut down” at the very bottom of the sidebar asks whether you want to shut down or restart the computer.</p>
 <p>On an upright screen the sidebar is at the bottom.</p>
 </section>
@@ -25,7 +25,7 @@
 <section id="apps"><h1>Getting apps</h1>
 <p class="lead">The Google Play Store is the best place. Apps from there also keep themselves up to date.</p>
 <h2>Set up the Play Store</h2>
-<p>Open “Settings → Google and apps → Set up or check account”. The assistant takes you through four steps:</p>
+<p>Open “Settings → Android → Set up or check account”. The assistant takes you through four steps:</p>
 <ol>
 <li><b>Start Android.</b> The first time takes a few minutes.</li>
 <li><b>Google account.</b> Enter your email and password in the Android window. DartDeck does not see them.</li>
@@ -50,8 +50,9 @@
 <tr><td>Back</td><td>Only in Android apps, like the back button on a phone.</td></tr>
 <tr><td>Reset</td><td>Dart detection discards the throws of this visit and waits for new darts. If it is stopped, the button says “Start”.</td></tr>
 <tr><td>Calibrate</td><td>Aligns the cameras with the board again. Remove all darts first. To be safe, you tap twice.</td></tr></table>
-<p>“Reset” and “Calibrate” are there in Autodarts when dart detection runs on this computer, and in Android apps when Autodarts is the source in DartBridge.</p>
-<p>When dart detection is not ready, the tab changes color:</p>
+<p>“Reset” and “Calibrate” are there in Autodarts when dart detection runs on this computer, and in Android apps when Autodarts is the source in DartBridge. Together with the status they sit in the “Autodarts” frame.</p>
+<p>To let the game show through the open menu, lower “Menu opacity” under “Settings → Display”.</p>
+<p>When dart detection is not ready, the tab and the frame change color:</p>
 <table>
 <tr><td>Yellow</td><td>Remove darts</td></tr>
 <tr><td>Blue, blinking</td><td>Dart detection is starting or stopping.</td></tr>
@@ -100,7 +101,7 @@
 <section id="anzeige"><h1>Screen and appearance</h1>
 <p class="lead">You find all of this under “Settings”, and it applies right away.</p>
 <h2>Full screen or window</h2>
-<p>Under “Display” you set this separately for DartDeck and for the games. <kbd>F11</kbd> switches quickly. As a window, DartDeck remembers its size.</p>
+<p>Under “Settings → Display” you set this separately for DartDeck and for the games. <kbd>F11</kbd> switches quickly. As a window, DartDeck remembers its size.</p>
 <h2>Size and rotation</h2>
 <p>Under “Screen and touch” you set the size of everything with sliders. The preview shows it while you drag, and the change happens when you let go.</p>
 <table>
@@ -119,7 +120,7 @@
 <p>On the “Autodarts” tab, turn on “Use in Autodarts”. Your design then appears on the drawn board, not on the camera picture. You also choose the status display there: ring, glow, number ring or both together. For other browsers, save everything as a file for the Stylus extension.</p>
 <figure><img src="bilder/dartboard-en.webp" alt="Dartboard view with a custom design"><figcaption>Your own design under “Dartboard”</figcaption></figure>
 <h2>Dartboard in the background</h2>
-<p>The board you chose under “Dartboard” hangs in the background. Under “Settings → Background” you set how strongly it shows. “Size in DartDeck” makes the dartboard smaller or larger. If you like, the board also hangs on the Fedora desktop.</p>
+<p>The board you chose under “Dartboard” hangs in the background. Under “Settings → Display” you set how strongly it shows. “Size in DartDeck” makes the dartboard smaller or larger. If you like, the board also hangs on the Fedora desktop.</p>
 </section>
 
 <section id="sprache"><h1>Language</h1>
@@ -148,35 +149,38 @@
 <tr><td>Automatic login</td><td>Handy in a darts room. But anyone who switches on the computer can then get at your data.</td></tr>
 <tr><td>No password prompts</td><td>DartDeck no longer asks for the password. Other programs still do.</td></tr>
 </table>
-<p>“Restart” and “Shut down” are there too. “Open setup” installs whatever is still missing.</p>
+<p>“Open setup” installs whatever is still missing.</p>
 <h2>Unused apps</h2>
 <p>Fedora comes with programs that a darts machine does not need, such as LibreOffice, Firefox, Maps and Calendar. You remove them under “Choose apps”. Your files stay. If you choose “Only for darts” during setup, this happens automatically.</p>
 <p>“Install again” brings back everything DartDeck has removed.</p>
-<h2>Advanced settings</h2>
+<h2>Remote access</h2>
 <table>
 <tr><td>Screen sharing</td><td>Other devices on your home network can see this screen, using a remote desktop (RDP) program. “Show login details” gives you the address, user and password. You can also set your own password there.</td></tr>
 <tr><td>Remote control</td><td>Anyone who sees the screen can also operate it.</td></tr>
 <tr><td>SSH</td><td>Log in to a terminal from another device, with your Fedora password.</td></tr>
-<tr><td>Tailscale</td><td>Access even when you are away from home. You need a Tailscale account.</td></tr>
+<tr><td>Tailscale</td><td>Access even when you are away from home. You need a Tailscale account.</td></tr></table>
+<h2>Android</h2>
+<p>You find this under “Settings → Android”, together with the Google account.</p>
+<table>
 <tr><td>Clean up Android</td><td>Turns off apps that only use memory while you play darts, such as the browser, calendar and camera, and makes Android dark. Switching it off brings them back.</td></tr>
 <tr><td>Android settings</td><td>Opens the settings of Android itself.</td></tr>
 <tr><td>Aurora Store</td><td>Downloads Android apps without a Google account. But some darts apps only run when they come from the Google Play Store.</td></tr></table>
 <h2>Updates</h2>
-<p>DartDeck updates itself when nobody is playing or when you quit. You can switch this off under “Settings → Updates”.</p>
+<p>DartDeck updates itself when nobody is playing or when you quit. You can switch this off under “Settings → Updates and help”.</p>
 <p>If something no longer works as before after an update, you can also go back to the previous version there. Your apps and settings stay, and automatic updates are then off.</p>
 </section>
 
 <section id="hilfe"><h1>Troubleshooting</h1>
-<p class="lead">It often helps to quit DartDeck and open it again. You do that under “Settings → Help → Quit DartDeck”.</p>
-<details><summary>The app does not find a board</summary><p>“Board ready” must be shown at the bottom of “Play”. If it says “Bluetooth off”, switch on the virtual board under “Settings → Board”. Then close the app and open it again.</p></details>
+<p class="lead">It often helps to quit DartDeck and open it again. You do that under “Settings → Updates and help → Quit DartDeck”.</p>
+<details><summary>The app does not find a board</summary><p>“Board ready” must be shown at the bottom of “Play”. If it says “Bluetooth off”, switch on the virtual board under “Settings → DartBridge”. Then close the app and open it again.</p></details>
 <details><summary>The board is connected, but no throws arrive</summary><p>Check in DartBridge that “Source” is set correctly and that “active” is switched on. Tap the drawn board as a test. If that throw arrives, the problem is with the source.</p></details>
 <details><summary>“DartBridge is not running” or “DartBridge is not responding”</summary><p>It takes a moment after switching on. If it stays that way, open “Settings → System → Darts machine → Open setup”.</p></details>
 <details><summary>Android shows no picture or crashes</summary><p>Quit DartDeck and start it again. If that does not help, restart the computer.</p></details>
-<details><summary>The Play Store says the device is not certified</summary><p>Open “Settings → Google and apps → Set up or check account” and go to the “Register device” step. It can take a few minutes until Google knows the ID.</p></details>
+<details><summary>The Play Store says the device is not certified</summary><p>Open “Settings → Android → Set up or check account” and go to the “Register device” step. It can take a few minutes until Google knows the ID.</p></details>
 <details><summary>An app from the Play Store does not start</summary><p>Some apps require a device certified by its manufacturer. They do not run in DartDeck, and there is no way around that.</p></details>
 <details><summary>The app is sideways or has wide borders</summary><p>Set the picture format to “Landscape” or “Portrait” under “Manage apps”.</p></details>
 <details><summary>Autodarts does not detect throws</summary><p>The “Autodarts” page shows whether the program is running, the board is signed in and cameras are set up. Tap “Set up board” if any of this is missing.</p></details>
 <h2>Save diagnostics</h2>
-<p>Under “Settings → Help”, DartDeck packs logs into a file in your home folder. During an Android game you do this with <kbd>F12</kbd>. The file is not sent anywhere. You can attach it when you report a problem on <a href="https://github.com/hardy73/dartdeck/issues">GitHub</a>. Look through it first, because what you post there is public.</p>
+<p>Under “Settings → Updates and help”, DartDeck packs logs into a file in your home folder. During an Android game you do this with <kbd>F12</kbd>. The file is not sent anywhere. You can attach it when you report a problem on <a href="https://github.com/hardy73/dartdeck/issues">GitHub</a>. Look through it first, because what you post there is public.</p>
 </section>
 </main></div><script src="seite.js"></script></body></html>

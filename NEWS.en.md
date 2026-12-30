@@ -1,5 +1,12 @@
 # What's new in DartDeck
 
+## 4.11.0
+- In the menu on the right edge, the Autodarts status and buttons now sit together in a frame titled “Autodarts”. The frame has the same color as the tab.
+- The open menu can be see-through, so you can see the game behind it. Set this with “Menu opacity” under “Settings → Display”.
+- The settings are reorganized, with seven sections instead of nine. “Board” is now called “DartBridge”, the background is under “Display”, and everything about Android is in one place.
+- “Restart” and “Shut down” are gone from “System → Darts machine”. Both are at the bottom of the sidebar under “Shut down”.
+- Texts in the settings no longer overlap at some window widths.
+
 ## 4.10.0
 - When Autodarts is the source in DartBridge, the menu on the right edge now has the “Reset” and “Calibrate” buttons in Android apps too. If dart detection is stopped, you can start it there.
 - In Android apps and in Autodarts, the menu's tab now shows when dart detection is not ready: yellow = remove darts, orange = stopped, red = not responding. It blinks blue while starting and purple while calibrating.

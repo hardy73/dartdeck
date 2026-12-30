@@ -17,7 +17,7 @@
 <tr><td>DartBridge</td><td>Verteilt die Würfe an die Apps. Hier stellst du ein, woher sie kommen.</td></tr>
 <tr><td>Apps verwalten</td><td>Bildformat ändern, Apps entfernen, weitere Dart-Apps suchen und aktualisieren.</td></tr>
 <tr><td>Anleitung</td><td>Diese Seiten. Sie gehen auch ohne Internet.</td></tr>
-<tr><td>Einstellungen</td><td>Sprache, Anzeige, Bildschirm, System und Updates.</td></tr></table>
+<tr><td>Einstellungen</td><td>Anzeige, Bildschirm, Android, Sprache, System und Updates.</td></tr></table>
 <p>„Ausschalten“ ganz unten in der Leiste fragt nach, ob du den Rechner ausschalten oder neu starten willst.</p>
 <p>Auf einem hochkant gestellten Bildschirm liegt die Leiste unten.</p>
 </section>
@@ -25,7 +25,7 @@
 <section id="apps"><h1>Apps holen</h1>
 <p class="lead">Am besten aus dem Google Play Store. Dort halten sich die Apps auch selbst aktuell.</p>
 <h2>Play Store einrichten</h2>
-<p>Öffne „Einstellungen → Google und Apps → Einrichten oder Konto prüfen“. Der Assistent geht mit dir vier Schritte durch:</p>
+<p>Öffne „Einstellungen → Android → Einrichten oder Konto prüfen“. Der Assistent geht mit dir vier Schritte durch:</p>
 <ol>
 <li><b>Android starten.</b> Beim ersten Mal dauert das ein paar Minuten.</li>
 <li><b>Google-Konto.</b> Gib E-Mail und Passwort im Android-Fenster ein. DartDeck sieht sie nicht.</li>
@@ -50,8 +50,9 @@
 <tr><td>Zurück</td><td>Nur in Android-Apps, wie die Zurück-Taste am Handy.</td></tr>
 <tr><td>Reset</td><td>Die Wurferkennung verwirft die Würfe dieser Aufnahme und wartet auf neue Pfeile. Ist sie angehalten, steht dort „Starten“.</td></tr>
 <tr><td>Kalibrieren</td><td>Stellt die Kameras neu auf das Board ein. Zieh vorher alle Pfeile. Zur Sicherheit tippst du zweimal.</td></tr></table>
-<p>„Reset“ und „Kalibrieren“ gibt es in Autodarts, wenn die Wurferkennung auf diesem Rechner läuft, und in Android-Apps, wenn in DartBridge Autodarts die Quelle ist.</p>
-<p>Ist die Wurferkennung nicht bereit, färbt sich die Lasche:</p>
+<p>„Reset“ und „Kalibrieren“ gibt es in Autodarts, wenn die Wurferkennung auf diesem Rechner läuft, und in Android-Apps, wenn in DartBridge Autodarts die Quelle ist. Sie stehen mit dem Status zusammen im Rahmen „Autodarts“.</p>
+<p>Soll das Spiel durch das offene Menü scheinen, senke unter „Einstellungen → Anzeige“ die „Deckkraft des Menüs“.</p>
+<p>Ist die Wurferkennung nicht bereit, färben sich die Lasche und der Rahmen:</p>
 <table>
 <tr><td>Gelb</td><td>Pfeile ziehen</td></tr>
 <tr><td>Blau, blinkt</td><td>Die Wurferkennung startet oder hält an.</td></tr>
@@ -100,7 +101,7 @@
 <section id="anzeige"><h1>Bildschirm und Aussehen</h1>
 <p class="lead">Alles dazu steht unter „Einstellungen“ und gilt sofort.</p>
 <h2>Vollbild oder Fenster</h2>
-<p>Unter „Anzeige“ stellst du das für DartDeck und für die Spiele getrennt ein. Mit <kbd>F11</kbd> schaltest du schnell um. Als Fenster merkt sich DartDeck seine Größe.</p>
+<p>Unter „Einstellungen → Anzeige“ stellst du das für DartDeck und für die Spiele getrennt ein. Mit <kbd>F11</kbd> schaltest du schnell um. Als Fenster merkt sich DartDeck seine Größe.</p>
 <h2>Größe und Drehung</h2>
 <p>Unter „Bildschirm und Touch“ stellst du mit Schiebereglern ein, wie groß alles ist. Die Vorschau zeigt es schon beim Ziehen, umgestellt wird beim Loslassen.</p>
 <table>
@@ -119,7 +120,7 @@
 <p>Im Reiter „Autodarts“ schaltest du „In Autodarts verwenden“ ein. Dein Design erscheint dann auf dem gezeichneten Board, nicht auf dem Kamerabild. Dort wählst du auch die Statusanzeige: Ring, Glow, Zahlenring oder beides zusammen. Für andere Browser speicherst du alles als Datei für die Erweiterung Stylus.</p>
 <figure><img src="bilder/dartboard-de.webp" alt="Ansicht Dartboard mit eigenem Design"><figcaption>Eigenes Design unter „Dartboard“</figcaption></figure>
 <h2>Dartboard im Hintergrund</h2>
-<p>Im Hintergrund hängt das Board, das du unter „Dartboard“ gewählt hast. Unter „Einstellungen → Hintergrund“ stellst du ein, wie kräftig es zu sehen ist. Mit „Größe in DartDeck“ machst du die Scheibe kleiner oder größer. Auf Wunsch hängt das Board auch auf dem Schreibtisch von Fedora.</p>
+<p>Im Hintergrund hängt das Board, das du unter „Dartboard“ gewählt hast. Unter „Einstellungen → Anzeige“ stellst du ein, wie kräftig es zu sehen ist. Mit „Größe in DartDeck“ machst du die Scheibe kleiner oder größer. Auf Wunsch hängt das Board auch auf dem Schreibtisch von Fedora.</p>
 </section>
 
 <section id="sprache"><h1>Sprache</h1>
@@ -147,35 +148,38 @@
 <tr><td>Schneller starten</td><td>Der Rechner wartet beim Einschalten nicht auf das Netzwerk.</td></tr>
 <tr><td>Automatische Anmeldung</td><td>Praktisch im Dartkeller. Jeder, der den Rechner einschaltet, kommt dann aber an deine Daten.</td></tr>
 <tr><td>Ohne Passwortabfragen</td><td>DartDeck fragt nicht mehr nach dem Passwort. Andere Programme fragen weiterhin.</td></tr></table>
-<p>Dort findest du ebenfalls „Neu starten“ und „Ausschalten“. „Einrichtung öffnen“ installiert nach, was noch fehlt.</p>
+<p>„Einrichtung öffnen“ installiert nach, was noch fehlt.</p>
 <h2>Unbenutzte Apps</h2>
 <p>Fedora bringt Programme mit, die ein Dartrechner nicht braucht, zum Beispiel LibreOffice, Firefox, Karten und Kalender. Unter „Apps auswählen“ entfernst du sie. Deine Dateien bleiben. Bei der Einrichtung als „Nur zum Dartspielen“ passiert das automatisch.</p>
 <p>„Wieder installieren“ holt alles zurück, was DartDeck entfernt hat.</p>
-<h2>Erweiterte Einstellungen</h2>
+<h2>Fernzugriff</h2>
 <table>
 <tr><td>Bildschirmfreigabe</td><td>Andere Geräte im Heimnetz sehen diesen Bildschirm, mit einem Programm für Remotedesktop (RDP). Adresse, Benutzer und Passwort stehen unter „Zugangsdaten anzeigen“. Dort kannst du auch ein eigenes Passwort festlegen.</td></tr>
 <tr><td>Fernsteuerung</td><td>Wer den Bildschirm sieht, darf ihn auch bedienen.</td></tr>
 <tr><td>SSH</td><td>Anmelden im Terminal von einem anderen Gerät, mit deinem Fedora-Passwort.</td></tr>
-<tr><td>Tailscale</td><td>Zugriff auch von unterwegs. Du brauchst ein Konto bei Tailscale.</td></tr>
+<tr><td>Tailscale</td><td>Zugriff auch von unterwegs. Du brauchst ein Konto bei Tailscale.</td></tr></table>
+<h2>Android</h2>
+<p>Das steht unter „Einstellungen → Android“, zusammen mit dem Google-Konto.</p>
+<table>
 <tr><td>Android aufräumen</td><td>Schaltet Apps ab, die beim Dartspielen nur Speicher brauchen, etwa Browser, Kalender und Kamera, und macht Android dunkel. Ausschalten holt sie zurück.</td></tr>
 <tr><td>Android-Einstellungen</td><td>Öffnet die Einstellungen von Android selbst.</td></tr>
 <tr><td>Aurora Store</td><td>Lädt Android-Apps ohne Google-Konto. Manche Dart-Apps laufen aber nur aus dem Google Play Store.</td></tr></table>
 <h2>Updates</h2>
-<p>DartDeck aktualisiert sich selbst, wenn gerade niemand spielt oder beim Beenden. Abschalten kannst du das unter „Einstellungen → Updates“.</p>
+<p>DartDeck aktualisiert sich selbst, wenn gerade niemand spielt oder beim Beenden. Abschalten kannst du das unter „Einstellungen → Updates und Hilfe“.</p>
 <p>Läuft nach einem Update etwas nicht mehr wie vorher, geht es dort auch zurück zur vorherigen Version. Deine Apps und Einstellungen bleiben, automatische Updates sind danach aus.</p>
 </section>
 
 <section id="hilfe"><h1>Hilfe bei Problemen</h1>
-<p class="lead">Oft hilft es schon, DartDeck zu beenden und neu zu öffnen. Das geht unter „Einstellungen → Hilfe → DartDeck beenden“.</p>
-<details><summary>Die App findet kein Board</summary><p>Unter „Spielen“ muss unten „Board bereit“ stehen. Steht dort „Bluetooth aus“, schalte unter „Einstellungen → Board“ das virtuelle Board ein. Schließe danach die App und öffne sie neu.</p></details>
+<p class="lead">Oft hilft es schon, DartDeck zu beenden und neu zu öffnen. Das geht unter „Einstellungen → Updates und Hilfe → DartDeck beenden“.</p>
+<details><summary>Die App findet kein Board</summary><p>Unter „Spielen“ muss unten „Board bereit“ stehen. Steht dort „Bluetooth aus“, schalte unter „Einstellungen → DartBridge“ das virtuelle Board ein. Schließe danach die App und öffne sie neu.</p></details>
 <details><summary>Das Board ist verbunden, aber es kommen keine Würfe an</summary><p>Prüfe in DartBridge, ob unter „Quelle“ das Richtige steht und ob dort „aktiv“ eingeschaltet ist. Tippe zum Test auf das gezeichnete Board. Kommt dieser Wurf an, liegt es an der Quelle.</p></details>
 <details><summary>„DartBridge läuft nicht“ oder „DartBridge antwortet nicht“</summary><p>Nach dem Einschalten dauert es einen Moment. Bleibt es dabei, öffne „Einstellungen → System → Dartrechner → Einrichtung öffnen“.</p></details>
 <details><summary>Android zeigt kein Bild oder stürzt ab</summary><p>Beende DartDeck und starte es neu. Hilft das nicht, starte den Rechner neu.</p></details>
-<details><summary>Der Play Store meldet „Gerät nicht zertifiziert“</summary><p>Öffne „Einstellungen → Google und Apps → Einrichten oder Konto prüfen“ und gehe zum Schritt „Gerät registrieren“. Es kann einige Minuten dauern, bis Google die Kennung kennt.</p></details>
+<details><summary>Der Play Store meldet „Gerät nicht zertifiziert“</summary><p>Öffne „Einstellungen → Android → Einrichten oder Konto prüfen“ und gehe zum Schritt „Gerät registrieren“. Es kann einige Minuten dauern, bis Google die Kennung kennt.</p></details>
 <details><summary>Eine App aus dem Play Store startet nicht</summary><p>Manche Apps verlangen ein vom Hersteller geprüftes Gerät. In DartDeck laufen sie nicht, das lässt sich nicht umgehen.</p></details>
 <details><summary>Die App steht auf der Seite oder hat breite Ränder</summary><p>Stelle unter „Apps verwalten“ das Bildformat auf „Quer“ oder „Hoch“.</p></details>
 <details><summary>Autodarts erkennt keine Würfe</summary><p>Die Seite „Autodarts“ zeigt, ob das Programm läuft, das Board angemeldet ist und Kameras eingerichtet sind. Tippe auf „Board einrichten“, wenn etwas davon fehlt.</p></details>
 <h2>Diagnose speichern</h2>
-<p>Unter „Einstellungen → Hilfe“ packt DartDeck Protokolle in eine Datei in deinem persönlichen Ordner. Während eines Android-Spiels geht das mit <kbd>F12</kbd>. Die Datei wird nirgendwohin geschickt. Du kannst sie anhängen, wenn du auf <a href="https://github.com/hardy73/dartdeck/issues">GitHub</a> ein Problem meldest. Schau sie vorher durch, der Eintrag dort ist öffentlich.</p>
+<p>Unter „Einstellungen → Updates und Hilfe“ packt DartDeck Protokolle in eine Datei in deinem persönlichen Ordner. Während eines Android-Spiels geht das mit <kbd>F12</kbd>. Die Datei wird nirgendwohin geschickt. Du kannst sie anhängen, wenn du auf <a href="https://github.com/hardy73/dartdeck/issues">GitHub</a> ein Problem meldest. Schau sie vorher durch, der Eintrag dort ist öffentlich.</p>
 </section>
 </main></div><script src="seite.js"></script></body></html>

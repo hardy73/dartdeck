@@ -61,6 +61,7 @@ class Config:
     bt_mode: str = "dartbridge"      # dartbridge | off
     dartbridge: str = "http://127.0.0.1:3190"
     fullscreen: bool = True          # Android-Apps im Vollbild
+    menu_solid: int = 100            # Deckkraft des offenen Menues im Spiel in Prozent, ab 40
     window_full: bool = False        # DartDeck selbst im Vollbild
     window_size: list = field(default_factory=list)        # letzte Groesse des Fensters [Breite, Hoehe]
     window_max: bool = False         # Fenster war zuletzt maximiert

@@ -32,28 +32,43 @@
     svg { width:26px; height:26px; flex:none; fill:none; stroke:#e8edf3; stroke-width:3; stroke-linecap:round; stroke-linejoin:round }
     #grip { width:36px; height:72px; justify-content:center; background:#263140; opacity:.55; border-radius:16px 0 0 16px;
             box-shadow:0 0 12px #0008; touch-action:none }
-    .open #grip { opacity:1 }
+    #slide { --o:100% }
+    .open #grip { opacity:1; background:color-mix(in srgb, #263140 var(--o), transparent) }
     #grip.lit { background:var(--tone) }
+    .open #grip.lit { background:color-mix(in srgb, var(--tone) var(--o), transparent) }
     #grip.lit.dark svg { stroke:#141922 }
     #grip.blink { animation:blink 1s infinite }
     @keyframes blink { 0%, 49.9% { background:var(--tone) } 50%, 100% { background:#263140 } }
+    .open #grip.blink { animation-name:blink-open }
+    @keyframes blink-open { 0%, 49.9% { background:color-mix(in srgb, var(--tone) var(--o), transparent) }
+                            50%, 100% { background:color-mix(in srgb, #263140 var(--o), transparent) } }
+    .veil { text-shadow:0 1px 3px #000 }
     .open #grip svg { transform:scaleX(-1) }
     #panel { box-sizing:border-box; width:${WIDTH}px; padding:12px; display:flex; flex-direction:column; gap:10px;
-             background:#141922; border-radius:18px 0 0 18px; box-shadow:0 0 12px #0008 }
-    #panel button { height:60px; padding:0 16px; gap:14px; background:#263140; border-radius:12px; touch-action:manipulation }
-    #panel button:active { background:#364252 }
-    #panel #quit { background:#a33a40 }
-    #panel #calibrate.sure { background:#8a5a10 }
+             background:color-mix(in srgb, #141922 var(--o), transparent); border-radius:18px 0 0 18px; box-shadow:0 0 12px #0008 }
+    #panel button { height:60px; padding:0 16px; gap:14px; background:color-mix(in srgb, #263140 var(--o), transparent); border-radius:12px; touch-action:manipulation }
+    #panel #inside button { padding:0 12px; gap:8px }
+    #panel button:active { background:color-mix(in srgb, #364252 var(--o), transparent) }
+    #panel #quit { background:color-mix(in srgb, #a33a40 var(--o), transparent) }
+    #panel #calibrate.sure { background:color-mix(in srgb, #8a5a10 var(--o), transparent) }
     #panel button[disabled] { opacity:.45; pointer-events:none }
     #volume { box-sizing:border-box; position:relative; height:60px; padding:0 16px; display:flex; align-items:center; gap:14px;
-              overflow:hidden; background:#263140; border-radius:12px; cursor:pointer; touch-action:none }
+              overflow:hidden; background:color-mix(in srgb, #263140 var(--o), transparent); border-radius:12px; cursor:pointer; touch-action:none }
     #volume[hidden] { display:none }
     #volume:focus-visible { outline:2px solid #4cc38a; outline-offset:-2px }
-    #level { position:absolute; inset:0 auto 0 0; background:#2c7a57 }
+    #level { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb, #2c7a57 var(--o), transparent) }
     #volume svg, #percent { position:relative }
-    #board { display:flex; flex-direction:column; gap:10px }
+    #board { --frame:#56677b; display:flex; flex-direction:column }      /* Rahmen in der Farbe der Lasche */
+    #title { display:flex; gap:7px; height:24px; font-size:16px; line-height:22px }
+    #title.lit { color:color-mix(in srgb, var(--frame) 70%, white) }
+    #title::before, #title::after { content:""; flex:1; box-sizing:border-box; height:14px; margin-top:10px;
+                                    border:0 solid var(--frame); border-top-width:2px }
+    #title::before { border-left-width:2px; border-top-left-radius:14px }
+    #title::after { border-right-width:2px; border-top-right-radius:14px }
+    #inside { display:flex; flex-direction:column; gap:8px; padding:0 8px 8px; border:2px solid var(--frame); border-top:0;
+              border-radius:0 0 14px 14px }
     #board[hidden] { display:none }
-    #state { font-size:16px; font-weight:400; color:#9aa7b5; padding:2px 4px }`);
+    #state { font-size:16px; font-weight:400; line-height:22px; height:22px; text-align:center; white-space:nowrap }`);
   root.adoptedStyleSheets = [css];
 
   const add = (parent, tag, id) => {
@@ -70,7 +85,9 @@
     e.replaceChildren(svg, text);
   };
   const slide = add(root, "div", "slide"), grip = add(slide, "button", "grip"), panel = add(slide, "div", "panel");
-  const board = add(panel, "div", "board"), state = add(board, "div", "state");
+  const board = add(panel, "div", "board"), title = add(board, "div", "title"),
+    inside = add(board, "div", "inside"), state = add(inside, "div", "state");
+  title.textContent = "Autodarts";
   const button = (parent, id, click) => {
     const b = add(parent, "button", id);
     b.addEventListener("click", (e) => { e.stopPropagation(); stay(); click(); });
@@ -95,6 +112,7 @@
     stay();
     look();
     lookVolume();
+    lookSolid();
     poll = setInterval(() => { look(); lookVolume(); }, 1500);
   };
   const stay = () => {                 // schliesst sich von selbst, aber nicht waehrend etwas laeuft
@@ -138,6 +156,8 @@
   const paintTone = () => {
     const [color, blink] = toneOf();
     grip.style.setProperty("--tone", color || "#263140");
+    board.style.setProperty("--frame", color || "#56677b");
+    title.classList.toggle("lit", !!color);
     grip.classList.toggle("lit", !!color);
     grip.classList.toggle("dark", color.startsWith("#f"));     // Pfeil auf Gelb und Orange dunkel
     grip.classList.toggle("blink", !!blink);
@@ -189,18 +209,26 @@
     paint(answer && answer.state);
     if (open) stay();
   };
-  const reset = button(board, "reset", () => work(reset.dataset.do, T.wait));
+  const reset = button(inside, "reset", () => work(reset.dataset.do, T.wait));
   const ask = (on) => {                // mit Pfeilen im Board geht die Kalibrierung schief, darum einmal nachfragen
     clearTimeout(sureTimer);
     calibrate.classList.toggle("sure", on);
     draw(calibrate, "calibrate", on ? T.sure : T.calibrate);
     if (on) sureTimer = setTimeout(ask, 4000, false);
   };
-  const calibrate = button(board, "calibrate", () => {
+  const calibrate = button(inside, "calibrate", () => {
     if (!calibrate.classList.contains("sure")) return ask(true);
     ask(false);
     work("calibrate", T.busy);
   });
+
+  // ------------------------------------------------------------ Deckkraft, eingestellt in DartDeck
+  const lookSolid = async () => {
+    const answer = await chrome.runtime.sendMessage({ menu: true }).catch(() => null);
+    if (!answer || !Number.isInteger(answer.solid)) return;
+    slide.style.setProperty("--o", `${answer.solid}%`);
+    panel.classList.toggle("veil", answer.solid < 100);
+  };
 
   // ------------------------------------------------------------ Lautstaerke des Systems
   const volume = add(panel, "div", "volume"), level = document.createElement("div"), percent = document.createElement("span");
@@ -263,6 +291,7 @@
   draw(reset, "reset", T.reset);
   show(false);
   look();
+  lookSolid();
   lookVolume();                        // jetzt schon, sonst rutschen die Knoepfe beim ersten Oeffnen
   const attach = () => { if (!host.isConnected) document.documentElement.append(host); };
   attach();

@@ -293,6 +293,8 @@ class Columns(QWidget):
         width = min(self.MOST, (self.width() - (n - 1) * self.GAP) // n if wide else self.width())
         for part in self.parts:
             part.setFixedWidth(width)
+        # Untereinander rechnet Qt die Hoehe sonst fuer die ganze Breite aus: Bei schmaleren Karten fehlen dann Zeilen
+        self.row.setContentsMargins(0, 0, 0 if wide else self.width() - width, 0)
 
     def minimumSizeHint(self):             # die Breite gibt der Rollbereich vor, nicht die Karten
         return QSize(200, super().minimumSizeHint().height())

@@ -1,4 +1,4 @@
-"""Erweiterte Einstellungen fuer Android: aufraeumen, die Einstellungen von Android und der Aurora Store."""
+"""Einstellungen → Android: aufraeumen, die Einstellungen von Android und der Aurora Store."""
 import json
 import urllib.request
 

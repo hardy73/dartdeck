@@ -1,4 +1,4 @@
-"""Teil "Fernzugriff" der erweiterten Einstellungen, siehe fernzugriff.py."""
+"""Karte "Fernzugriff" unter Einstellungen → System, siehe fernzugriff.py."""
 import threading
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal

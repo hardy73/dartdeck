@@ -1,5 +1,12 @@
 # Neues in DartDeck
 
+## 4.11.0
+- Im Menü am rechten Rand stehen Status und Knöpfe von Autodarts jetzt zusammen in einem Rahmen mit der Überschrift „Autodarts“. Der Rahmen hat dieselbe Farbe wie die Lasche.
+- Das offene Menü kann durchsichtig sein, damit du das Spiel dahinter siehst. Stelle das unter „Einstellungen → Anzeige“ mit „Deckkraft des Menüs“ ein.
+- Die Einstellungen sind neu geordnet, aus neun Bereichen sind sieben geworden. „Board“ heißt jetzt „DartBridge“, der Hintergrund steht unter „Anzeige“ und alles zu Android an einer Stelle.
+- „Neu starten“ und „Ausschalten“ sind aus „System → Dartrechner“ weg. Beides steht unten in der Leiste unter „Ausschalten“.
+- In den Einstellungen überlappen sich Texte bei manchen Fensterbreiten nicht mehr.
+
 ## 4.10.0
 - Ist in DartBridge Autodarts die Quelle, hat das Menü am rechten Rand jetzt auch in Android-Apps die Knöpfe „Reset“ und „Kalibrieren“. Ist die Wurferkennung angehalten, startest du sie dort.
 - Die Lasche des Menüs zeigt in Android-Apps und in Autodarts, wenn die Wurferkennung nicht bereit ist: gelb = Pfeile ziehen, orange = angehalten, rot = antwortet nicht. Beim Starten blinkt sie blau, beim Kalibrieren lila.

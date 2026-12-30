@@ -48,7 +48,7 @@ Sprache bedienen kann, gehören dessen Knöpfe außerdem in `LABELS` und `BLOCKE
 ## Updates
 
 DartDeck aktualisiert sich selbst, wenn gerade niemand spielt oder beim Beenden. Abschalten lässt sich das unter
-„Einstellungen → Updates“. Installiert werden nur Fassungen mit gültiger Unterschrift.
+„Einstellungen → Updates und Hilfe“. Installiert werden nur Fassungen mit gültiger Unterschrift.
 Dort geht es auch zurück zur vorherigen Version.
 
 ## Lizenz

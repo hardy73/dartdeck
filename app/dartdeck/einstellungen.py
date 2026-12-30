@@ -61,15 +61,13 @@ class Einstellungen(ui.View):
         names = QVBoxLayout(side)
         names.setContentsMargins(0, 0, 12, 0)
         names.setSpacing(6)
-        sections = ((tr("Sprache"), [[self._language]]),
-                    (tr("Anzeige"), [[self._tiles], [self._windows]]),
-                    (tr("Hintergrund"), [[self._background], [self._design]]),
+        sections = ((tr("Anzeige"), [[self._tiles, self._windows], [self._menu, self._background, self._design]]),
                     (tr("Bildschirm und Touch"), [[self._sizes], [self._screens, self._keyboard]]),
-                    (tr("Board"), [[self._board]]),
-                    (tr("Google und Apps"), [[self._account]]),
-                    (tr("System"), [[self._system], [self._machine, self._unused, self._advanced]]),
-                    (tr("Updates"), [[self._updates], [self._older]]),
-                    (tr("Hilfe"), [[self._help], [self._leave]]))
+                    ("DartBridge", [[self._board]]),
+                    ("Android", [[self._account, self._aurora], [self._android]]),
+                    (tr("Sprache"), [[self._language]]),
+                    (tr("System"), [[self._system], [self._machine, self._unused, self._remote]]),
+                    (tr("Updates und Hilfe"), [[self._updates, self._older], [self._help, self._leave]]))
         self.pick = ui.combo([(name, i) for i, (name, _) in enumerate(sections)], 0)
         self.pick.activated.connect(self.open_section)
         for i, (name, columns) in enumerate(sections):
@@ -160,6 +158,13 @@ class Einstellungen(ui.View):
         lay.addSpacing(6)
         lay.addWidget(ui.label(tr("Android-Apps und Autodarts"), wrap=True))
         self._switch(lay, modes, lambda: self.cfg.fullscreen, self.set_fullscreen)
+
+    def _menu(self, lay):
+        lay.addWidget(ui.label(tr("Menü im Spiel"), "heading", wrap=True))
+        self._slider(lay, "menu", tr("Deckkraft des Menüs"), 40, 100,
+                     moved=lambda v: self.sliders["menu"][1].setText(f"{v} %"), chosen=self.win.set_menu_solid)
+        lay.addWidget(ui.label(tr("Gilt für das Menü am rechten Rand in Android-Apps und in Autodarts. Unter 100 % scheint das "
+                               "Spiel durch."), "muted", wrap=True))
 
     def _design(self, lay):
         lay.addWidget(ui.label(tr("Design des Dartboards"), "heading", wrap=True))
@@ -334,18 +339,11 @@ class Einstellungen(ui.View):
             lay.addWidget(row)
 
     def _machine(self, lay):
-        lay.addWidget(ui.label(tr("Rechner"), "heading"))
+        lay.addWidget(ui.label(tr("Einrichtung"), "heading", wrap=True))
         lay.addWidget(ui.label(tr("Die Einrichtung installiert, was noch fehlt, und lässt alles Fertige in Ruhe."), "muted",
                                wrap=True))
         self.b_setup = ui.button(tr("Einrichtung öffnen"), lambda: self.win.setup())
         lay.addWidget(self.b_setup)
-        row = QHBoxLayout()
-        row.setSpacing(12)
-        self.b_reboot = ui.button(tr("Neu starten"), lambda: self.power("reboot"))
-        self.b_off = ui.button(tr("Ausschalten"), lambda: self.power("poweroff"), "danger")
-        row.addWidget(self.b_reboot, 1)
-        row.addWidget(self.b_off, 1)
-        lay.addLayout(row)
 
     def _unused(self, lay):
         lay.addWidget(ui.label(tr("Unbenutzte Apps"), "heading", wrap=True))
@@ -357,11 +355,14 @@ class Einstellungen(ui.View):
         lay.addWidget(self.b_unused_back)
         self.show_unused([], False)
 
-    def _advanced(self, lay):
-        """Fernzugriff und Android, das Waydroid ausfuehrt."""
-        lay.addWidget(ui.label(tr("Erweiterte Einstellungen"), "heading", wrap=True))
+    def _remote(self, lay):
+        lay.addWidget(ui.label(tr("Fernzugriff"), "heading", wrap=True))
         self.remote = Fernzugriff(self)
         lay.addWidget(self.remote)
+
+    def _android(self, lay):
+        """Android, das Waydroid ausfuehrt."""
+        lay.addWidget(ui.label(tr("Android anpassen"), "heading", wrap=True))
         self.slim_row = ui.SwitchRow(tr("Android aufräumen"), tr("Schaltet Apps ab, die beim Dartspielen nur Speicher "
                                      "brauchen, etwa Browser, Kalender und Kamera. Android wird dunkel."), self.set_slim)
         self.slim_row.layout().setContentsMargins(0, 0, 0, 0)
@@ -372,6 +373,9 @@ class Einstellungen(ui.View):
         lay.addWidget(self.slim_text)
         self.b_android = ui.button(tr("Android-Einstellungen"), lambda: self.win.open_tool("settings"))
         lay.addWidget(self.b_android)
+
+    def _aurora(self, lay):
+        lay.addWidget(ui.label("Aurora Store", "heading", wrap=True))
         lay.addWidget(ui.label(tr("Der Aurora Store lädt Android-Apps ohne Google-Konto. Fehlt er, installiert DartDeck ihn. "
                                   "Manche Dart-Apps laufen nur aus dem Google Play Store."), "muted", wrap=True))
         self.b_aurora = ui.button(tr("Aurora Store öffnen"), lambda: self.win.open_tool("aurora"))
@@ -445,6 +449,9 @@ class Einstellungen(ui.View):
         slider.setEnabled(self.cfg.background != "off")
         if not slider.busy():
             slider.setValue(self.cfg.background_size)
+        slider = self.sliders["menu"][0]
+        if not slider.busy():
+            slider.setValue(self.cfg.menu_solid)
         size = self.tile_size()
         self.size_text.setText(f"{size} %")
         self.smaller.setEnabled(size != SIZES[0])
@@ -887,7 +894,7 @@ class Einstellungen(ui.View):
                "sie entfernen.") if have else tr("Hier gibt es nichts mehr zu entfernen."))
         self.b_unused.setVisible(bool(have))
         self.b_unused_back.setVisible(gone)
-        for b in (self.b_unused, self.b_unused_back, self.b_reboot, self.b_off):
+        for b in (self.b_unused, self.b_unused_back):
             b.setEnabled(True)
 
     def pick_unused(self):
@@ -899,8 +906,7 @@ class Einstellungen(ui.View):
         """Entfernen oder zurueckholen; der Text zeigt solange, wie weit es ist."""
         self.setting = True
         self.hold_focus()
-        for b in (self.b_unused, self.b_unused_back, self.b_setup, self.b_reboot, self.b_off,
-                  *(row.b for row in self.system_rows.values())):
+        for b in (self.b_unused, self.b_unused_back, self.b_setup, *(row.b for row in self.system_rows.values())):
             b.setEnabled(False)
 
         def run():
@@ -935,13 +941,6 @@ class Einstellungen(ui.View):
         self.remote.close_helper()
         if not self.setting and not self.screens_busy:
             self.system_helper.close()
-
-    def power(self, action):
-        off = action == "poweroff"
-        if ui.ask(self, tr("Rechner"), tr("Rechner ausschalten?") if off else tr("Rechner neu starten?"),
-                  tr("Android und laufende Spiele werden dabei beendet."), tr("Ausschalten") if off else tr("Neu starten"),
-                  danger=True):
-            self.win.leave_for(action)
 
     def leave(self):
         if ui.ask(self, tr("DartDeck beenden"), tr("DartDeck wirklich beenden?"), tr("Android wird dabei heruntergefahren."),

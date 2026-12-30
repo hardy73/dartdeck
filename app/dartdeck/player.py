@@ -155,6 +155,10 @@ class Player(QObject):
             self.root.setProperty(name, value)
         self.root.present()
 
+    def set_solid(self, percent):
+        """Deckkraft des offenen Menues"""
+        self.root.setProperty("solid", max(40, min(100, percent)) / 100)
+
     def set_progress(self, text, fraction):
         self.root.setProperty("text", text)
         self.root.setProperty("fraction", fraction)

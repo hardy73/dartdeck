@@ -23,6 +23,7 @@ WaylandCompositor {
     readonly property bool locked: remote !== "" && !handed
     property int volume: -1                             // Prozent; -1 = laesst sich nicht stellen
     signal volumeWanted(int percent)
+    property real solid: 1                          // Deckkraft des offenen Menues; Schrift und Linien bleiben voll
     property real grow: 1                           // Schriftvergroesserung von Fedora, Chromium macht sie auch mit
     property string keyboardLayout: ""              // leer = amerikanisch
     property string keyboardVariant: ""
@@ -371,17 +372,19 @@ WaylandCompositor {
             property string text: ""
             property var lines: []
             property color fill: "#263140"
+            readonly property bool inner: width < menu.wide - 24     // im Rahmen: Texte stehen trotzdem untereinander
             signal clicked()
             width: menu.wide - 24; height: 60; radius: 12; opacity: enabled ? 1 : 0.45
-            color: press.pressed ? Qt.lighter(fill, 1.3) : fill
+            color: menu.veil(press.pressed ? Qt.lighter(fill, 1.3) : fill)
             Accessible.role: Accessible.Button
             Accessible.name: text
             Accessible.onPressAction: clicked()
             Item {
-                x: 16; width: 26; height: parent.height
+                x: entry.inner ? 12 : 16; width: 26; height: parent.height
                 Lines { anchors.centerIn: parent; lines: entry.lines }
             }
-            Text { x: 56; anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: "#e8edf3"
+            Text { x: entry.inner ? 46 : 56; anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: "#e8edf3"
+                style: menu.outline; styleColor: "#a0000000"
                 font { family: "sans-serif"; pixelSize: 18; weight: Font.DemiBold } }
             MouseArea { id: press; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                 onClicked: { menuTimer.restart(); entry.clicked() } }
@@ -390,14 +393,14 @@ WaylandCompositor {
             id: slider
             property int value: Math.max(0, root.volume)
             readonly property int shown: hold.pressed ? hold.want : value
-            width: menu.wide - 24; height: 60; radius: 12; color: "#263140"
+            width: menu.wide - 24; height: 60; radius: 12; color: menu.veil("#263140")
             enabled: root.volume >= 0 && !root.loading
             opacity: enabled ? 1 : 0.45
             Accessible.role: Accessible.Slider
             Accessible.name: root.tr("Lautstärke")
             Item {
                 width: parent.width * slider.shown / 100; height: parent.height; clip: true
-                Rectangle { width: slider.width; height: slider.height; radius: 12; color: "#2c7a57" }
+                Rectangle { width: slider.width; height: slider.height; radius: 12; color: menu.veil("#2c7a57") }
             }
             Item {
                 x: 16; width: 26; height: parent.height
@@ -406,6 +409,7 @@ WaylandCompositor {
             }
             Text { x: 56; anchors.verticalCenter: parent.verticalCenter; color: "#e8edf3"
                 text: slider.enabled ? slider.shown + " %" : root.tr("Lautstärke")
+                style: menu.outline; styleColor: "#a0000000"
                 font { family: "sans-serif"; pixelSize: 18; weight: Font.DemiBold } }
             MouseArea {
                 id: hold
@@ -423,6 +427,13 @@ WaylandCompositor {
                 onPositionChanged: (m) => move(m, false)
             }
         }
+        component FramePart: Item {                     // Stueck eines Rahmens: Oben bleibt eine Luecke fuer die Ueberschrift
+            id: part
+            property color ink
+            clip: true
+            Rectangle { x: -part.x; y: 10 - part.y; width: part.parent.width; height: part.parent.height - 10; radius: 14
+                color: "transparent"; border { width: 2; color: part.ink } }
+        }
         MouseArea {                                     // ein Tipp daneben schliesst das Menue
             anchors.fill: parent; visible: menu.open
             onPressed: menu.open = false
@@ -432,6 +443,8 @@ WaylandCompositor {
             readonly property int wide: 236
             property bool open: false
             property real drag: 0
+            readonly property int outline: root.solid < 1 ? Text.Raised : Text.Normal      // Schrift lesbar halten
+            function veil(c) { return Qt.alpha(c, root.solid) }
             readonly property real out: Math.max(0, Math.min(wide, (open ? wide : 0) - drag))     // so weit ist es draussen
             property real shown: out
             Behavior on shown { enabled: !grip.pressed; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -448,12 +461,14 @@ WaylandCompositor {
             onShownChanged: if (shown === 0) hasBoard = wantsBoard
             Connections { target: win; function onVisibleChanged() { menu.open = false } }
 
-            RectangularShadow { anchors.fill: gripPlate; blur: 12; color: "#88000000"; radius: 16; opacity: gripPlate.opacity }
+            RectangularShadow { anchors.fill: gripPlate; blur: 12; color: "#88000000"; radius: 16; opacity: gripPlate.opacity
+                visible: !menu.open || root.solid === 1 }       // schiene sonst durch
             Rectangle {
                 id: gripPlate
                 width: 36; height: 72; anchors.verticalCenter: parent.verticalCenter
                 readonly property bool lit: root.tone.color !== "" && !(root.tone.blink && blink.off)
-                color: lit ? root.tone.color : "#263140"; topLeftRadius: 16; bottomLeftRadius: 16
+                readonly property color fill: lit ? root.tone.color : "#263140"
+                color: menu.open ? menu.veil(fill) : fill; topLeftRadius: 16; bottomLeftRadius: 16
                 opacity: menu.open ? 1 : 0.55
                 Timer { id: blink; property bool off: false; interval: 500; repeat: true
                     running: root.tone.blink && win.visible; onTriggered: off = !off; onRunningChanged: off = false }
@@ -485,38 +500,61 @@ WaylandCompositor {
             Item {
                 x: 36; width: menu.shown; height: parent.height; clip: menu.shown < menu.wide
                 visible: menu.shown > 0
-                RectangularShadow { anchors.fill: panelBox; blur: 12; color: "#88000000"; radius: 18 }
+                RectangularShadow { anchors.fill: panelBox; blur: 12; color: "#88000000"; radius: 18; visible: root.solid === 1 }
                 Rectangle {
                     id: panelBox
                     width: menu.wide; height: entries.height + 24; anchors.verticalCenter: parent.verticalCenter
-                    color: "#141922"; topLeftRadius: 18; bottomLeftRadius: 18
+                    color: menu.veil("#141922"); topLeftRadius: 18; bottomLeftRadius: 18
                     MouseArea { anchors.fill: parent }  // nichts zu Android durchlassen
                     Column {
                         id: entries
                         x: 12; y: 12; spacing: 10
-                        Text {
-                            visible: menu.hasBoard; width: menu.wide - 24; leftPadding: 4; elide: Text.ElideRight
-                            text: root.said || root.tone.text || root.tr("Nicht mehr die Quelle")
-                            color: "#9aa7b5"; font { family: "sans-serif"; pixelSize: 16 }
-                        }
-                        Entry {
-                            readonly property string what: root.board && root.board.running === false ? "start" : "reset"
-                            visible: menu.hasBoard; enabled: !!root.board && !root.boardGone && root.work === ""
-                            text: what === "start" ? root.tr("Starten") : root.tr("Reset")
-                            lines: what === "start" ? [[8, 5, 20, 13, 8, 21, 8, 5]]
-                                : [[21, 13, 20.4, 16.1, 18.7, 18.7, 16.1, 20.4, 13, 21, 9.9, 20.4, 7.3, 18.7, 5.6, 16.1, 5, 13,
-                                    5.6, 9.9, 7.3, 7.3, 9.9, 5.6, 13, 5, 16.1, 5.6, 18.4, 7.1], [19, 2, 19, 8, 13, 8]]
-                            onClicked: root.run(what)
-                        }
-                        Entry {                         // mit Pfeilen im Board geht das schief, darum einmal nachfragen
-                            id: calibrate
-                            property bool sure: false
-                            visible: menu.hasBoard
-                            enabled: !!root.board && !root.boardGone && root.work === "" && root.board.running !== false
-                            text: sure ? root.tr("Pfeile raus? Los") : root.tr("Kalibrieren"); fill: sure ? "#8a5a10" : "#263140"
-                            lines: [[13, 2, 13, 8], [13, 18, 13, 24], [2, 13, 8, 13], [18, 13, 24, 13], [13, 13, 13.01, 13]]
-                            onClicked: { if (sure) root.run("calibrate"); sure = !sure }
-                            Timer { interval: 4000; running: calibrate.sure; onTriggered: calibrate.sure = false }
+                        Item {                          // alles von Autodarts in einem Rahmen in der Farbe der Lasche
+                            id: group
+                            readonly property color ink: root.tone.color || "#56677b"
+                            readonly property real gap: (width - title.width) / 2 - 7
+                            visible: menu.hasBoard; width: menu.wide - 24; height: inside.y + inside.height + 10
+                            FramePart { width: group.gap; height: 24; ink: group.ink }
+                            FramePart { x: group.width - group.gap; width: group.gap; height: 24; ink: group.ink }
+                            FramePart { y: 24; width: group.width; height: group.height - 24; ink: group.ink }
+                            Text {
+                                id: title
+                                anchors.horizontalCenter: parent.horizontalCenter; height: 22; verticalAlignment: Text.AlignVCenter
+                                text: "Autodarts"; color: root.tone.color ? Qt.tint(root.tone.color, "#4dffffff") : "#e8edf3"
+                                style: menu.outline; styleColor: "#a0000000"
+                                font { family: "sans-serif"; pixelSize: 16; weight: Font.DemiBold }
+                            }
+                            Column {
+                                id: inside
+                                x: 10; y: 24; width: parent.width - 20; spacing: 8
+                                Text {
+                                    width: parent.width; height: 22; horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+                                    fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12
+                                    text: root.said || root.tone.text || root.tr("Nicht mehr die Quelle")
+                                    color: "#e8edf3"; style: menu.outline; styleColor: "#a0000000"
+                                    font { family: "sans-serif"; pixelSize: 16 }
+                                }
+                                Entry {
+                                    readonly property string what: root.board && root.board.running === false ? "start" : "reset"
+                                    width: parent.width; enabled: !!root.board && !root.boardGone && root.work === ""
+                                    text: what === "start" ? root.tr("Starten") : root.tr("Reset")
+                                    lines: what === "start" ? [[8, 5, 20, 13, 8, 21, 8, 5]]
+                                        : [[21, 13, 20.4, 16.1, 18.7, 18.7, 16.1, 20.4, 13, 21, 9.9, 20.4, 7.3, 18.7, 5.6, 16.1, 5, 13,
+                                            5.6, 9.9, 7.3, 7.3, 9.9, 5.6, 13, 5, 16.1, 5.6, 18.4, 7.1], [19, 2, 19, 8, 13, 8]]
+                                    onClicked: root.run(what)
+                                }
+                                Entry {                         // mit Pfeilen im Board geht das schief, darum einmal nachfragen
+                                    id: calibrate
+                                    property bool sure: false
+                                    width: parent.width
+                                    enabled: !!root.board && !root.boardGone && root.work === "" && root.board.running !== false
+                                    text: sure ? root.tr("Pfeile raus? Los") : root.tr("Kalibrieren"); fill: sure ? "#8a5a10" : "#263140"
+                                    lines: [[13, 2, 13, 8], [13, 18, 13, 24], [2, 13, 8, 13], [18, 13, 24, 13], [13, 13, 13.01, 13]]
+                                    onClicked: { if (sure) root.run("calibrate"); sure = !sure }
+                                    Timer { interval: 4000; running: calibrate.sure; onTriggered: calibrate.sure = false }
+                                }
+                            }
                         }
                         Entry {                         // Android zeigt selbst keine Zurueck-Taste
                             enabled: !root.loading && !root.locked      // nicht weglassen: Die anderen Knoepfe rutschten sonst

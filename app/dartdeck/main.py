@@ -216,6 +216,12 @@ def build_window(cfg):
             cfg.save()
             self.views["spielen"].refresh()
 
+        def set_menu_solid(self, percent):
+            """Deckkraft des Menues im Spiel; Autodarts liest sie selbst, siehe browser.HOST."""
+            cfg.menu_solid = percent
+            cfg.save()
+            self.player.set_solid(percent)
+
         def set_background_size(self, percent):
             """Schon waehrend des Ziehens am Regler; gespeichert wird beim Loslassen."""
             cfg.background_size = percent
@@ -587,6 +593,7 @@ def build_window(cfg):
             s.installed.connect(self.on_installed)
             s.synced.connect(self.sync)
             s.finished.connect(self.on_finished)
+            p.set_solid(cfg.menu_solid)
             p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen, self.screen(),
                    bridge=cfg.dartbridge if app and not tool and cfg.bt_mode == "dartbridge" else "")
             self.picture = QTimer(self, interval=200)
