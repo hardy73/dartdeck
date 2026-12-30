@@ -31,6 +31,80 @@ WaylandCompositor {
 
     function tr(text) { return words[text] || text }
 
+    // Autodarts ueber DartBridge: Das kennt Quelle, Adresse und Zustand, auch wenn Autodarts woanders laeuft
+    property string bridge: ""                      // Adresse von DartBridge
+    property var board: null                        // {status, running, event, link}, null = Autodarts ist nicht die Quelle
+    property bool boardGone: false                  // DartBridge antwortet nicht mehr
+    property string work: ""                        // laufender Befehl: reset | calibrate | start
+    property string said: ""                        // sein Ergebnis, kurz zu lesen
+    readonly property var tone: toneOf(board, boardGone, work)
+
+    // Farbe der Lasche wie die Statusanzeige in Autodarts (autodarts_brett.py); "" = bereit, dann bleibt sie grau
+    function toneOf(b, gone, work) {
+        const make = (text, color, blink) => ({ text: text, color: color || "", blink: !!blink })
+        if (!b) return make("")
+        const status = String(b.status || ""), link = String(b.link || "")
+        if (gone) return make(root.tr("DartBridge antwortet nicht"), "#e5484d")
+        if (/nicht erreichbar/i.test(link)) return make(root.tr("Autodarts antwortet nicht"), "#e5484d")
+        if (work === "calibrate" || /^calib/i.test(status)) return make(root.tr("Kalibriert …"), "#a070f0", true)
+        if (!link.startsWith("verbunden") || /^start/i.test(status)) return make(root.tr("Board startet"), "#2a6cf0", true)
+        if (/^stopping/i.test(status)) return make(root.tr("Board hält an"), "#2a6cf0", true)
+        if (/^(offline|error)/i.test(status)) return make(root.tr("Board antwortet nicht"), "#e5484d")
+        if (!b.running || /^stopped/i.test(status)) return make(root.tr("Board angehalten"), "#f07a1a")
+        if (/takeout/i.test(status)) return make(root.tr("Pfeile ziehen"), "#ffc21a")
+        return make(root.tr("Board bereit"))
+    }
+    function call(method, path, wait, done) {       // done(Antwort) oder done(null)
+        const r = new XMLHttpRequest(), late = wait + Date.now()
+        r.onreadystatechange = () => {
+            if (r.readyState !== XMLHttpRequest.DONE) return
+            let answer = null
+            try { if (r.status === 200) answer = JSON.parse(r.responseText) } catch (e) {}
+            done(answer)
+        }
+        r.open(method, root.bridge.replace(/\/$/, "") + path)
+        r.send()
+        return { stale: () => Date.now() > late, stop: () => r.abort() }
+    }
+    property var asking: null
+    property int misses: 0
+    property string oldEvent: ""                    // Ereignis vor dem Befehl, also nicht sein Ergebnis
+    function look() {
+        if (asking) {
+            if (!asking.stale()) return
+            asking.stop()
+        }
+        asking = call("GET", "/api/status?part=inputs", 5000, (answer) => {
+            asking = null
+            const inputs = answer ? answer.inputs || {} : null
+            misses = inputs ? 0 : misses + 1
+            boardGone = misses > 2                  // ein Aussetzer ist noch keine Stoerung
+            if (inputs) board = inputs.source === "autodarts" && inputs.board && "link" in inputs.board ? inputs.board : null
+            if (board && board.event !== oldEvent) oldEvent = ""       // ab jetzt zaehlt jedes Ereignis
+            if (work === "calibrate" && calibrated.running && board && oldEvent === "" && /calib/i.test(board.event))
+                finish(!/fail/i.test(board.event))
+        })
+    }
+    function run(what) {
+        work = what; said = ""; oldEvent = board ? String(board.event || "") : ""
+        call("POST", "/api/autodarts/" + what, 60000, (answer) => {
+            // Kalibrieren dauert manchmal laenger, als DartBridge wartet; dann kommt das Ergebnis mit dem Zustand
+            if (what === "calibrate" && answer && !answer.ok && answer.unconfirmed) return calibrated.restart()
+            finish(!!answer && answer.ok === true && !/fail/i.test(String(answer.reaction || "")))
+        })
+    }
+    function finish(ok) {
+        calibrated.stop()
+        said = !ok ? root.tr("Hat nicht geklappt") : work === "calibrate" ? root.tr("Kalibriert")
+                   : work === "reset" ? root.tr("Zurückgesetzt") : ""
+        work = ""
+        saidTimer.restart(); look()
+    }
+    Timer { id: calibrated; interval: 40000; onTriggered: root.finish(false) }
+    Timer { id: saidTimer; interval: 3000; onTriggered: root.said = "" }
+    Timer { interval: 1000; repeat: true; triggeredOnStart: true
+        running: win.visible && !root.loading && root.bridge !== ""; onTriggered: root.look() }
+
     signal closeRequested()
     signal diagnoseRequested()
     signal modeChanged(bool full)
@@ -277,12 +351,14 @@ WaylandCompositor {
         // Menue am rechten Rand zum Herausziehen oder Antippen, gleich wie in autodarts_fenster/content.js
         component Lines: Canvas {
             property var lines: []
+            property string ink: "#e8edf3"
+            onInkChanged: requestPaint()
             width: 26 * root.grow; height: width; scale: 1 / root.grow      // sonst unscharf
             onWidthChanged: requestPaint()
             onLinesChanged: requestPaint()
             onPaint: {
                 const c = getContext("2d"); c.reset(); c.scale(root.grow, root.grow)
-                c.strokeStyle = "#e8edf3"; c.lineWidth = 3; c.lineCap = "round"; c.lineJoin = "round"
+                c.strokeStyle = ink; c.lineWidth = 3; c.lineCap = "round"; c.lineJoin = "round"
                 for (const l of lines) {
                     c.beginPath(); c.moveTo(l[0], l[1])
                     for (let i = 2; i < l.length; i += 2) c.lineTo(l[i], l[i + 1])
@@ -361,28 +437,38 @@ WaylandCompositor {
             Behavior on shown { enabled: !grip.pressed; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             width: 36 + shown; height: Math.max(72, panelBox.height)
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            scale: root.grow; transformOrigin: Item.Right
-            onOpenChanged: if (open && !root.loading) root.volumeWanted(-1)     // nur nachsehen
-            Timer { id: menuTimer; interval: 10000; running: menu.open; onTriggered: menu.open = false }
+            scale: Math.min(root.grow, (win.height - 16) / height); transformOrigin: Item.Right     // passt auch in kleine Fenster
+            onOpenChanged: { calibrate.sure = false; if (open && !root.loading) root.volumeWanted(-1) }     // nur nachsehen
+            Timer { id: menuTimer; interval: 10000; running: menu.open
+                onTriggered: if (root.work) restart(); else menu.open = false }
+            // Ein offenes Menue behaelt seine Form, sonst rutscht „Beenden“ unter den Finger
+            property bool hasBoard: false
+            readonly property bool wantsBoard: !!root.board
+            onWantsBoardChanged: if (!open) hasBoard = wantsBoard
+            onShownChanged: if (shown === 0) hasBoard = wantsBoard
             Connections { target: win; function onVisibleChanged() { menu.open = false } }
 
             RectangularShadow { anchors.fill: gripPlate; blur: 12; color: "#88000000"; radius: 16; opacity: gripPlate.opacity }
             Rectangle {
                 id: gripPlate
                 width: 36; height: 72; anchors.verticalCenter: parent.verticalCenter
-                color: "#263140"; topLeftRadius: 16; bottomLeftRadius: 16
+                readonly property bool lit: root.tone.color !== "" && !(root.tone.blink && blink.off)
+                color: lit ? root.tone.color : "#263140"; topLeftRadius: 16; bottomLeftRadius: 16
                 opacity: menu.open ? 1 : 0.55
+                Timer { id: blink; property bool off: false; interval: 500; repeat: true
+                    running: root.tone.blink && win.visible; onTriggered: off = !off; onRunningChanged: off = false }
                 Accessible.role: Accessible.Button
                 Accessible.name: root.tr("Menü")
                 Accessible.onPressAction: menu.open = !menu.open
-                Lines { anchors.centerIn: parent; rotation: menu.open ? 180 : 0; lines: [[16, 5, 8, 13, 16, 21]] }
+                Lines { anchors.centerIn: parent; rotation: menu.open ? 180 : 0; lines: [[16, 5, 8, 13, 16, 21]]
+                    ink: gripPlate.lit && /^#f/.test(root.tone.color) ? "#141922" : "#e8edf3" }     // auf Gelb und Orange dunkel
                 MouseArea {
                     id: grip
                     property real from: 0
                     property bool moved: false
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
                     // der Griff wandert mit: Weg im Fenster messen
-                    function at(mouse) { return mapToItem(win.contentItem, mouse.x, mouse.y).x / root.grow }
+                    function at(mouse) { return mapToItem(win.contentItem, mouse.x, mouse.y).x / menu.scale }
                     onPressed: (m) => { from = at(m); moved = false }
                     onPositionChanged: (m) => {
                         if (Math.abs(at(m) - from) > 8) moved = true
@@ -408,6 +494,30 @@ WaylandCompositor {
                     Column {
                         id: entries
                         x: 12; y: 12; spacing: 10
+                        Text {
+                            visible: menu.hasBoard; width: menu.wide - 24; leftPadding: 4; elide: Text.ElideRight
+                            text: root.said || root.tone.text || root.tr("Nicht mehr die Quelle")
+                            color: "#9aa7b5"; font { family: "sans-serif"; pixelSize: 16 }
+                        }
+                        Entry {
+                            readonly property string what: root.board && root.board.running === false ? "start" : "reset"
+                            visible: menu.hasBoard; enabled: !!root.board && !root.boardGone && root.work === ""
+                            text: what === "start" ? root.tr("Starten") : root.tr("Reset")
+                            lines: what === "start" ? [[8, 5, 20, 13, 8, 21, 8, 5]]
+                                : [[21, 13, 20.4, 16.1, 18.7, 18.7, 16.1, 20.4, 13, 21, 9.9, 20.4, 7.3, 18.7, 5.6, 16.1, 5, 13,
+                                    5.6, 9.9, 7.3, 7.3, 9.9, 5.6, 13, 5, 16.1, 5.6, 18.4, 7.1], [19, 2, 19, 8, 13, 8]]
+                            onClicked: root.run(what)
+                        }
+                        Entry {                         // mit Pfeilen im Board geht das schief, darum einmal nachfragen
+                            id: calibrate
+                            property bool sure: false
+                            visible: menu.hasBoard
+                            enabled: !!root.board && !root.boardGone && root.work === "" && root.board.running !== false
+                            text: sure ? root.tr("Pfeile raus? Los") : root.tr("Kalibrieren"); fill: sure ? "#8a5a10" : "#263140"
+                            lines: [[13, 2, 13, 8], [13, 18, 13, 24], [2, 13, 8, 13], [18, 13, 24, 13], [13, 13, 13.01, 13]]
+                            onClicked: { if (sure) root.run("calibrate"); sure = !sure }
+                            Timer { interval: 4000; running: calibrate.sure; onTriggered: calibrate.sure = false }
+                        }
                         Entry {                         // Android zeigt selbst keine Zurueck-Taste
                             enabled: !root.loading && !root.locked      // nicht weglassen: Die anderen Knoepfe rutschten sonst
                             text: root.tr("Zurück"); lines: [[16, 5, 8, 13, 16, 21]]

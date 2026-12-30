@@ -1,5 +1,10 @@
 # What's new in DartDeck
 
+## 4.10.0
+- When Autodarts is the source in DartBridge, the menu on the right edge now has the “Reset” and “Calibrate” buttons in Android apps too. If dart detection is stopped, you can start it there.
+- In Android apps and in Autodarts, the menu's tab now shows when dart detection is not ready: yellow = remove darts, orange = stopped, red = not responding. It blinks blue while starting and purple while calibrating.
+- New at the very bottom of the sidebar: “Shut down”, for shutting down or restarting the computer.
+
 ## 4.9.0
 - DartDeck and DartBridge can sync your designs: the current design, your own designs and the logos, in both directions. Turn on “Sync with DartBridge” under “Dartboard → Designs”.
 - If you changed the same design on both sides, both versions are kept. Anything replaced or deleted during syncing can be brought back under “Earlier designs”.

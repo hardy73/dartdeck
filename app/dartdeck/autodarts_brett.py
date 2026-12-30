@@ -137,7 +137,7 @@ def publish(cfg, d=None):
     key = json.dumps([d if cfg.autodarts_board else None, cfg.autodarts_board, cfg.ring, cfg.ring_size, cfg.ring_blink])
     if key == _last and FILE.exists():
         return
-    text = json.dumps({"css": _rules(cfg), "status": cfg.ring not in ("", "off")})
+    text = json.dumps({"css": _rules(cfg)})
     try:
         old = FILE.read_text()
     except OSError:

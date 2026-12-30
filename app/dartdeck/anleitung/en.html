@@ -18,6 +18,7 @@
 <tr><td>Manage apps</td><td>Change the picture format, remove apps, find and update more dart apps.</td></tr>
 <tr><td>Guide</td><td>These pages. They work without internet too.</td></tr>
 <tr><td>Settings</td><td>Language, display, screen, system and updates.</td></tr></table>
+<p>“Shut down” at the very bottom of the sidebar asks whether you want to shut down or restart the computer.</p>
 <p>On an upright screen the sidebar is at the bottom.</p>
 </section>
 
@@ -47,9 +48,16 @@
 <tr><td>Full screen or window</td><td>DartDeck remembers your choice. In Android apps, <kbd>F11</kbd> works too.</td></tr>
 <tr><td>Quit</td><td>Closes the game. In Android apps, <kbd>Ctrl</kbd> + <kbd>Q</kbd> works too.</td></tr>
 <tr><td>Back</td><td>Only in Android apps, like the back button on a phone.</td></tr>
-<tr><td>Reset</td><td>Only in Autodarts: dart detection discards the throws of this visit and waits for new darts. If it is stopped, the button says “Start”.</td></tr>
-<tr><td>Calibrate</td><td>Only in Autodarts: aligns the cameras with the board again. Remove all darts first. To be safe, you tap twice.</td></tr></table>
-<p>“Reset” and “Calibrate” only appear when dart detection runs on this computer.</p>
+<tr><td>Reset</td><td>Dart detection discards the throws of this visit and waits for new darts. If it is stopped, the button says “Start”.</td></tr>
+<tr><td>Calibrate</td><td>Aligns the cameras with the board again. Remove all darts first. To be safe, you tap twice.</td></tr></table>
+<p>“Reset” and “Calibrate” are there in Autodarts when dart detection runs on this computer, and in Android apps when Autodarts is the source in DartBridge.</p>
+<p>When dart detection is not ready, the tab changes color:</p>
+<table>
+<tr><td>Yellow</td><td>Remove darts</td></tr>
+<tr><td>Blue, blinking</td><td>Dart detection is starting or stopping.</td></tr>
+<tr><td>Purple, blinking</td><td>The cameras are being calibrated.</td></tr>
+<tr><td>Orange</td><td>Dart detection is stopped. “Start” in the menu turns it back on.</td></tr>
+<tr><td>Red</td><td>Dart detection does not respond.</td></tr></table>
 <h2>Arrange the tiles</h2>
 <ol>
 <li>Tap “Arrange” at the top right.</li>

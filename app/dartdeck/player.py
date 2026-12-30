@@ -144,10 +144,12 @@ class Player(QObject):
         self.volume.changed.connect(lambda percent: self.root.setProperty("volume", percent))
         self.root.volumeWanted.connect(self.volume.ask)
 
-    def open(self, title, size, fullscreen, screen, loading=True):
+    def open(self, title, size, fullscreen, screen, loading=True, bridge=""):
+        """bridge = Adresse von DartBridge, dann hat das Menue die Knoepfe fuer Autodarts"""
         self.window.setTitle(title)
         self.window.setScreen(screen)
         for name, value in (("loading", loading), ("fraction", -1.0), ("text", tr("Startet")), ("notice", ""),
+                            ("bridge", bridge), ("board", None), ("misses", 0), ("boardGone", False),
                             ("grow", text_scale()),
                             ("fullscreen", fullscreen), ("android", QSize(*size))):
             self.root.setProperty(name, value)

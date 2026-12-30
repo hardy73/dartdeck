@@ -1,5 +1,10 @@
 # Neues in DartDeck
 
+## 4.10.0
+- Ist in DartBridge Autodarts die Quelle, hat das Menü am rechten Rand jetzt auch in Android-Apps die Knöpfe „Reset“ und „Kalibrieren“. Ist die Wurferkennung angehalten, startest du sie dort.
+- Die Lasche des Menüs zeigt in Android-Apps und in Autodarts, wenn die Wurferkennung nicht bereit ist: gelb = Pfeile ziehen, orange = angehalten, rot = antwortet nicht. Beim Starten blinkt sie blau, beim Kalibrieren lila.
+- Neu ganz unten in der Leiste: „Ausschalten“, für Ausschalten und Neustart des Rechners.
+
 ## 4.9.0
 - DartDeck und DartBridge gleichen deine Designs ab: das aktuelle Design, deine eigenen Designs und die Logos, in beide Richtungen. Schalte dazu unter „Dartboard → Designs“ „Mit DartBridge abgleichen“ ein.
 - Hast du dasselbe Design auf beiden Seiten geändert, bleiben beide Fassungen. Was beim Abgleich ersetzt oder gelöscht wurde, holst du unter „Frühere Designs“ zurück.

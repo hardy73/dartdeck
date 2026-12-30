@@ -18,7 +18,7 @@ HOST = """#!/usr/bin/python3 -I
 # Von DartDeck: Chromium startet das fuer das Menue im Autodarts-Fenster. Es merkt sich Vollbild oder Fenster und
 # steuert die Wurferkennung auf diesem Rechner (Befehle aus Autodarts 2 und 3) und die Lautstaerke des Systems.
 import json, os, select, subprocess, sys, urllib.request
-MODE, PORTS, LOOK = @MODE@, @PORTS@, @LOOK@
+MODE, PORTS, LOOK, INSTALLED = @MODE@, @PORTS@, @LOOK@, @INSTALLED@
 DO = {"reset": ("POST", "reset"), "calibrate": ("POST", "config/calibration/auto"), "start": ("PUT", "start")}
 direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -70,8 +70,8 @@ def send(answer):
     sys.stdout.buffer.flush()
 
 
-def watch():               # bis die Seite zugeht: neues Dartboard und "Pfeile stecken noch" melden
-    seen, status, said = None, False, None
+def watch():               # bis die Seite zugeht: neues Dartboard und Zustand der Wurferkennung melden
+    seen, said = None, None
     while True:
         try:
             now = os.stat(LOOK).st_mtime_ns
@@ -83,15 +83,11 @@ def watch():               # bis die Seite zugeht: neues Dartboard und "Pfeile s
                 look = json.load(open(LOOK))
             except (OSError, ValueError):
                 pass
-            status = look.get("status") is True
             send({"css": str(look.get("css", ""))})
-        word = ""
-        if status:
-            now_ = board("state")["state"] or {}
-            word = "takeout" if now_.get("status", "").lower() == "takeout" else ""
-        if word != said:
-            said = word
-            send({"board": word})
+        now = {"state": board("state")["state"], "installed": INSTALLED}
+        if now != said:
+            said = now
+            send({"board": now})
         if select.select([sys.stdin], [], [], 1)[0]:
             return
 
@@ -136,7 +132,7 @@ def listen():
     MODE.unlink(missing_ok=True)
     host = PROFILE / "melder"
     host.write_text(HOST.replace("@MODE@", repr(str(MODE))).replace("@PORTS@", repr(autodarts.ports()))
-                    .replace("@LOOK@", repr(str(LOOK))))
+                    .replace("@LOOK@", repr(str(LOOK))).replace("@INSTALLED@", repr(bool(autodarts.installed()))))
     host.chmod(0o700)
     folder = PROFILE / "NativeMessagingHosts"
     folder.mkdir(exist_ok=True)

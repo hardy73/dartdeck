@@ -26,7 +26,13 @@
     } catch { return; }                // Erweiterung wurde neu geladen
     port.onMessage.addListener((message) => {
       if (typeof message.css === "string") sheet.replaceSync(message.css);
-      if ("board" in message) document.documentElement.dataset.dartdeckBoard = message.board;
+      if (message.board) {
+        const state = message.board.state;
+        // "Pfeile stecken noch" zeigt Autodarts selbst nicht an, darauf achten die Regeln
+        document.documentElement.dataset.dartdeckBoard = state && /^takeout$/i.test(state.status) ? "takeout" : "";
+        globalThis.dartdeckState = message.board;        // fuer content.js, das vielleicht erst noch startet
+        dispatchEvent(new Event("dartdeck-board"));
+      }
     });
     port.onDisconnect.addListener(() => setTimeout(connect, 5000));
   };

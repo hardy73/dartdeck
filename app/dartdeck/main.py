@@ -106,6 +106,10 @@ def build_window(cfg):
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
                 self.group.addButton(b, page)
                 nav.addWidget(b)
+            self.b_power = ui.nav_button(tr("Ausschalten"), "power")       # keine Ansicht, deshalb nicht in der Gruppe
+            self.b_power.setCheckable(False)
+            self.b_power.clicked.connect(self.ask_power)
+            nav.addWidget(self.b_power)
             box.addWidget(side)
             box.addWidget(self.pages, 1)
             QShortcut(QKeySequence("F11"), self).activated.connect(lambda: self.set_window_full(not cfg.window_full))
@@ -150,8 +154,9 @@ def build_window(cfg):
             self.logo.setHidden(tall or self.height() < 740)
             self.nav.setSpacing(4 if small else 10)
             self.nav.setContentsMargins(*((6, 6, 6, 6) if small else (12, 16, 12, 16)))
-            for b in self.group.buttons():
+            for b in [*self.group.buttons(), self.b_power]:
                 ui.shrink_nav(b, small)
+                b.setMinimumWidth(52 if tall and self.width() < 600 else 68)
 
         def paintEvent(self, _):
             """Board im Hintergrund: hinter „Spielen“ kraeftig, hinter den anderen Seiten nur angedeutet."""
@@ -478,6 +483,13 @@ def build_window(cfg):
                 self.offer = offer
             self.views["einstellungen"].show_update(problem)
 
+        def ask_power(self):
+            action = ui.Message(self, tr("Rechner"), tr("Rechner ausschalten oder neu starten?"),
+                                tr("Android und laufende Spiele werden dabei beendet."),
+                                [(tr("Abbrechen"), 0, ""), (tr("Neu starten"), 1, ""), (tr("Ausschalten"), 2, "danger")]).exec()
+            if action in (1, 2):
+                self.leave_for("reboot" if action == 1 else "poweroff")
+
         def leave_for(self, action):
             """DartDeck samt Android beenden, danach den Rechner ausschalten oder neu starten oder DartDeck erneuern."""
             self.after = action
@@ -575,7 +587,8 @@ def build_window(cfg):
             s.installed.connect(self.on_installed)
             s.synced.connect(self.sync)
             s.finished.connect(self.on_finished)
-            p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen, self.screen())
+            p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen, self.screen(),
+                   bridge=cfg.dartbridge if app and not tool and cfg.bt_mode == "dartbridge" else "")
             self.picture = QTimer(self, interval=200)
             self.picture.timeout.connect(lambda: s.see(p.has_picture()))
             self.picture.start()

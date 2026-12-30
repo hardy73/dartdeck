@@ -5,11 +5,11 @@
   const T = DE ? {
     menu: "Menü", volume: "Lautstärke", reset: "Reset", calibrate: "Kalibrieren", sure: "Pfeile raus? Los", start: "Starten",
     window: "Fenster", full: "Vollbild", quit: "Beenden", ready: "Board bereit", takeout: "Pfeile ziehen",
-    stopped: "Board angehalten", gone: "Board antwortet nicht", busy: "Kalibriert …", done: "Kalibriert", again: "Zurückgesetzt", failed: "Hat nicht geklappt", wait: "Moment …",
+    starting: "Board startet", stopped: "Board angehalten", gone: "Board antwortet nicht", busy: "Kalibriert …", done: "Kalibriert", again: "Zurückgesetzt", failed: "Hat nicht geklappt", wait: "Moment …",
   } : {
     menu: "Menu", volume: "Volume", reset: "Reset", calibrate: "Calibrate", sure: "Darts out? Go", start: "Start",
     window: "Window", full: "Full screen", quit: "Quit", ready: "Board ready", takeout: "Remove darts",
-    stopped: "Board stopped", gone: "Board not responding", busy: "Calibrating …", done: "Calibrated", again: "Reset done", failed: "That did not work", wait: "One moment …",
+    starting: "Board starting", stopped: "Board stopped", gone: "Board not responding", busy: "Calibrating …", done: "Calibrated", again: "Reset done", failed: "That did not work", wait: "One moment …",
   };
   const WIDTH = 236;                   // wie in fenster.qml
   const ICONS = {                      // Linien in 26 x 26
@@ -33,6 +33,10 @@
     #grip { width:36px; height:72px; justify-content:center; background:#263140; opacity:.55; border-radius:16px 0 0 16px;
             box-shadow:0 0 12px #0008; touch-action:none }
     .open #grip { opacity:1 }
+    #grip.lit { background:var(--tone) }
+    #grip.lit.dark svg { stroke:#141922 }
+    #grip.blink { animation:blink 1s infinite }
+    @keyframes blink { 0%, 49.9% { background:var(--tone) } 50%, 100% { background:#263140 } }
     .open #grip svg { transform:scaleX(-1) }
     #panel { box-sizing:border-box; width:${WIDTH}px; padding:12px; display:flex; flex-direction:column; gap:10px;
              background:#141922; border-radius:18px 0 0 18px; box-shadow:0 0 12px #0008 }
@@ -119,6 +123,29 @@
   grip.addEventListener("click", (e) => { e.stopPropagation(); if (!moved) show(!open); moved = false; });
   document.addEventListener("pointerdown", (e) => { if (open && !busy && !e.composedPath().includes(host)) show(false); }, true);
 
+  // ------------------------------------------------------------ Lasche in der Farbe des Zustands
+  const toneOf = () => {               // [Farbe, blinkt] wie in fenster.qml; leer = bereit
+    const heard = globalThis.dartdeckState;        // {state, installed} von brett.js, nur auf den Seiten von Autodarts
+    if (!heard) return [""];
+    const s = heard.state;
+    if (!s) return [heard.installed ? "#e5484d" : ""];         // ohne Wurferkennung bleibt sie grau
+    if (calibrating || /^calib/i.test(s.status)) return ["#a070f0", true];
+    if (/^(starting|stopping)/i.test(s.status)) return ["#2a6cf0", true];
+    if (/^(offline|error)/i.test(s.status)) return ["#e5484d"];
+    if (!s.running || /^stopped/i.test(s.status)) return ["#f07a1a"];
+    return [/takeout/i.test(s.status) ? "#ffc21a" : ""];
+  };
+  const paintTone = () => {
+    const [color, blink] = toneOf();
+    grip.style.setProperty("--tone", color || "#263140");
+    grip.classList.toggle("lit", !!color);
+    grip.classList.toggle("dark", color.startsWith("#f"));     // Pfeil auf Gelb und Orange dunkel
+    grip.classList.toggle("blink", !!blink);
+  };
+  let calibrating = false;
+  addEventListener("dartdeck-board", paintTone);
+  paintTone();
+
   // ------------------------------------------------------------ Wurferkennung
   let busy = false, message = "", messageTimer, sureTimer;
   const send = (what) => chrome.runtime.sendMessage({ board: what }).catch(() => null);
@@ -139,11 +166,13 @@
     reset.dataset.do = s.running ? "reset" : "start";
     calibrate.disabled = busy || !s.running;
     reset.disabled = busy;
-    if (!message) state.textContent = !s.running ? T.stopped : /takeout/i.test(s.status) ? T.takeout : T.ready;
+    if (!message) state.textContent = /^starting/i.test(s.status) ? T.starting : !s.running ? T.stopped : /takeout/i.test(s.status) ? T.takeout : T.ready;
   };
   const look = async () => { const answer = await send("state"); if (!busy) paint(answer && answer.state); };
   const work = async (what, text) => {
     busy = true;
+    calibrating = what === "calibrate";
+    paintTone();
     reset.disabled = calibrate.disabled = true;
     say(text, 0);
     let answer = await send(what);
@@ -153,7 +182,8 @@
         answer = await send("state");
       }
     }
-    busy = false;
+    busy = calibrating = false;
+    paintTone();
     const ok = answer && answer.ok && !/fail/i.test(answer.state.event);
     say(ok ? ({ calibrate: T.done, reset: T.again }[what] || T.ready) : T.failed);
     paint(answer && answer.state);
