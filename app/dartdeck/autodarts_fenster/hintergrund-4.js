@@ -15,3 +15,12 @@ async function toggle(id) {
   await chrome.windows.update(id, { state: full ? "fullscreen" : "normal" });
   if (type !== "normal") tell({ full });       // "normal" = mit Leiste, nur zum Einstellen der Erweiterungen
 }
+
+// Dartboard: ein Programm je Seite, das wartet und Aenderungen schickt
+chrome.runtime.onConnect.addListener((page) => {
+  const host = chrome.runtime.connectNative("de.dartdeck.fenster");
+  host.onMessage.addListener((message) => page.postMessage(message));
+  host.onDisconnect.addListener(() => { void chrome.runtime.lastError; page.disconnect(); });
+  page.onDisconnect.addListener(() => host.disconnect());
+  host.postMessage({ watch: true });
+});

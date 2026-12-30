@@ -21,12 +21,12 @@ Under “Play”, a tap on a tile starts the app. With “Arrange” you move th
 screen and window remember their arrangement separately. DartBridge is built into DartDeck.
 There is more under “Guide” in the sidebar.
 
-Autodarts has its own page: play, set up the board, update and, if you like, add browser extensions (Stylus, Autodarts
-Layouts, Tools for Autodarts). These come from the Chrome Web Store and from other developers. DartDeck adds them as a
+Autodarts has its own page: play, set up the board, update and, if you like, add browser extensions (Autodarts Layouts,
+Tools for Autodarts). These come from the Chrome Web Store and from other developers. DartDeck adds them as a
 policy for Chromium, which is why the browser says “Managed by your organization”.
 
-A dartboard in the design from DartBridge hangs in the background. Under “Settings → Background” you can choose one of
-nine fixed designs instead and also use the board as your desktop wallpaper.
+Under “Dartboard” you design your own board with colors, texts, fonts and logos, or use the design from DartBridge. It hangs
+in the background and, if you like, on the desktop and on the drawn board in Autodarts.
 
 ## Touchscreen
 

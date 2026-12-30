@@ -22,12 +22,12 @@ Unter „Spielen“ startet ein Tipp auf die Kachel die App. Mit „Anordnen“ 
 wo du sie haben willst; Vollbild und Fenster merken sich ihre Anordnung getrennt. DartBridge ist in DartDeck eingebaut.
 Mehr dazu steht in der Leiste unter „Anleitung“.
 
-Autodarts hat eine eigene Seite: spielen, Board einrichten, aktualisieren und auf Wunsch Browser-Erweiterungen (Stylus,
-Autodarts Layouts, Tools for Autodarts). Diese kommen aus dem Chrome Web Store und von anderen Entwicklern. DartDeck
+Autodarts hat eine eigene Seite: spielen, Board einrichten, aktualisieren und auf Wunsch Browser-Erweiterungen
+(Autodarts Layouts, Tools for Autodarts). Diese kommen aus dem Chrome Web Store und von anderen Entwicklern. DartDeck
 trägt sie als Richtlinie für Chromium ein, deshalb zeigt der Browser „Wird von deiner Organisation verwaltet“ an.
 
-Im Hintergrund hängt ein Dartboard im Design aus DartBridge. Unter „Einstellungen → Hintergrund“ kannst du stattdessen
-eins von neun festen Designs wählen und das Board auch als Hintergrundbild für den Schreibtisch benutzen.
+Unter „Dartboard“ gestaltest du dein eigenes Board mit Farben, Texten, Schriften und Logos oder übernimmst das Design aus
+DartBridge. Es hängt im Hintergrund, auf Wunsch auch auf dem Schreibtisch und auf dem gezeichneten Board in Autodarts.
 
 ## Touchscreen
 

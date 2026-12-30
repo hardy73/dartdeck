@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
-from . import __version__, anzeige, aufraeumen, core, extras, scheibe, schritte, system, touch, ui, updates, waydroid
+from . import __version__, anzeige, aufraeumen, core, extras, schritte, system, touch, ui, updates, waydroid
 from .fernzugriff_karte import Fernzugriff
 from .rechner import System
 from .spielen import SIZES
@@ -34,7 +34,6 @@ class Einstellungen(ui.View):
     title, icon = tr("Einstellungen"), "gear"
     diagnosed = Signal(str, bool)          # Meldung, True = Fehler
     system_read = Signal(object)           # {Schalter: an}
-    previewed = Signal(str, str)           # Vorschau: Design, Pfad
     language_step = Signal(str)            # Zwischenstand beim Umstellen der Sprache
     language_set = Signal(str, str, bool)  # Sprache, Hinweis oder Fehlertext, umgestellt?
     unused_step = Signal(str)              # Zwischenstand beim Entfernen von Apps
@@ -64,7 +63,7 @@ class Einstellungen(ui.View):
         names.setSpacing(6)
         sections = ((tr("Sprache"), [[self._language]]),
                     (tr("Anzeige"), [[self._tiles], [self._windows]]),
-                    (tr("Hintergrund"), [[self._designs], [self._background]]),
+                    (tr("Hintergrund"), [[self._background], [self._design]]),
                     (tr("Bildschirm und Touch"), [[self._sizes], [self._screens, self._keyboard]]),
                     (tr("Board"), [[self._board]]),
                     (tr("Google und Apps"), [[self._account]]),
@@ -91,8 +90,6 @@ class Einstellungen(ui.View):
         row.addWidget(self.stack, 1)
         self.box.addLayout(row, 1)
         self.open_section(0)
-        self.looking = False               # Vorschaubilder werden gerade geholt
-        self.previewed.connect(self.designs.show_picture)
         self.diagnosed.connect(self.on_diagnosed)
         self.system_read.connect(self.on_system)
         self.slim_set.connect(self.on_slim_set)
@@ -164,14 +161,11 @@ class Einstellungen(ui.View):
         lay.addWidget(ui.label(tr("Android-Apps und Autodarts"), wrap=True))
         self._switch(lay, modes, lambda: self.cfg.fullscreen, self.set_fullscreen)
 
-    def _designs(self, lay):
+    def _design(self, lay):
         lay.addWidget(ui.label(tr("Design des Dartboards"), "heading", wrap=True))
-        self.designs = ui.Previews([("own", tr("Wie in DartBridge"))] + [(key, d[0]) for key, d in scheibe.DESIGNS.items()],
-                                   self.pick_design)
-        lay.addWidget(self.designs)
-        lay.addWidget(ui.label(tr("Das erste Bild zeigt das Design, das gerade in DartBridge eingestellt ist. Ist es gewählt, "
-                               "übernimmt DartDeck jede Änderung nach wenigen Sekunden."), "muted", wrap=True))
-        lay.addWidget(ui.button(tr("Design in DartBridge ändern"), lambda: self.win.go("dartbridge")))
+        lay.addWidget(ui.label(tr("Farben, Zahlen, Texte und Logos stellst du unter „Dartboard“ ein. Dasselbe Design gilt für den "
+                               "Hintergrund, den Schreibtisch und auf Wunsch für Autodarts."), "muted", wrap=True))
+        lay.addWidget(ui.button(tr("Dartboard gestalten"), lambda: self.win.go("dartboard")))
 
     def _background(self, lay):
         lay.addWidget(ui.label(tr("Dartboard im Hintergrund"), "heading", wrap=True))
@@ -441,15 +435,11 @@ class Einstellungen(ui.View):
         self.stack.setCurrentIndex(index)
         self.section_group.button(index).setChecked(True)
         self.pick.setCurrentIndex(index)
-        if hasattr(self, "looking"):
-            self.look_designs()
 
     def refresh(self):
         for group, values, read in self.switches:
             if read() in values:
                 group.button(values.index(read())).setChecked(True)      # loest kein clicked aus
-        self.designs.tiles[self.cfg.board if self.cfg.board in self.designs.tiles else "own"].setChecked(True)
-        self.look_designs()
         self.wall_row.set(self.cfg.wallpaper)
         slider = self.sliders["board"][0]
         slider.setEnabled(self.cfg.background != "off")
@@ -555,26 +545,6 @@ class Einstellungen(ui.View):
                               "sonst käme die neue Version gleich wieder. Die Anordnung der Kacheln kann verloren gehen."),
                               tr("Zurück")):
             self.win.leave_for("back")
-
-    def pick_design(self, key):
-        self.win.set_board(key)
-        self.refresh()
-
-    def look_designs(self):
-        """Vorschaubilder holen, solange man sie sieht; das Design aus DartBridge jedes Mal neu."""
-        if self.looking or not self.designs.isVisible():
-            return
-        self.looking = True
-        keys = ["own"] + [k for k in scheibe.DESIGNS if k not in self.designs.paths]
-
-        def run():
-            try:
-                for key in keys:
-                    self.previewed.emit(key, scheibe.preview(self.cfg, key))
-            except (RuntimeError, core.AppError, OSError):     # Fenster zu oder Platte voll: dann ohne Bild
-                pass
-            self.looking = False
-        threading.Thread(target=run, daemon=True).start()
 
     def set_board(self, mode):
         self.cfg.bt_mode = mode

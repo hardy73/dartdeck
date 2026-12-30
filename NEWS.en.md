@@ -1,5 +1,12 @@
 # What's new in DartDeck
 
+## 4.8.0
+- New in the sidebar: “Dartboard”. Design your own board here, even without DartBridge: colors, number ring, texts, fonts and logos. You can save up to twelve designs of your own.
+- You can also use your design in Autodarts. Turn on “Use in Autodarts” under “Dartboard → Autodarts”.
+- The Stylus extension is gone from the Autodarts page, because DartDeck now applies the design itself. If you had turned it on there, Chromium uninstalls it along with the styles saved in it. If you still need it, install it from the Chrome Web Store.
+- You can choose the status display in Autodarts: ring, glow, number ring, number ring with glow, or off. You also set its strength and blinking. If darts are still in the board after your throw, it lights up yellow.
+- Edit your own logos right in DartDeck: remove the background, crop, erase and rotate.
+
 ## 4.7.1
 - The dartboard in the background is now fully visible and no longer cut off at the top and bottom. You can set its size under “Settings → Background”.
 - On the desktop, it sits between the top bar and the dock instead of partly behind them. If you change their size, it adapts.

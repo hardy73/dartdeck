@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "DartDeck",
-  "version": "2.0",
-  "description": "Menü im Autodarts-Fenster von DartDeck: Wurferkennung, Vollbild, Beenden",
+  "version": "3.0",
+  "description": "Menü im Autodarts-Fenster von DartDeck: Wurferkennung, Vollbild, Beenden; eigenes Dartboard",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs3MInhYMSCfPGk9AODTMVvOdxPJHjH9yLmu68tSX28N6+2t5r6fGgt2e8W/Z1LBoUVSvi/yE9fnn80c8Kuj9Kc4Dw038aKBYEFHi5Vnj/8/45G+S0ROTRbc5wFYZVrFMR9Y/LQED1Ej8vrJYLXmVwRmEjcmuE475qpDFmtWRpBWlUxP+eClcGtTMcvwXMVgXOAGXV9vkXb5IxWq1FyT1F53NELVj2DZ9O58fL49AwwsHTgnQGWMZKlspGJKOSKCekYMN32w04bk0nej2t2jDqxRKa5nW+LSWA4s7xa/8Dd/HXDU8IYbTaCLIHSpJL29x5bU2jB7zv3wrBE0M807R6QIDAQAB",
   "permissions": ["nativeMessaging"],
-  "background": { "service_worker": "hintergrund-3.js" },
-  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_end" }]
+  "background": { "service_worker": "hintergrund-4.js" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_end" },
+    { "matches": ["https://play.autodarts.io/*", "https://play.autodarts.com/*"], "js": ["brett.js"], "run_at": "document_start" }]
 }

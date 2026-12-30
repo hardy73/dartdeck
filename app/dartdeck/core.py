@@ -72,8 +72,13 @@ class Config:
     layouts: dict = field(default_factory=dict)     # eigene Anordnung in „Spielen“, siehe spielen.Grid
     background: str = "strong"       # Board im Hintergrund: strong | normal | off
     background_size: int = 100       # Groesse dieses Boards in Prozent, 100 = fuellt den Platz
-    board: str = "own"               # Design des Boards: Schluessel aus scheibe.DESIGNS | own = aus DartBridge
+    board: str = "own"               # Design des Boards: own = aus DartBridge | mine = aus designs.py | Schluessel aus
+                                     # scheibe.DESIGNS (bis 4.7)
     board_file: str = ""             # zuletzt gezeichnetes Bild
+    autodarts_board: bool = False    # dieses Design auch in Autodarts
+    ring: str = ""                   # Statusanzeige in Autodarts, siehe autodarts_brett.RINGS
+    ring_size: int = 4               # ihre Staerke, 1 bis 10
+    ring_blink: str = "blink"        # solange das Board startet oder kalibriert: blink | pulse | off
     wallpaper: bool = False          # dasselbe Board auch auf dem Schreibtisch
     wallpaper_old: dict = field(default_factory=dict)      # was dort vorher eingestellt war
     apps: list = field(default_factory=list)

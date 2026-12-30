@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, core, extras, finder, scheibe, schritte, sprache, system, touch, updates, waydroid
+from . import __version__, autodarts, autodarts_brett, core, extras, finder, scheibe, schritte, sprache, system, touch, updates, waydroid
 from .core import AppError
 from .sprache import tr
 
@@ -23,6 +23,7 @@ def build_window(cfg):
     from .autodarts_seite import Autodarts
     from .browser import Browser, chosen, find
     from .dartbridge_seite import DartBridge, Guide
+    from .dartboard_seite import Dartboard
     from .einrichtung import Einrichtung
     from .einstellungen import Einstellungen
     from .neue_apps import NeueApps
@@ -92,7 +93,7 @@ def build_window(cfg):
             self.back_key, self.back = None, QPixmap()
             self.painting, self.wall, self.paint_problem = threading.Lock(), None, ""
             self.panels = None             # Hoehe von oberer Leiste und Dock, None = neu nachsehen
-            for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)),
+            for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)), ("dartboard", Dartboard(self)),
                               ("dartbridge", DartBridge(self)), ("verwalten", Verwalten(self)),
                               ("neu", NeueApps(self)), ("anleitung", Guide(self)),
                               ("einstellungen", Einstellungen(self))):
@@ -268,6 +269,7 @@ def build_window(cfg):
                     if cfg.wallpaper and wall[0] and wall != self.wall:
                         system.set_wallpaper(cfg, scheibe.desktop(Path(wall[0]), *wall[1:]))
                         self.wall = wall
+                    autodarts_brett.publish(cfg)
             threading.Thread(target=self.quietly, args=(job,), daemon=True).start()
 
         def panels_changed(self):

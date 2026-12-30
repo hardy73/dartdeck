@@ -1,5 +1,12 @@
 # Neues in DartDeck
 
+## 4.8.0
+- Neu in der Leiste: „Dartboard“. Hier gestaltest du dein Board, auch ohne DartBridge: Farben, Zahlenring, Texte, Schriften und Logos. Bis zu zwölf eigene Designs kannst du speichern.
+- Dein Design kannst du auch in Autodarts benutzen. Schalte dazu unter „Dartboard → Autodarts“ „In Autodarts verwenden“ ein.
+- Die Erweiterung Stylus ist aus der Autodarts-Seite entfernt, weil DartDeck das Design jetzt selbst einsetzt. Hattest du sie dort eingeschaltet, deinstalliert Chromium sie samt den darin gespeicherten Stilen. Brauchst du sie weiter, installiere sie aus dem Chrome Web Store.
+- Die Statusanzeige in Autodarts ist wählbar: Ring, Glow, Zahlenring, Zahlenring mit Glow oder aus. Stärke und Blinken stellst du ein. Stecken nach dem Wurf noch Pfeile, leuchtet sie gelb.
+- Eigene Logos bearbeitest du direkt in DartDeck: Hintergrund entfernen, zuschneiden, radieren und drehen.
+
 ## 4.7.1
 - Die Dartscheibe im Hintergrund ist jetzt ganz zu sehen und nicht mehr oben und unten abgeschnitten. Ihre Größe stellst du unter „Einstellungen → Hintergrund“ ein.
 - Auf dem Schreibtisch liegt sie zwischen oberer Leiste und Dock, statt teilweise dahinter. Änderst du deren Größe, passt sie sich an.

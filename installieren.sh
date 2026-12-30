@@ -253,6 +253,29 @@ system_eintraege() {
     sudo restorecon "$BIN/dartdeck" "$SYMBOL/dartdeck.svg" "$MENUE/dartdeck.desktop"
 }
 
+# Stylus gehoert seit 4.8.0 nicht mehr dazu. Ohne Schalter koennte man es sonst nie mehr loswerden
+stylus_austragen() {
+    local f=$W/etc/chromium/policies/managed/dartdeck.json
+    grep -qs clngdbkpkpeebahjckkjfobafhncgmne "$f" || return 0
+    sudo python3 -I - "$f" <<'PY' || t "  Stylus ließ sich nicht austragen" "  Could not remove Stylus"
+import json
+import os
+import sys
+path = sys.argv[1]
+with open(path) as f:
+    data = json.load(f)
+data["ExtensionSettings"].pop("clngdbkpkpeebahjckkjfobafhncgmne", None)
+if data["ExtensionSettings"]:
+    with open(path + ".neu", "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    os.chmod(path + ".neu", 0o644)
+    os.replace(path + ".neu", path)
+else:
+    os.unlink(path)
+PY
+}
+
 selinux_modul() {
     local liste prio
     sudo semodule -i android/dartdeck_waydroid.cil
@@ -306,6 +329,7 @@ neu|update)
     programm
     melde "$(t "Startmenü" "Start menu")"
     system_eintraege
+    stylus_austragen
     sudo rm -rf -- "${NEU:?}/venv.alt"
     t "DartDeck ist installiert." "DartDeck is installed." ;;
 umzug)

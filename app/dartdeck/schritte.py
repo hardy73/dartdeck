@@ -68,7 +68,7 @@ STEPS = (
          tr("Automatische Wurferkennung mit Kameras. Nur sinnvoll, wenn du Kameras am Board hast.")),
     Step("extensions", tr("Browser-Erweiterungen für Autodarts"), erweiterungen.all_active,
          _root("extensions", dict.fromkeys(erweiterungen.EXTENSIONS, True)), "wahl",
-         tr("Stylus, Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
+         tr("Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
          "und können mitlesen, was du auf der Spielseite tust.")),
     Step("unused", tr("Unbenutzte Apps entfernen"), lambda: not system.unused(), _root("unused", []), "wahl",
          tr("Entfernt vorinstallierte Programme wie LibreOffice, Firefox, Karten, Kalender und Texteditor. Deine Dateien "

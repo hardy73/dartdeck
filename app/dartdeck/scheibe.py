@@ -7,13 +7,14 @@ import base64
 import hashlib
 import json
 import math
+import threading
 import urllib.request
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import (QColor, QFont, QImage, QPainter, QPainterPath, QPainterPathStroker, QPen, QRadialGradient,
-                           QRawFont)
+                           QRawFont, QTransform)
 
-from . import core
+from . import core, designs
 from .sprache import tr
 
 DESIGNS = {                                # dieselben wie in DartBridge
@@ -99,8 +100,9 @@ def preset(key):
     return {**d, "num": d["ring"], "slots": slots, "nfont": ("sg", True, False, False)}
 
 
-def own(board):
-    """Design aus DartBridge (config.board), streng gelesen."""
+def own(board, rename=False):
+    """Design aus DartBridge (config.board) oder aus designs.py, streng gelesen. rename: den Namen ersetzen, den
+    DartBridge von sich aus aufdruckt"""
     if not isinstance(board, dict):
         board = {}
     d = preset(board.get("d"))
@@ -116,7 +118,7 @@ def own(board):
         text = board.get("name" if n == 1 else "sub")
         if text is not None:
             slot["text"] = str(text).strip()[:24 if n == 1 else 16]
-        if slot["text"] == "DARTBRIDGE":   # der Name, den DartBridge von sich aus aufdruckt
+        if rename and slot["text"] == "DARTBRIDGE":
             slot["text"] = "DARTDECK"
         slot["size"] = _num(board.get(f"size{n}"), 5, 20, slot["size"])
         if get("font") in FONTS:
@@ -142,40 +144,82 @@ def _json(cfg, path):
         return None
 
 
-def bridge(cfg):
-    """Das Design, das gerade in DartBridge eingestellt ist, None = nicht erreichbar."""
+def _bridge(cfg):
     answer = _json(cfg, "/api/status")
     conf = answer.get("config") if isinstance(answer, dict) else None
-    return own(conf.get("board")) if isinstance(conf, dict) else None
+    return conf.get("board") or {} if isinstance(conf, dict) else None
+
+
+def bridge(cfg):
+    """Das Design, das gerade in DartBridge eingestellt ist, None = nicht erreichbar."""
+    board = _bridge(cfg)
+    return None if board is None else own(board, True)
+
+
+def bridge_style(cfg):
+    """Dasselbe im Format von designs.py zum Weiterbearbeiten; holt auch die Logos."""
+    board = _bridge(cfg)
+    if board is None:
+        return None
+    st = designs.clean({"name": "DARTDECK"} | board)
+    if st["name"].strip() == "DARTBRIDGE":
+        st["name"] = "DARTDECK"
+    logos_of(cfg, own(st))
+    return st
 
 
 def current(cfg):
     """Design laut Einstellungen. Ist DartBridge nicht erreichbar, None: Dann bleibt das letzte Bild."""
+    if cfg.board == "mine":
+        return own(designs.Designs().now)
     d = bridge(cfg) if cfg.board == "own" else preset(cfg.board)
     return d or (None if cfg.board_file else preset("light"))     # beim ersten Start laeuft DartBridge vielleicht noch nicht
 
 
 def logo(cfg, n, slot):
-    """Eigenes Logo aus DartBridge, sonst ihr Zeichen; ohne leeren Rand."""
+    """Eigenes Logo, von hier oder aus DartBridge, sonst ihr Zeichen; ohne leeren Rand. cfg None = nur hier nachsehen"""
     ident = slot["logo"]["id"]
-    answer = (_json(cfg, f"/api/board/logo?id={ident}") or _json(cfg, f"/api/board/logo?n={n}")) if ident else None
-    data = str(answer.get("cut", "")) if isinstance(answer, dict) else ""
-    img = QImage()
+    answer = None
+    if ident:
+        try:
+            answer = json.loads(designs.logo_file(ident).read_text())
+        except (OSError, ValueError):
+            answer = cfg and (_json(cfg, f"/api/board/logo?id={ident}") or _json(cfg, f"/api/board/logo?n={n}"))
+            if isinstance(answer, dict) and answer.get("cut"):      # aufheben: DartBridge ist nicht immer da
+                designs.write(designs.logo_file(ident), json.dumps(answer))
+    img = trimmed(picture_of(answer.get("cut") if isinstance(answer, dict) else ""))
+    return standard_logo() if img.isNull() else img
+
+
+def picture_of(data):
+    """Bild aus einer data:-Adresse"""
+    data = str(data or "")
     if data.startswith("data:image/"):
         try:
-            img = QImage.fromData(base64.b64decode(data.partition(",")[2]))
+            return QImage.fromData(base64.b64decode(data.partition(",")[2]))
         except ValueError:
             pass
-    if not img.isNull():
-        alpha = img.convertToFormat(QImage.Format_Alpha8)
-        rows, step = bytes(alpha.constBits()), alpha.bytesPerLine()
-        seen = bytes(int(v > 12) for v in range(256))
-        lines = [rows[y * step:y * step + alpha.width()].translate(seen) for y in range(alpha.height())]
-        used = [y for y, line in enumerate(lines) if 1 in line]
-        if used:
-            left = min(lines[y].index(1) for y in used)
-            right = max(lines[y].rindex(1) for y in used)
-            return img.copy(QRect(left, used[0], right - left + 1, used[-1] - used[0] + 1))
+    return QImage()
+
+
+def trimmed(img):
+    """Ohne leeren Rand, damit die Groesse zum sichtbaren Teil passt. Leeres Bild, wenn nichts zu sehen ist."""
+    if img.isNull():
+        return img
+    alpha = img.convertToFormat(QImage.Format_Alpha8)
+    rows, step = bytes(alpha.constBits()), alpha.bytesPerLine()
+    seen = bytes(int(v > 12) for v in range(256))
+    lines = [rows[y * step:y * step + alpha.width()].translate(seen) for y in range(alpha.height())]
+    used = [y for y, line in enumerate(lines) if 1 in line]
+    if not used:
+        return QImage()
+    left = min(lines[y].index(1) for y in used)
+    right = max(lines[y].rindex(1) for y in used)
+    return img.copy(QRect(left, used[0], right - left + 1, used[-1] - used[0] + 1))
+
+
+def standard_logo():
+    """Zeichen von DartBridge"""
     img = QImage(460, 480, QImage.Format_ARGB32_Premultiplied)
     img.fill(0)
     p = QPainter(img)
@@ -225,8 +269,19 @@ class Letters:
         return _turned(path, scale=.01), width / 100
 
 
+_here = threading.local()
+
+
+def letters_of(key, bold):
+    """Schriften nur einmal je Faden laden: QRawFont darf nicht in einem anderen benutzt werden."""
+    if not hasattr(_here, "letters"):
+        _here.letters = {}
+    if (key, bold) not in _here.letters:
+        _here.letters[key, bold] = Letters(key, bold)
+    return _here.letters[key, bold]
+
+
 def _turned(path, dx=0.0, dy=0.0, scale=1.0, angle=0.0, slant=False):
-    from PySide6.QtGui import QTransform
     t = QTransform()
     t.rotate(angle)
     t.translate(dx, dy)
@@ -247,7 +302,7 @@ def _thicker(path, width):
 def _text_slot(slot):
     if not slot["text"]:
         return None
-    letters, gap = Letters(slot["font"], slot["bold"]), FONTS[slot["font"]]
+    letters, gap = letters_of(slot["font"], slot["bold"]), FONTS[slot["font"]]
     glyphs = [letters.glyph(c) for c in slot["text"]]
     boxes = [g.boundingRect() for g, _ in glyphs if not g.isEmpty()]
     if not boxes:
@@ -281,57 +336,78 @@ def _logo_slot(slot, img):
     return {"logo": o, "img": img, "s": s, "w": (abs(w * math.cos(a)) + abs(h * math.sin(a))) * s}
 
 
-def _print(p, d, logos):
-    """Fuenfmal der erste Platz, dazwischen der zweite; zu Breites wird verkleinert."""
+def prints(d, logos):
+    """Teile des Aufdrucks: fuenfmal der erste Platz, dazwischen der zweite; zu Breites wird verkleinert.
+    [("text", erster Winkel, Umriss, Rand oder None, nur Umriss?) oder ("logo", erster Winkel, Bild, QTransform, Farbe)];
+    ein Logo liegt mit seiner Mitte bei 0"""
     parts = [_logo_slot(s, logos[n]) if s.get("logo") else _text_slot(s) for n, s in enumerate(d["slots"])]
     both = all(parts)
     total = sum(x["w"] for x in parts if x) / (2 if both else 1)
     k = min(1, (MIDDLE * math.radians(36 if both else 72) - 8) / max(1, total))
-    ink = real(d["print"])
+    out = []
     for n, part in enumerate(parts):
         if not part:
             continue
+        if "img" in part:
+            o, s = part["logo"], part["s"] * k
+            t = QTransform()
+            t.rotate(math.degrees(o["side"] / MIDDLE))
+            t.translate(0, -(MIDDLE + .5 + o["rad"]))
+            t.rotate(o["rot"])
+            t.scale(s, s)
+            out.append(("logo", n * 36, part["img"], t, o["color"]))
+            continue
         shape = QPainterPath()
-        if "img" not in part:
-            slot, size, gap = part["slot"], part["size"] * k, part["gap"]
-            at = -part["w"] * k / 2
-            for path, width in part["glyphs"]:
-                angle = math.degrees((at + width * size / 2) / MIDDLE)
-                shape.addPath(_turned(path, -width * size / 2, -MIDDLE + size * part["cap"] / 2, size, angle, slot["italic"]))
-                at += (width + gap) * size
-            edge = max(1, size * (.15 if slot["bold"] else .1)) if slot["outline"] else \
-                size * .05 if slot["bold"] and slot["font"] in ONE else 0
-            rim = _thicker(shape, edge) if edge else None
-            shape.setFillRule(Qt.WindingFill)
+        slot, size, gap = part["slot"], part["size"] * k, part["gap"]
+        at = -part["w"] * k / 2
+        for path, width in part["glyphs"]:
+            angle = math.degrees((at + width * size / 2) / MIDDLE)
+            shape.addPath(_turned(path, -width * size / 2, -MIDDLE + size * part["cap"] / 2, size, angle, slot["italic"]))
+            at += (width + gap) * size
+        edge = max(1, size * (.15 if slot["bold"] else .1)) if slot["outline"] else \
+            size * .05 if slot["bold"] and slot["font"] in ONE else 0
+        rim = _thicker(shape, edge) if edge else None
+        shape.setFillRule(Qt.WindingFill)
+        if rim:
+            rim.setFillRule(Qt.WindingFill)
+        out.append(("text", n * 36, shape, rim, slot["outline"]))
+    return out
+
+
+def tinted(img, color):
+    img = img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    q = QPainter(img)
+    q.setCompositionMode(QPainter.CompositionMode_SourceIn)
+    q.fillRect(img.rect(), color)
+    q.end()
+    return img
+
+
+def _print(p, d, logos, tone):
+    """tone(Farbe) = Farbe, mit der gemalt wird"""
+    for kind, first, shape, extra, last in prints(d, logos):
+        if kind == "logo" and last:
+            shape = tinted(shape, tone(last))
         for i in range(5):
             p.save()
-            p.rotate(i * 72 + n * 36)
-            if "img" in part:
-                o, img, s = part["logo"], part["img"], part["s"] * k
-                if o["color"]:
-                    img = img.convertToFormat(QImage.Format_ARGB32_Premultiplied)
-                    q = QPainter(img)
-                    q.setCompositionMode(QPainter.CompositionMode_SourceIn)
-                    q.fillRect(img.rect(), real(o["color"]))
-                    q.end()
-                p.rotate(math.degrees(o["side"] / MIDDLE))
-                p.translate(0, -(MIDDLE + .5 + o["rad"]))
-                p.rotate(o["rot"])
-                w, h = img.width() * s, img.height() * s
-                p.drawImage(QRectF(-w / 2, -h / 2, w, h), img)
+            p.rotate(first + i * 72)
+            if kind == "logo":
+                p.setTransform(extra, True)
+                w, h = shape.width(), shape.height()
+                p.drawImage(QRectF(-w / 2, -h / 2, w, h), shape)
             else:
                 p.setPen(Qt.NoPen)
-                if rim:
-                    p.fillPath(rim, ink)
-                p.fillPath(shape, real(d["surround"]) if part["slot"]["outline"] else ink)
+                if extra:
+                    p.fillPath(extra, tone(d["print"]))
+                p.fillPath(shape, tone(d["surround"] if last else d["print"]))
             p.restore()
 
 
 # ---------------------------------------------------------------- Zahlenring
-def _numbers(d):
+def numbers(d):
     """(Ring mit Stegen, Zahlen, deren Rand, nur Umriss?)"""
     key, bold, italic, outline = d["nfont"]
-    letters, points = Letters(key, bold), STICKS[key + ("7" if bold and key not in ONE else "4")]
+    letters, points = letters_of(key, bold), STICKS[key + ("7" if bold and key not in ONE else "4")]
     one = -letters.glyph("1")[0].boundingRect().top()      # Pacifico: Ziffern niedriger als Grossbuchstaben
     ring_r, thick, cap = 220, 2.2, 8.05
     middle = ring_r - thick / 2 - 2.83 - cap
@@ -366,7 +442,7 @@ def _numbers(d):
     return ring, digits, rim, outline
 
 
-def _soft(img, times):
+def soft(img, times):
     """Weichzeichnen durch Verkleinern und Vergroessern."""
     size = img.size()
     small = img.scaled(size / times, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
@@ -438,7 +514,7 @@ def draw(d, logos=(None, None)):
     for r, color in ((15.9, c["green"]), (6.35, c["red"])):
         p.setBrush(color)
         p.drawEllipse(QPointF(0, 0), r, r)
-    _print(p, d, logos)
+    _print(p, d, logos, real)
     p.setBrush(Qt.NoBrush)
     p.setPen(QPen(c["wire"], 1.15))
     for i in range(20):
@@ -457,7 +533,7 @@ def draw(d, logos=(None, None)):
     p.drawImage(0, 0, twice)
     p.end()
 
-    ring, digits, rim, outline = _numbers(d)
+    ring, digits, rim, outline = numbers(d)
     shape = [(ring, real(d["ring"])), (rim.united(digits), real(d["num"]))]
     shadow = _layer()
     p = _pen(shadow)
@@ -465,10 +541,43 @@ def draw(d, logos=(None, None)):
         p.fillPath(path.translated(1.5, 2.0), QColor(0, 0, 0, 200))
     p.end()
     p = QPainter(img)
-    p.drawImage(0, 0, _soft(shadow, 5))
+    p.drawImage(0, 0, soft(shadow, 5))
     p.drawImage(0, 0, _metal(shape, (digits, real(d["surround"])) if outline else None))
     p.end()
     return img.convertToFormat(QImage.Format_RGB32)
+
+
+# ---------------------------------------------------------------- Flach: Vorschau im Editor, Bild fuer Autodarts
+def flat(p, d, logos, ink=None):
+    """Ohne Sisal und Licht in den Farben des Designs, 450 x 450 mm um die Mitte. ink = andere Farbe fuer Zahlen und Ring"""
+    def tone(color):
+        return QColor(color)
+    p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+    p.setPen(Qt.NoPen)
+    p.setBrush(tone(d["surround"]))
+    p.drawEllipse(QPointF(0, 0), 225, 225)
+    for i in range(20):
+        field, ring = (d["dark"], d["red"]) if i % 2 == 0 else (d["light"], d["green"])
+        for r, color in ((170, ring), (162, field), (107, ring), (99, field)):
+            p.setBrush(tone(color))
+            p.drawPie(QRectF(-r, -r, 2 * r, 2 * r), round((81 - i * 18) * 16), 18 * 16)
+    for r, color in ((15.9, d["green"]), (6.35, d["red"])):
+        p.setBrush(tone(color))
+        p.drawEllipse(QPointF(0, 0), r, r)
+    p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(tone(d["wire"]), .9))
+    for i in range(20):
+        a = (i - .5) * math.pi / 10
+        s, k = math.sin(a), -math.cos(a)
+        p.drawLine(QPointF(15.9 * s, 15.9 * k), QPointF(170 * s, 170 * k))
+    for r in RINGS:
+        p.drawEllipse(QPointF(0, 0), r, r)
+    _print(p, d, logos, tone)
+    ring, digits, rim, outline = numbers(d)
+    p.setPen(Qt.NoPen)
+    p.fillPath(ring, QColor(ink or d["ring"]))
+    p.fillPath(rim, QColor(ink or d["num"]))
+    p.fillPath(digits, tone(d["surround"]) if outline else QColor(ink or d["num"]))
 
 
 # ---------------------------------------------------------------- Dateien
@@ -477,32 +586,13 @@ def _path(kind, d):
     return FOLDER / f"{kind}-{name}.{'png' if kind == 'klein' else 'jpg'}"
 
 
+def logos_of(cfg, d):
+    return [logo(cfg, n, s) if s.get("logo") else None for n, s in enumerate(d["slots"], 1)]
+
+
 def _drawn(cfg, d):
     FOLDER.mkdir(parents=True, exist_ok=True)
-    return draw(d, [logo(cfg, n, s) if s.get("logo") else None for n, s in enumerate(d["slots"], 1)])
-
-
-def preview(cfg, key):
-    """Pfad eines kleinen, rund ausgeschnittenen Bildes zu einem Design; "own" = wie jetzt in DartBridge, "" = unbekannt."""
-    d = bridge(cfg) if key == "own" else preset(key)
-    if d is None:
-        return ""
-    path = _path("klein", d)
-    if not path.exists():
-        edge, small = round(SIZE / 2 * (1 - 226 / HALF)), 280
-        board = _drawn(cfg, d).copy(edge, edge, SIZE - 2 * edge, SIZE - 2 * edge)
-        img = QImage(small, small, QImage.Format_ARGB32_Premultiplied)
-        img.fill(0)
-        p = QPainter(img)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        round_ = QPainterPath()
-        round_.addEllipse(QRectF(1, 1, small - 2, small - 2))
-        p.setClipPath(round_)
-        p.drawImage(0, 0, board.scaled(small, small, Qt.IgnoreAspectRatio, Qt.SmoothTransformation))
-        p.end()
-        _store(img, path)
-        _tidy("klein-*.png", 24)
-    return str(path)
+    return draw(d, logos_of(cfg, d))
 
 
 FIT = .95 / .86                                # das Board fuellt 86 % seines Bildes und soll 95 % des Platzes fuellen

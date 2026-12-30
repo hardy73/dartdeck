@@ -13,11 +13,12 @@ PROFILE = core.DATA / "autodarts-browser"
 EXTENSION = Path(__file__).with_name("autodarts_fenster")      # Menue: im Vollbild gibt es sonst keine Knoepfe
 EXTENSION_ID = "enndikmfhmcnaldfddghghllodocgjdi"              # folgt aus "key" im manifest.json
 MODE = PROFILE / "vollbild"                                    # schreibt HOST, wenn man im Fenster umschaltet
+LOOK = PROFILE / "brett.json"                                 # Dartboard und Statusanzeige, siehe autodarts_brett.py
 HOST = """#!/usr/bin/python3 -I
 # Von DartDeck: Chromium startet das fuer das Menue im Autodarts-Fenster. Es merkt sich Vollbild oder Fenster und
 # steuert die Wurferkennung auf diesem Rechner (Befehle aus Autodarts 2 und 3) und die Lautstaerke des Systems.
-import json, subprocess, sys, urllib.request
-MODE, PORTS = @MODE@, @PORTS@
+import json, os, select, subprocess, sys, urllib.request
+MODE, PORTS, LOOK = @MODE@, @PORTS@, @LOOK@
 DO = {"reset": ("POST", "reset"), "calibrate": ("POST", "config/calibration/auto"), "start": ("PUT", "start")}
 direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -63,14 +64,50 @@ def volume(percent):       # des Systems, None = nur nachsehen; WirePlumber merk
         return {"ok": False, "volume": None}
 
 
+def send(answer):
+    answer = json.dumps(answer).encode()
+    sys.stdout.buffer.write(len(answer).to_bytes(4, sys.byteorder) + answer)
+    sys.stdout.buffer.flush()
+
+
+def watch():               # bis die Seite zugeht: neues Dartboard und "Pfeile stecken noch" melden
+    seen, status, said = None, False, None
+    while True:
+        try:
+            now = os.stat(LOOK).st_mtime_ns
+        except OSError:
+            now = 0
+        if now != seen:
+            seen, look = now, {}
+            try:
+                look = json.load(open(LOOK))
+            except (OSError, ValueError):
+                pass
+            status = look.get("status") is True
+            send({"css": str(look.get("css", ""))})
+        word = ""
+        if status:
+            now_ = board("state")["state"] or {}
+            word = "takeout" if now_.get("status", "").lower() == "takeout" else ""
+        if word != said:
+            said = word
+            send({"board": word})
+        if select.select([sys.stdin], [], [], 1)[0]:
+            return
+
+
 size = int.from_bytes(sys.stdin.buffer.read(4), sys.byteorder)
 message = json.loads(sys.stdin.buffer.read(min(size, 1000)))
 if "full" in message:
     open(MODE, "w").write("1" if message["full"] is True else "0")
-answer = (board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
-          else {"ok": True})
-answer = json.dumps(answer).encode()
-sys.stdout.buffer.write(len(answer).to_bytes(4, sys.byteorder) + answer)
+if "watch" in message:
+    try:
+        watch()
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+    sys.exit()
+send(board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
+     else {"ok": True})
 """
 BROWSERS = ("chromium-browser", "chromium", "google-chrome", "brave-browser")
 
@@ -98,7 +135,8 @@ def listen():
     """Chromium sagen, welches Programm die Erweiterung fuer Wurferkennung und Vollbild fragt."""
     MODE.unlink(missing_ok=True)
     host = PROFILE / "melder"
-    host.write_text(HOST.replace("@MODE@", repr(str(MODE))).replace("@PORTS@", repr(autodarts.ports())))
+    host.write_text(HOST.replace("@MODE@", repr(str(MODE))).replace("@PORTS@", repr(autodarts.ports()))
+                    .replace("@LOOK@", repr(str(LOOK))))
     host.chmod(0o700)
     folder = PROFILE / "NativeMessagingHosts"
     folder.mkdir(exist_ok=True)

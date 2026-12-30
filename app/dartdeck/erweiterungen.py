@@ -8,8 +8,7 @@ import json
 from .sys_helper import EXTENSIONS, POLICY
 from .sprache import tr
 
-TEXT = {"stylus": ("Stylus", tr("Ändert das Aussehen von Webseiten, etwa das Board im Design aus DartBridge.")),
-        "layouts": ("Autodarts Layouts", tr("Andere Aufteilungen für die Spielseite von Autodarts.")),
+TEXT = {"layouts": ("Autodarts Layouts", tr("Andere Aufteilungen für die Spielseite von Autodarts.")),
         "tools": ("Tools for Autodarts", tr("Animationen, Ansagen, Caller und weitere Funktionen für Autodarts."))}
 
 

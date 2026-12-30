@@ -128,7 +128,7 @@ LOGIN_SCREEN = Path("/etc/xdg/monitors.xml")                     # gilt fuer den
 GREETER = Path("/var/lib/gdm/seat0/config")                      # Einstellungen seines Benutzers
 BLUEZ = Path("/etc/bluetooth/main.conf")
 POLICY = Path("/etc/chromium/policies/managed/dartdeck.json")
-EXTENSIONS = {"stylus": "clngdbkpkpeebahjckkjfobafhncgmne", "layouts": "chjcoefebpojnaihcjegalpfmlblgkcf",
+EXTENSIONS = {"layouts": "chjcoefebpojnaihcjegalpfmlblgkcf",
               "tools": "oolfddhehmbpdnlmoljmllcdggmkgihh"}       # Kennungen im Chrome Web Store
 UNIT = Path("/etc/systemd/system/dartbridge.service")
 UNIT_TEXT = """[Unit]

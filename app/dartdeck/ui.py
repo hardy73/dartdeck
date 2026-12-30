@@ -469,7 +469,7 @@ def logo(size):
 
 
 def symbol(name, size=40):
-    """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | book | gear."""
+    """Gezeichnetes Symbol fuer die Leiste: play | target | board | bridge | apps | book | gear."""
     icon = QIcon()
     for color, state in ((MUTED, QIcon.Off), (GREEN, QIcon.On)):
         pix = QPixmap(size * 2, size * 2)
@@ -489,6 +489,15 @@ def symbol(name, size=40):
                 p.drawEllipse(QPointF(20, 20), r, r)
             p.setBrush(QColor(color))
             p.drawEllipse(QPointF(20, 20), 2, 2)
+        elif name == "board":              # Segment mit Ringen, wie ein Farbfaecher
+            p.drawEllipse(QPointF(20, 20), 16, 16)
+            for a in range(8):
+                p.save()
+                p.translate(20, 20)
+                p.rotate(22.5 + a * 45)
+                p.drawLine(QPointF(0, -7), QPointF(0, -16))
+                p.restore()
+            p.drawEllipse(QPointF(20, 20), 5, 5)
         elif name == "apps":
             for x in (6, 23):
                 for y in (6, 23):
