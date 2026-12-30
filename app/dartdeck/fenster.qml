@@ -1,5 +1,6 @@
 // Android-Fenster: DartDeck ist fuer Waydroid der Wayland-Server und zeigt dessen Bild samt eigenen Knoepfen.
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Window
 import QtWayland.Compositor
 import QtWayland.Compositor.XdgShell
@@ -20,6 +21,9 @@ WaylandCompositor {
     property bool remoteHelp: false                 // „Selbst bedienen“ anbieten
     property bool handed: false                     // Benutzer hat voruebergehend uebernommen
     readonly property bool locked: remote !== "" && !handed
+    property int volume: -1                             // Prozent; -1 = laesst sich nicht stellen
+    signal volumeWanted(int percent)
+    property real grow: 1                           // Schriftvergroesserung von Fedora, Chromium macht sie auch mit
     property string keyboardLayout: ""              // leer = amerikanisch
     property string keyboardVariant: ""
 
@@ -270,52 +274,159 @@ WaylandCompositor {
                 onClicked: pb.clicked() }
         }
 
-        component RoundButton: Rectangle {
-            id: b
-            property string kind
-            property string tip
+        // Menue am rechten Rand zum Herausziehen oder Antippen, gleich wie in autodarts_fenster/content.js
+        component Lines: Canvas {
+            property var lines: []
+            width: 26 * root.grow; height: width; scale: 1 / root.grow      // sonst unscharf
+            onWidthChanged: requestPaint()
+            onLinesChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d"); c.reset(); c.scale(root.grow, root.grow)
+                c.strokeStyle = "#e8edf3"; c.lineWidth = 3; c.lineCap = "round"; c.lineJoin = "round"
+                for (const l of lines) {
+                    c.beginPath(); c.moveTo(l[0], l[1])
+                    for (let i = 2; i < l.length; i += 2) c.lineTo(l[i], l[i + 1])
+                    c.stroke()
+                }
+            }
+        }
+        component Entry: Rectangle {
+            id: entry
+            property string text: ""
+            property var lines: []
+            property color fill: "#263140"
             signal clicked()
-            readonly property bool hot: area.containsMouse || area.pressed
-            width: 54; height: 54; radius: 27
-            color: kind === "close" ? Qt.rgba(0.78, 0.18, 0.18, hot ? 1 : 0.72) : Qt.rgba(0.08, 0.09, 0.12, hot ? 1 : 0.72)
-            border { width: 1.5; color: "#6effffff" }
+            width: menu.wide - 24; height: 60; radius: 12; opacity: enabled ? 1 : 0.45
+            color: press.pressed ? Qt.lighter(fill, 1.3) : fill
             Accessible.role: Accessible.Button
-            Accessible.name: tip
+            Accessible.name: text
             Accessible.onPressAction: clicked()
-            Canvas {
-                anchors.fill: parent
-                property string kind: b.kind
-                onKindChanged: requestPaint()
-                onPaint: {
-                    const c = getContext("2d"); c.reset()
-                    c.strokeStyle = "white"; c.lineWidth = 4; c.lineCap = "round"; c.lineJoin = "round"
-                    const lines = { close: [[19, 19, 35, 35], [35, 19, 19, 35]], back: [[31, 17, 21, 27, 31, 37]],
-                        window: [[23, 16, 23, 23, 16, 23], [31, 38, 31, 31, 38, 31]],
-                        full: [[17, 25, 17, 17, 25, 17], [37, 29, 37, 37, 29, 37]] }[kind] || []
-                    for (const l of lines) {
-                        c.beginPath(); c.moveTo(l[0], l[1])
-                        for (let i = 2; i < l.length; i += 2) c.lineTo(l[i], l[i + 1])
-                        c.stroke()
+            Item {
+                x: 16; width: 26; height: parent.height
+                Lines { anchors.centerIn: parent; lines: entry.lines }
+            }
+            Text { x: 56; anchors.verticalCenter: parent.verticalCenter; text: entry.text; color: "#e8edf3"
+                font { family: "sans-serif"; pixelSize: 18; weight: Font.DemiBold } }
+            MouseArea { id: press; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                onClicked: { menuTimer.restart(); entry.clicked() } }
+        }
+        component VolumeSlider: Rectangle {             // Lautstaerke von Android; das ganze Feld ist der Regler
+            id: slider
+            property int value: Math.max(0, root.volume)
+            readonly property int shown: hold.pressed ? hold.want : value
+            width: menu.wide - 24; height: 60; radius: 12; color: "#263140"
+            enabled: root.volume >= 0 && !root.loading
+            opacity: enabled ? 1 : 0.45
+            Accessible.role: Accessible.Slider
+            Accessible.name: root.tr("Lautstärke")
+            Item {
+                width: parent.width * slider.shown / 100; height: parent.height; clip: true
+                Rectangle { width: slider.width; height: slider.height; radius: 12; color: "#2c7a57" }
+            }
+            Item {
+                x: 16; width: 26; height: parent.height
+                Lines { anchors.centerIn: parent; lines: [[3, 10, 7, 10, 13, 5, 13, 21, 7, 16, 3, 16, 3, 10],
+                    [17.5, 9.5, 19, 13, 17.5, 16.5], [20.5, 6, 23.5, 13, 20.5, 20]] }
+            }
+            Text { x: 56; anchors.verticalCenter: parent.verticalCenter; color: "#e8edf3"
+                text: slider.enabled ? slider.shown + " %" : root.tr("Lautstärke")
+                font { family: "sans-serif"; pixelSize: 18; weight: Font.DemiBold } }
+            MouseArea {
+                id: hold
+                property int want: 0
+                anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
+                function move(mouse, first) {
+                    const now = Math.round(Math.max(0, Math.min(1, (mouse.x - 12) / (width - 24))) * 100)
+                    menuTimer.restart()
+                    if (now === want && !first) return
+                    want = now
+                    root.volume = now                   // sonst springt der Regler beim Loslassen kurz zurueck
+                    root.volumeWanted(now)
+                }
+                onPressed: (m) => move(m, true)
+                onPositionChanged: (m) => move(m, false)
+            }
+        }
+        MouseArea {                                     // ein Tipp daneben schliesst das Menue
+            anchors.fill: parent; visible: menu.open
+            onPressed: menu.open = false
+        }
+        Item {
+            id: menu
+            readonly property int wide: 236
+            property bool open: false
+            property real drag: 0
+            readonly property real out: Math.max(0, Math.min(wide, (open ? wide : 0) - drag))     // so weit ist es draussen
+            property real shown: out
+            Behavior on shown { enabled: !grip.pressed; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            width: 36 + shown; height: Math.max(72, panelBox.height)
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            scale: root.grow; transformOrigin: Item.Right
+            onOpenChanged: if (open && !root.loading) root.volumeWanted(-1)     // nur nachsehen
+            Timer { id: menuTimer; interval: 10000; running: menu.open; onTriggered: menu.open = false }
+            Connections { target: win; function onVisibleChanged() { menu.open = false } }
+
+            RectangularShadow { anchors.fill: gripPlate; blur: 12; color: "#88000000"; radius: 16; opacity: gripPlate.opacity }
+            Rectangle {
+                id: gripPlate
+                width: 36; height: 72; anchors.verticalCenter: parent.verticalCenter
+                color: "#263140"; topLeftRadius: 16; bottomLeftRadius: 16
+                opacity: menu.open ? 1 : 0.55
+                Accessible.role: Accessible.Button
+                Accessible.name: root.tr("Menü")
+                Accessible.onPressAction: menu.open = !menu.open
+                Lines { anchors.centerIn: parent; rotation: menu.open ? 180 : 0; lines: [[16, 5, 8, 13, 16, 21]] }
+                MouseArea {
+                    id: grip
+                    property real from: 0
+                    property bool moved: false
+                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor; preventStealing: true
+                    // der Griff wandert mit: Weg im Fenster messen
+                    function at(mouse) { return mapToItem(win.contentItem, mouse.x, mouse.y).x / root.grow }
+                    onPressed: (m) => { from = at(m); moved = false }
+                    onPositionChanged: (m) => {
+                        if (Math.abs(at(m) - from) > 8) moved = true
+                        if (moved) menu.drag = at(m) - from
+                    }
+                    onReleased: (m) => {
+                        const way = at(m) - from
+                        menu.open = !moved ? !menu.open : menu.open ? way < 40 : way < -40
+                        menu.drag = 0
+                    }
+                    onCanceled: menu.drag = 0
+                }
+            }
+            Item {
+                x: 36; width: menu.shown; height: parent.height; clip: menu.shown < menu.wide
+                visible: menu.shown > 0
+                RectangularShadow { anchors.fill: panelBox; blur: 12; color: "#88000000"; radius: 18 }
+                Rectangle {
+                    id: panelBox
+                    width: menu.wide; height: entries.height + 24; anchors.verticalCenter: parent.verticalCenter
+                    color: "#141922"; topLeftRadius: 18; bottomLeftRadius: 18
+                    MouseArea { anchors.fill: parent }  // nichts zu Android durchlassen
+                    Column {
+                        id: entries
+                        x: 12; y: 12; spacing: 10
+                        Entry {                         // Android zeigt selbst keine Zurueck-Taste
+                            enabled: !root.loading && !root.locked      // nicht weglassen: Die anderen Knoepfe rutschten sonst
+                            text: root.tr("Zurück"); lines: [[16, 5, 8, 13, 16, 21]]
+                            onClicked: root.back()
+                        }
+                        VolumeSlider {}
+                        Entry {
+                            text: root.fullscreen ? root.tr("Fenster") : root.tr("Vollbild")
+                            lines: root.fullscreen ? [[9, 2, 9, 9, 2, 9], [17, 24, 17, 17, 24, 17]]
+                                                   : [[3, 11, 3, 3, 11, 3], [23, 15, 23, 23, 15, 23]]
+                            onClicked: { menu.open = false; root.toggle() }
+                        }
+                        Entry {
+                            text: root.tr("Beenden"); fill: "#a33a40"; lines: [[6, 6, 20, 20], [20, 6, 6, 20]]
+                            onClicked: { menu.open = false; root.closeRequested() }
+                        }
                     }
                 }
             }
-            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: b.clicked() }
-            Rectangle {
-                visible: area.containsMouse
-                anchors { right: parent.right; top: parent.bottom; topMargin: 8 }
-                width: hint.implicitWidth + 20; height: hint.implicitHeight + 12; radius: 6; color: "#e61a2029"
-                Text { id: hint; anchors.centerIn: parent; color: "#e8edf3"; font.pixelSize: 15; text: b.tip }
-            }
-        }
-        Row {
-            anchors { right: parent.right; top: parent.top; margins: 16 }
-            spacing: 16
-            RoundButton { kind: "back"; tip: root.tr("Zurück"); visible: !root.loading && !root.locked; onClicked: root.back() }
-            RoundButton { kind: root.fullscreen ? "window" : "full"
-                tip: root.fullscreen ? root.tr("Fenstermodus (F11)") : root.tr("Vollbild (F11)"); onClicked: root.toggle() }
-            RoundButton { kind: "close"; tip: root.tr("App schließen (Strg+Q)"); visible: root.fullscreen
-                onClicked: root.closeRequested() }
         }
     }
 }

@@ -166,7 +166,7 @@ class Session(QObject):
                 if not self.expect:
                     raise
         raise AppError(tr("Die App ließ sich von keinem Portal automatisch laden.\n"
-                       "Öffne unter „Neue Apps“ die Seite im Browser, lade die Datei dort und wähle sie "
+                       "Öffne unter „Apps verwalten → Neue Apps“ die Seite im Browser, lade die Datei dort und wähle sie "
                        "über „Datei wählen …“ aus.\n\n") + "\n".join(errors))
 
     def _workspace(self):
@@ -226,7 +226,7 @@ class Session(QObject):
         self.check()
         self.progress.emit(tr("Öffne {name}", name=self.app.name), -1)
         if self.app.package not in self.android.apps():
-            raise AppError(tr("{name} ist in Waydroid nicht installiert. Lade die App unter „Neue Apps“ "
+            raise AppError(tr("{name} ist in Waydroid nicht installiert. Lade die App unter „Apps verwalten → Neue Apps“ "
                            "oder über einen Link.", name=self.app.name))
         self.android.launch(self.app.package)
         for attempt in range(3):               # im Ruhezustand zeichnet Android erst nach einem Anstoss

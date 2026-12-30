@@ -1,4 +1,4 @@
-"""Ansicht „Neue Apps“: Dart-Apps aus dem Play Store oder von den Portalen holen, eigene Apps laden."""
+"""Ansicht „Apps verwalten“, Reiter „Neue Apps“: Dart-Apps aus dem Play Store oder von den Portalen holen, eigene Apps laden."""
 import threading
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QProgressBar,
 
 from . import core, finder, ui
 from .sprache import tr
+from .verwalten import tabs
 
 class Row:
     """Karte einer App. found: ... = noch keine Antwort, None = kein Netz, sonst [Found]."""
@@ -76,14 +77,13 @@ class Row:
 
 
 class NeueApps(ui.View):
-    title, icon = tr("Neue Apps"), "plus"
     listed = Signal(object)                # [(Paketname, Name, Hersteller)]
     offers = Signal(object)                # finder.play_info je Paket
     result = Signal(str, object)
     finished = Signal()
 
     def __init__(self, win):
-        super().__init__(win, tr("Neue Apps"))
+        super().__init__(win, tr("Apps verwalten"))
         self.rows, self.busy, self.searching, self.searched, self.started = {}, False, False, False, ""
         self.listed.connect(self.on_listed)
         self.offers.connect(self.on_offers)
@@ -92,7 +92,7 @@ class NeueApps(ui.View):
         self.top.addWidget(ui.button(tr("Eigene App laden"), self.to_own))
         self.b_again = ui.button(tr("Neu suchen"), self.search)
         self.top.addWidget(self.b_again)
-        self.box.setSpacing(14)
+        tabs(self, "neu")
         self.box.addWidget(ui.label(
             tr("„Play Store“ installiert direkt von Google. Sonst kommt die App von APKPure, APKCombo, APKFab oder "
             "Aptoide. DartDeck prüft dabei, dass es die richtige App ist, aber nicht, ob das Portal sie verändert hat."),

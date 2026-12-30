@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWi
 
 from . import __version__, anzeige, aufraeumen, core, extras, scheibe, schritte, system, touch, ui, updates, waydroid
 from .fernzugriff_karte import Fernzugriff
+from .rechner import System
 from .spielen import SIZES
 from .sprache import CODE, LANGUAGES, tr
 from .sys_helper import TOUCH_UNIT, unused_state, usb_touchscreens
@@ -77,7 +78,11 @@ class Einstellungen(ui.View):
             b.setCheckable(True)
             self.section_group.addButton(b, i)
             names.addWidget(b)
-            self.stack.addWidget(ui.scroll_area(ui.Columns(columns)))
+            if columns[0][0] == self._system:
+                self.machine = System(columns)
+                self.stack.addWidget(self.machine)
+            else:
+                self.stack.addWidget(ui.scroll_area(ui.Columns(columns)))
         names.addStretch()
         self.box.addWidget(self.pick)
         row = QHBoxLayout()
@@ -454,6 +459,7 @@ class Einstellungen(ui.View):
 
     def set_state(self, state):
         self.board = state.board
+        self.machine.overview.set_idle(not state.busy)
         if state.busy != self.busy:
             self.busy = state.busy
             self.b_update.setEnabled(core.INSTALLED and not self.busy and not self.update_asked)

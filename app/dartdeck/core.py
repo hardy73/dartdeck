@@ -233,7 +233,7 @@ def obtain(source, workdir, progress=lambda f: None, cancelled=lambda: False):
         head = target.read_bytes()[:512].lower() if target.stat().st_size < 1 << 26 else b""
         if b"<html" in head or b"<!doctype" in head:
             raise AppError(tr("Der Link führt zu einer Webseite, nicht direkt zur APK-Datei.\n"
-                           "Lade die Datei im Browser herunter und wähle sie unter „Neue Apps“ über „Datei wählen …“ aus."))
+                           "Lade die Datei im Browser herunter und wähle sie unter „Apps verwalten → Neue Apps“ über „Datei wählen …“ aus."))
         raise AppError(tr("Die Datei ist keine gültige APK."))
     return target
 

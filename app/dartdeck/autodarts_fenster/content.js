@@ -1,29 +1,239 @@
-// Lasche am rechten Rand: erster Tipp zeigt "Beenden", erst der zweite schliesst (nicht aus Versehen im Spiel).
+// Menue am rechten Rand zum Herausziehen oder Antippen, gleich wie "Menue" in fenster.qml. Mit Fernsteuerung der
+// Wurferkennung, wenn sie auf diesem Rechner laeuft.
 (() => {
-  const WORDS = { de: ["Beenden", "Autodarts beenden"] }[navigator.language.slice(0, 2)] || ["Quit", "Quit Autodarts"];
+  const DE = chrome.i18n.getUILanguage().startsWith("de");
+  const T = DE ? {
+    menu: "Menü", volume: "Lautstärke", reset: "Reset", calibrate: "Kalibrieren", sure: "Pfeile raus? Los", start: "Starten",
+    window: "Fenster", full: "Vollbild", quit: "Beenden", ready: "Board bereit", takeout: "Pfeile ziehen",
+    stopped: "Board angehalten", gone: "Board antwortet nicht", busy: "Kalibriert …", done: "Kalibriert", again: "Zurückgesetzt", failed: "Hat nicht geklappt", wait: "Moment …",
+  } : {
+    menu: "Menu", volume: "Volume", reset: "Reset", calibrate: "Calibrate", sure: "Darts out? Go", start: "Start",
+    window: "Window", full: "Full screen", quit: "Quit", ready: "Board ready", takeout: "Remove darts",
+    stopped: "Board stopped", gone: "Board not responding", busy: "Calibrating …", done: "Calibrated", again: "Reset done", failed: "That did not work", wait: "One moment …",
+  };
+  const WIDTH = 236;                   // wie in fenster.qml
+  const ICONS = {                      // Linien in 26 x 26
+    grip: "M16 5l-8 8 8 8", reset: "M21 13a8 8 0 1 1-2.6-5.9M19 2v6h-6", calibrate: "M13 2v6M13 18v6M2 13h6M18 13h6M13 13h.01",
+    start: "M8 5l12 8-12 8z", smaller: "M9 2v7H2M17 24v-7h7", sound: "M3 10h4l6-5v16l-6-5H3zM17.5 9.5a5 5 0 0 1 0 7M20.5 6a10 10 0 0 1 0 14", larger: "M3 11V3h8M23 15v8h-8", quit: "M6 6l14 14M20 6L6 20",
+  };
+  const SVG = "http://www.w3.org/2000/svg";
+  const full = matchMedia("(display-mode: fullscreen)");
   const host = document.createElement("div");
-  host.id = "dartdeck-beenden";
+  host.id = "dartdeck-menue";
   host.style.cssText = "all:initial;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:2147483647";
   const root = host.attachShadow({ mode: "closed" });
-  const button = document.createElement("button");
-  button.style.cssText = "border:0;margin:0;cursor:pointer;touch-action:manipulation;height:72px;color:#e8edf3;" +
-    "font:600 20px sans-serif;border-radius:16px 0 0 16px;box-shadow:0 0 12px #0008";
-  let timer;
-  const closed = () => {
-    button.textContent = "✕";
-    button.setAttribute("aria-label", WORDS[1]);
-    Object.assign(button.style, { width: "36px", padding: "0", background: "#263140", opacity: ".55" });
+  const css = new CSSStyleSheet();     // <style> koennte die Seite verbieten
+  css.replaceSync(`
+    #slide { display:flex; align-items:center; transition:transform .2s ease-out; font:600 18px sans-serif; color:#e8edf3;
+             user-select:none; -webkit-user-select:none }
+    #slide.drag { transition:none }
+    button { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center }
+    button:focus-visible { outline:2px solid #4cc38a; outline-offset:-2px }
+    svg { width:26px; height:26px; flex:none; fill:none; stroke:#e8edf3; stroke-width:3; stroke-linecap:round; stroke-linejoin:round }
+    #grip { width:36px; height:72px; justify-content:center; background:#263140; opacity:.55; border-radius:16px 0 0 16px;
+            box-shadow:0 0 12px #0008; touch-action:none }
+    .open #grip { opacity:1 }
+    .open #grip svg { transform:scaleX(-1) }
+    #panel { box-sizing:border-box; width:${WIDTH}px; padding:12px; display:flex; flex-direction:column; gap:10px;
+             background:#141922; border-radius:18px 0 0 18px; box-shadow:0 0 12px #0008 }
+    #panel button { height:60px; padding:0 16px; gap:14px; background:#263140; border-radius:12px; touch-action:manipulation }
+    #panel button:active { background:#364252 }
+    #panel #quit { background:#a33a40 }
+    #panel #calibrate.sure { background:#8a5a10 }
+    #panel button[disabled] { opacity:.45; pointer-events:none }
+    #volume { box-sizing:border-box; position:relative; height:60px; padding:0 16px; display:flex; align-items:center; gap:14px;
+              overflow:hidden; background:#263140; border-radius:12px; cursor:pointer; touch-action:none }
+    #volume[hidden] { display:none }
+    #volume:focus-visible { outline:2px solid #4cc38a; outline-offset:-2px }
+    #level { position:absolute; inset:0 auto 0 0; background:#2c7a57 }
+    #volume svg, #percent { position:relative }
+    #board { display:flex; flex-direction:column; gap:10px }
+    #board[hidden] { display:none }
+    #state { font-size:16px; font-weight:400; color:#9aa7b5; padding:2px 4px }`);
+  root.adoptedStyleSheets = [css];
+
+  const add = (parent, tag, id) => {
+    const e = document.createElement(tag);
+    e.id = id;
+    parent.append(e);
+    return e;
   };
-  button.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (button.textContent !== "✕") return chrome.runtime.sendMessage("close");
-    button.textContent = WORDS[0];
-    Object.assign(button.style, { width: "auto", padding: "0 28px", background: "#a33a40", opacity: "1" });
-    clearTimeout(timer);
-    timer = setTimeout(closed, 4000);
+  const draw = (e, icon, text) => {
+    const svg = document.createElementNS(SVG, "svg"), path = document.createElementNS(SVG, "path");
+    svg.setAttribute("viewBox", "0 0 26 26");
+    path.setAttribute("d", ICONS[icon]);
+    svg.append(path);
+    e.replaceChildren(svg, text);
+  };
+  const slide = add(root, "div", "slide"), grip = add(slide, "button", "grip"), panel = add(slide, "div", "panel");
+  const board = add(panel, "div", "board"), state = add(board, "div", "state");
+  const button = (parent, id, click) => {
+    const b = add(parent, "button", id);
+    b.addEventListener("click", (e) => { e.stopPropagation(); stay(); click(); });
+    return b;
+  };
+  draw(grip, "grip", "");
+  grip.setAttribute("aria-label", T.menu);
+  board.hidden = true;
+
+  // ------------------------------------------------------------ Auf und zu
+  let open = false, opened = 0, idle, poll;
+  const show = (on) => {
+    open = on;
+    slide.classList.toggle("open", on);
+    slide.style.transform = `translateX(${on ? 0 : WIDTH}px)`;
+    panel.inert = !on;
+    grip.setAttribute("aria-expanded", on);
+    clearInterval(poll);
+    ask(false);
+    if (!on) return clearTimeout(idle);
+    opened = Date.now();
+    stay();
+    look();
+    lookVolume();
+    poll = setInterval(() => { look(); lookVolume(); }, 1500);
+  };
+  const stay = () => {                 // schliesst sich von selbst, aber nicht waehrend etwas laeuft
+    clearTimeout(idle);
+    idle = setTimeout(() => (busy ? stay() : show(false)), 10000);
+  };
+  let from = null, moved = false;
+  grip.addEventListener("pointerdown", (e) => { from = e.clientX; moved = false; grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener("pointermove", (e) => {
+    if (from === null) return;
+    const way = e.clientX - from;
+    if (Math.abs(way) > 8) moved = true;
+    if (!moved) return;
+    slide.classList.add("drag");
+    slide.style.transform = `translateX(${Math.min(WIDTH, Math.max(0, (open ? 0 : WIDTH) + way))}px)`;
   });
-  closed();
-  root.append(button);
+  const release = (e) => {
+    if (from === null) return;
+    const way = e.clientX - from;
+    from = null;
+    slide.classList.remove("drag");
+    if (moved) show(open ? way < 40 : way < -40);
+  };
+  grip.addEventListener("pointerup", release);
+  grip.addEventListener("pointercancel", release);
+  grip.addEventListener("click", (e) => { e.stopPropagation(); if (!moved) show(!open); moved = false; });
+  document.addEventListener("pointerdown", (e) => { if (open && !busy && !e.composedPath().includes(host)) show(false); }, true);
+
+  // ------------------------------------------------------------ Wurferkennung
+  let busy = false, message = "", messageTimer, sureTimer;
+  const send = (what) => chrome.runtime.sendMessage({ board: what }).catch(() => null);
+  const say = (text, time = 3000) => {
+    message = state.textContent = text;
+    clearTimeout(messageTimer);
+    if (time) messageTimer = setTimeout(() => { message = ""; look(); }, time);
+  };
+  const paint = (s) => {
+    // ohne Wurferkennung ohne diesen Teil; ein offenes Menue behaelt seine Form, sonst rutscht "Beenden" unter den Finger
+    if (!open || Date.now() - opened < 700) board.hidden = !s;
+    if (!s) {
+      reset.disabled = calibrate.disabled = true;
+      if (!message) state.textContent = T.gone;
+      return;
+    }
+    draw(reset, s.running ? "reset" : "start", s.running ? T.reset : T.start);
+    reset.dataset.do = s.running ? "reset" : "start";
+    calibrate.disabled = busy || !s.running;
+    reset.disabled = busy;
+    if (!message) state.textContent = !s.running ? T.stopped : /takeout/i.test(s.status) ? T.takeout : T.ready;
+  };
+  const look = async () => { const answer = await send("state"); if (!busy) paint(answer && answer.state); };
+  const work = async (what, text) => {
+    busy = true;
+    reset.disabled = calibrate.disabled = true;
+    say(text, 0);
+    let answer = await send(what);
+    if (what === "calibrate") {        // die Antwort kommt sofort, das Ergebnis erst spaeter
+      for (let i = 0; answer && answer.ok && !/calib/i.test(answer.state.event) && i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        answer = await send("state");
+      }
+    }
+    busy = false;
+    const ok = answer && answer.ok && !/fail/i.test(answer.state.event);
+    say(ok ? ({ calibrate: T.done, reset: T.again }[what] || T.ready) : T.failed);
+    paint(answer && answer.state);
+    if (open) stay();
+  };
+  const reset = button(board, "reset", () => work(reset.dataset.do, T.wait));
+  const ask = (on) => {                // mit Pfeilen im Board geht die Kalibrierung schief, darum einmal nachfragen
+    clearTimeout(sureTimer);
+    calibrate.classList.toggle("sure", on);
+    draw(calibrate, "calibrate", on ? T.sure : T.calibrate);
+    if (on) sureTimer = setTimeout(ask, 4000, false);
+  };
+  const calibrate = button(board, "calibrate", () => {
+    if (!calibrate.classList.contains("sure")) return ask(true);
+    ask(false);
+    work("calibrate", T.busy);
+  });
+
+  // ------------------------------------------------------------ Lautstaerke des Systems
+  const volume = add(panel, "div", "volume"), level = document.createElement("div"), percent = document.createElement("span");
+  draw(volume, "sound", "");
+  level.id = "level";
+  percent.id = "percent";
+  volume.prepend(level);
+  volume.append(percent);
+  volume.hidden = true;
+  volume.tabIndex = 0;
+  volume.setAttribute("role", "slider");
+  volume.setAttribute("aria-label", T.volume);
+  let loud = 0, held = false, wanted = null, sending = false;
+  const paintVolume = (value) => {
+    loud = value;
+    level.style.width = `${value}%`;
+    percent.textContent = `${value} %`;
+    volume.setAttribute("aria-valuenow", value);
+  };
+  const lookVolume = async () => {
+    if (held || sending) return;
+    const answer = await chrome.runtime.sendMessage({ volume: null }).catch(() => null);
+    const known = !!answer && Number.isInteger(answer.volume);
+    if (!open || Date.now() - opened < 700) volume.hidden = !known;
+    if (known && !held && !sending) paintVolume(answer.volume);
+  };
+  const setVolume = async (value) => { // immer nur eine Anfrage unterwegs, danach die neueste Stellung
+    value = Math.min(100, Math.max(0, Math.round(value)));
+    if (value === loud) return;
+    paintVolume(value);
+    stay();
+    wanted = value;
+    if (sending) return;
+    sending = true;
+    while (wanted !== null) {
+      const next = wanted;
+      wanted = null;
+      await chrome.runtime.sendMessage({ volume: next }).catch(() => null);
+    }
+    sending = false;
+  };
+  const slideVolume = (e) => {
+    const box = volume.getBoundingClientRect();
+    setVolume((e.clientX - box.left - 12) / (box.width - 24) * 100);
+  };
+  volume.addEventListener("pointerdown", (e) => { held = true; volume.setPointerCapture(e.pointerId); stay(); slideVolume(e); });
+  volume.addEventListener("pointermove", (e) => { if (held) slideVolume(e); });
+  for (const end of ["pointerup", "pointercancel"]) volume.addEventListener(end, () => { held = false; });
+  volume.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (step) { e.preventDefault(); e.stopPropagation(); setVolume(loud + step); }
+  });
+
+  // ------------------------------------------------------------ Fenster
+  const mode = button(panel, "mode", () => { chrome.runtime.sendMessage("toggle"); show(false); });
+  const drawMode = () => draw(mode, full.matches ? "smaller" : "larger", full.matches ? T.window : T.full);
+  drawMode();
+  full.addEventListener("change", drawMode);
+  draw(button(panel, "quit", () => chrome.runtime.sendMessage("close")), "quit", T.quit);
+  draw(reset, "reset", T.reset);
+  show(false);
+  look();
+  lookVolume();                        // jetzt schon, sonst rutschen die Knoepfe beim ersten Oeffnen
   const attach = () => { if (!host.isConnected) document.documentElement.append(host); };
   attach();
   new MutationObserver(attach).observe(document.documentElement, { childList: true });

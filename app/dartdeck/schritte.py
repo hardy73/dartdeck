@@ -72,7 +72,7 @@ STEPS = (
          "und können mitlesen, was du auf der Spielseite tust.")),
     Step("unused", tr("Unbenutzte Apps entfernen"), lambda: not system.unused(), _root("unused", []), "wahl",
          tr("Entfernt vorinstallierte Programme wie LibreOffice, Firefox, Karten, Kalender und Texteditor. Deine Dateien "
-         "bleiben. Zurückholen kannst du sie unter „Einstellungen → System“.")),
+         "bleiben. Zurückholen kannst du sie unter „Einstellungen → System → Dartrechner“.")),
     Step("autologin", tr("Automatische Anmeldung"), system.autologin, _root("autologin", True), "wahl",
          tr("Nach dem Einschalten ist der Rechner sofort spielbereit. Jeder, der ihn einschaltet, kommt an deine Daten.")),
 )

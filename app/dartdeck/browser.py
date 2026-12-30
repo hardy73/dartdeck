@@ -1,15 +1,77 @@
 """Eigenes Chromium-Fenster fuer Autodarts: eigenes Profil, damit DartDeck merkt, wann es zugeht."""
+import json
 import os
 import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
-from . import core
+from . import autodarts, core
 from .sprache import tr
 
 PROFILE = core.DATA / "autodarts-browser"
-EXTENSION = Path(__file__).with_name("autodarts_fenster")      # Knopf zum Beenden: im Vollbild gibt es sonst keinen
+EXTENSION = Path(__file__).with_name("autodarts_fenster")      # Menue: im Vollbild gibt es sonst keine Knoepfe
+EXTENSION_ID = "enndikmfhmcnaldfddghghllodocgjdi"              # folgt aus "key" im manifest.json
+MODE = PROFILE / "vollbild"                                    # schreibt HOST, wenn man im Fenster umschaltet
+HOST = """#!/usr/bin/python3 -I
+# Von DartDeck: Chromium startet das fuer das Menue im Autodarts-Fenster. Es merkt sich Vollbild oder Fenster und
+# steuert die Wurferkennung auf diesem Rechner (Befehle aus Autodarts 2 und 3) und die Lautstaerke des Systems.
+import json, subprocess, sys, urllib.request
+MODE, PORTS = @MODE@, @PORTS@
+DO = {"reset": ("POST", "reset"), "calibrate": ("POST", "config/calibration/auto"), "start": ("PUT", "start")}
+direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def call(port, method, path, wait):
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/api/{path}", b"" if method != "GET" else None, method=method)
+    with direct.open(request, timeout=wait) as r:
+        return r.read()
+
+
+def state(port):
+    s = json.loads(call(port, "GET", "state", 2))
+    return {"running": s["running"] is True, "status": str(s.get("status", "")), "event": str(s.get("event", ""))}
+
+
+def board(what):
+    for port in PORTS:
+        try:
+            now = state(port)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        ok = True
+        if what in DO:
+            try:
+                call(port, *DO[what], 60)
+                now = state(port)
+            except (OSError, ValueError, KeyError, TypeError):
+                ok = False
+        return {"ok": ok, "state": now}
+    return {"ok": False, "state": None}
+
+
+def volume(percent):       # des Systems, None = nur nachsehen; WirePlumber merkt sie sich fuer jeden Ausgang
+    def wpctl(what, *value):
+        return subprocess.run(["wpctl", what, "@DEFAULT_AUDIO_SINK@", *value], capture_output=True, text=True, timeout=5)
+    try:
+        if type(percent) is int:
+            wpctl("set-volume", f"{min(100, max(0, percent))}%")
+            wpctl("set-mute", "0")
+        now = wpctl("get-volume").stdout           # "Volume: 0.40" oder "Volume: 0.40 [MUTED]"
+        return {"ok": True, "volume": 0 if "MUTED" in now else min(100, round(float(now.split()[1]) * 100))}
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+        return {"ok": False, "volume": None}
+
+
+size = int.from_bytes(sys.stdin.buffer.read(4), sys.byteorder)
+message = json.loads(sys.stdin.buffer.read(min(size, 1000)))
+if "full" in message:
+    open(MODE, "w").write("1" if message["full"] is True else "0")
+answer = (board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
+          else {"ok": True})
+answer = json.dumps(answer).encode()
+sys.stdout.buffer.write(len(answer).to_bytes(4, sys.byteorder) + answer)
+"""
 BROWSERS = ("chromium-browser", "chromium", "google-chrome", "brave-browser")
 
 
@@ -30,6 +92,27 @@ def drop_stale_lock(profile):
         pass
     for f in profile.glob("Singleton*"):
         f.unlink(missing_ok=True)
+
+
+def listen():
+    """Chromium sagen, welches Programm die Erweiterung fuer Wurferkennung und Vollbild fragt."""
+    MODE.unlink(missing_ok=True)
+    host = PROFILE / "melder"
+    host.write_text(HOST.replace("@MODE@", repr(str(MODE))).replace("@PORTS@", repr(autodarts.ports())))
+    host.chmod(0o700)
+    folder = PROFILE / "NativeMessagingHosts"
+    folder.mkdir(exist_ok=True)
+    (folder / "de.dartdeck.fenster.json").write_text(json.dumps({
+        "name": "de.dartdeck.fenster", "description": "DartDeck", "path": str(host), "type": "stdio",
+        "allowed_origins": [f"chrome-extension://{EXTENSION_ID}/"]}))
+
+
+def chosen():
+    """Im Fenster umgeschaltet: True = Vollbild, False = Fenster, None = nicht umgeschaltet"""
+    try:
+        return MODE.read_text() == "1"
+    except OSError:
+        return None
 
 
 def flags(url, full, plain=False):
@@ -64,6 +147,7 @@ class Browser(QObject):
         PROFILE.mkdir(parents=True, exist_ok=True)
         PROFILE.chmod(0o700)               # hier liegt die Anmeldung bei Autodarts
         drop_stale_lock(PROFILE)
+        listen()
         self.proc.start(find(), flags(url, full, plain))
 
     def on_error(self, error):

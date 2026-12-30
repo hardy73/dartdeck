@@ -1,5 +1,14 @@
 # Neues in DartDeck
 
+## 4.7.0
+- Neues Menü im Spiel: Tippe auf die Lasche am rechten Rand oder ziehe sie heraus. In Autodarts und in Android-Apps ist es gleich, die Knöpfe oben rechts sind weg.
+- In Autodarts steuert das Menü auch die Wurferkennung: Reset und Kalibrieren.
+- Das Menü hat einen Regler für die Lautstärke: in Android-Apps für Android, in Autodarts für Fedora. Die Einstellung bleibt gespeichert.
+- „Einstellungen → System“ zeigt jetzt eine Übersicht: Prozessor, Arbeitsspeicher, Grafik, Temperatur und Netzwerk mit Verlauf, dazu Speicherplatz und die größten Verbraucher.
+- Die Einstellungen von Fedora öffnest du dort über Kacheln, etwa WLAN, Audio und Drucker. Die bisherigen Schalter stehen unter „Dartrechner“.
+- „Verwalten“ und „Neue Apps“ sind jetzt eine Seite: „Apps verwalten“ mit den Reitern „Installiert“ und „Neue Apps“.
+- Vollbild und Fenster lassen sich jetzt auch in Autodarts umschalten.
+
 ## 4.6.2
 - Behoben: Die Windows App auf Mac und Android blieb beim Verbinden hängen. DartDeck aktualisiert dafür beim Einschalten der Bildschirmfreigabe FreeRDP. Ist sie schon an, schalte sie einmal aus und wieder ein.
 

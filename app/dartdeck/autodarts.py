@@ -73,7 +73,7 @@ def _json(url, timeout=1.0):
         return None
 
 
-def _ports():
+def ports():
     try:
         conf = tomllib.loads(CONFIG.read_text())
     except (OSError, ValueError):
@@ -86,7 +86,7 @@ def _ports():
 
 def board_url():
     """Oberflaeche des Boards (Anmeldung, Kameras, Kalibrierung); "" = Autodarts antwortet nicht."""
-    for port in _ports():
+    for port in ports():
         if isinstance(_json(f"http://127.0.0.1:{port}/api/config"), dict):
             return f"http://127.0.0.1:{port}/"
     return ""

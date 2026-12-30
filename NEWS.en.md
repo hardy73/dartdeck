@@ -1,5 +1,14 @@
 # What's new in DartDeck
 
+## 4.7.0
+- New menu during a game: tap the tab on the right edge or drag it out. It is the same in Autodarts and in Android apps, and the buttons at the top right are gone.
+- In Autodarts, the menu also controls dart detection: Reset and Calibrate.
+- The menu has a volume slider: for Android in Android apps, for Fedora in Autodarts. The setting is remembered.
+- “Settings → System” now shows an overview: processor, memory, graphics, temperature and network with graphs, plus storage and the top programs.
+- Tiles there open Fedora’s settings, such as Wi-Fi, sound and printers. The previous switches are under “Darts machine”.
+- “Manage” and “New apps” are now one page: “Manage apps” with the tabs “Installed” and “New apps”.
+- You can now switch between full screen and window in Autodarts too.
+
 ## 4.6.2
 - Fixed: the Windows App on Mac and Android got stuck while connecting. DartDeck now updates FreeRDP when you turn on screen sharing. If it is already on, turn it off and on again.
 

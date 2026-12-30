@@ -1,4 +1,4 @@
-"""Ansicht „Verwalten“: je App eine Karte mit Herkunft, Bildformat, Installieren, Wechseln, Entfernen."""
+"""Ansicht „Apps verwalten“, Reiter „Installiert“: je App eine Karte mit Herkunft, Bildformat, Installieren, Wechseln, Entfernen."""
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
@@ -16,14 +16,28 @@ QPushButton:checked:disabled { background: #24382f; color: #8fa399; border-color
 """
 
 
+def tabs(view, key):
+    """Reiter ueber „Apps verwalten“; beide sind eigene Ansichten. key = Reiter dieser Ansicht"""
+    row = QHBoxLayout()
+    row.setSpacing(12)
+    for name, text in (("verwalten", tr("Installiert")), ("neu", tr("Neue Apps"))):
+        b = ui.button(text, lambda n=name: view.win.go(n))
+        b.setCheckable(True)
+        b.setChecked(name == key)
+        b.clicked.connect(lambda _=False, b=b, on=name == key: b.setChecked(on))     # gilt je Ansicht fest
+        row.addWidget(b, 1)
+    view.box.addLayout(row)
+
+
 class Verwalten(ui.View):
-    title, icon = tr("Verwalten"), "apps"
+    title, icon = tr("Apps verwalten"), "apps"
 
     def __init__(self, win):
         super().__init__(win, tr("Apps verwalten"))
         self.locked, self.key, self.cards = False, None, []
         self.store = ui.button(tr("Play Store einrichten"), lambda: self.win.waydroid())
         self.top.addWidget(self.store)
+        tabs(self, "verwalten")
         self.hint = ui.label(tr("Erst die laufende App schließen, dann kannst du hier etwas ändern."), "muted", wrap=True)
         self.hint.hide()
         self.box.addWidget(self.hint)

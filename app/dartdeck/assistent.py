@@ -133,7 +133,7 @@ class Assistent(QDialog):
         self.ready.hide()
         lay.addWidget(self.ready)
         lay.addWidget(_label(tr("Ein Klick genügt: DartDeck bedient den Play Store selbst. Apps, die Google in deinem "
-                             "Land nicht anbietet, findest du im Hauptfenster unter „Neue Apps“.")))
+                             "Land nicht anbietet, findest du im Hauptfenster unter „Apps verwalten → Neue Apps“.")))
         row = QHBoxLayout()
         self.b_all = ui.button(tr("Alle installieren"), self.install_all, "primary")
         row.addWidget(self.b_all)
@@ -291,7 +291,7 @@ class Assistent(QDialog):
         for package, (name, state, button) in self.rows.items():
             offered = self.cfg.offered(package)
             state.setText(tr("✓  Aus dem Play Store installiert") if apps.get(package) else
-                          tr("Aus einer Datei installiert. Wechseln kannst du unter „Verwalten“.")
+                          tr("Aus einer Datei installiert. Wechseln kannst du unter „Apps verwalten“.")
                           if package in apps and offered else
                           tr("Aus einer Datei installiert, im Play Store für dein Land nicht verfügbar")
                           if package in apps else

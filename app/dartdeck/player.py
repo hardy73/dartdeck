@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSize, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QProcess, QSize, QUrl, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
@@ -45,6 +45,16 @@ def keyboard_layout():
     return found.get("X11 Layout", "").split(",")[0], found.get("X11 Variant", "").split(",")[0]
 
 
+def text_scale():
+    """Schriftvergroesserung von Fedora, 1.0 = normal"""
+    try:
+        out = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor"],
+                             capture_output=True, text=True, timeout=5, check=False).stdout
+        return min(2.0, max(1.0, float(out)))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return 1.0
+
+
 def display_size(orientation, screen):
     """Android-Aufloesung passend zum Bildschirmformat, laengste Seite max. 1920."""
     long, short = max(screen), min(screen)
@@ -78,6 +88,34 @@ class Fingers(QObject):
             self.hover(child, on)
 
 
+class Volume(QObject):
+    """Medienlautstaerke von Android fuer den Regler im Menue; Android merkt sie sich selbst. Siehe ton_helper.py."""
+    changed = Signal(int)                  # Prozent, -1 = laesst sich gerade nicht stellen
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.ForwardedErrorChannel)
+        self.proc.readyReadStandardOutput.connect(self.read)
+        self.proc.finished.connect(lambda *_: self.changed.emit(-1))
+
+    def start(self):
+        if self.proc.state() == QProcess.NotRunning:
+            self.proc.start("/usr/bin/python3", ["-I", str(Path(__file__).with_name("ton_helper.py"))])
+
+    def ask(self, percent):
+        """-1 = nur nachsehen"""
+        self.start()
+        self.proc.write(b"%d\n" % percent if percent >= 0 else b"\n")
+
+    def read(self):
+        if lines := bytes(self.proc.readAllStandardOutput()).split():
+            self.changed.emit(int(lines[-1]))
+
+    def stop(self):
+        self.proc.closeWriteChannel()      # dann endet es von selbst
+
+
 class Player(QObject):
     close_requested = Signal()
     diagnose = Signal()
@@ -102,11 +140,15 @@ class Player(QObject):
         self.root.closeRequested.connect(self.close_requested)
         self.root.diagnoseRequested.connect(self.diagnose)
         self.root.modeChanged.connect(self.mode_changed)
+        self.volume = Volume(self)
+        self.volume.changed.connect(lambda percent: self.root.setProperty("volume", percent))
+        self.root.volumeWanted.connect(self.volume.ask)
 
     def open(self, title, size, fullscreen, screen, loading=True):
         self.window.setTitle(title)
         self.window.setScreen(screen)
         for name, value in (("loading", loading), ("fraction", -1.0), ("text", tr("Startet")), ("notice", ""),
+                            ("grow", text_scale()),
                             ("fullscreen", fullscreen), ("android", QSize(*size))):
             self.root.setProperty(name, value)
         self.root.present()
@@ -117,6 +159,7 @@ class Player(QObject):
 
     def set_ready(self):
         self.root.setProperty("loading", False)
+        self.volume.start()
 
     def set_remote(self, text, can_help=False):
         """Android ist gesperrt und zeigt diesen Schritt; "" = der Benutzer bedient es wieder selbst."""
@@ -134,3 +177,4 @@ class Player(QObject):
 
     def hide(self):
         self.window.hide()
+        self.volume.stop()

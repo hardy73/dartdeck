@@ -21,7 +21,7 @@ def build_window(cfg):
     from . import ui
     from .assistent import Assistent
     from .autodarts_seite import Autodarts
-    from .browser import Browser, find
+    from .browser import Browser, chosen, find
     from .dartbridge_seite import DartBridge, Guide
     from .einrichtung import Einrichtung
     from .einstellungen import Einstellungen
@@ -97,11 +97,13 @@ def build_window(cfg):
                               ("einstellungen", Einstellungen(self))):
                 if key == "anleitung":
                     nav.addStretch()
+                self.views[key], page = view, self.pages.addWidget(view)
+                if not view.icon:          # „Neue Apps“ gehoert zu „Apps verwalten“ und hat dort einen Reiter
+                    continue
                 b = ui.nav_button(view.title, view.icon)
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
-                self.group.addButton(b, self.pages.addWidget(view))
+                self.group.addButton(b, page)
                 nav.addWidget(b)
-                self.views[key] = view
             box.addWidget(side)
             box.addWidget(self.pages, 1)
             QShortcut(QKeySequence("F11"), self).activated.connect(lambda: self.set_window_full(not cfg.window_full))
@@ -177,7 +179,7 @@ def build_window(cfg):
             einstellungen."""
             view = self.views[key]
             self.pages.setCurrentWidget(view)
-            self.group.button(self.pages.currentIndex()).setChecked(True)
+            self.group.button(self.pages.indexOf(self.views["verwalten" if key == "neu" else key])).setChecked(True)
             self.setFocus()                # kein Rahmen um den zuletzt benutzten Knopf
             view.shown()
             self.update()                  # der Hintergrund ist je Ansicht verschieden stark
@@ -365,6 +367,8 @@ def build_window(cfg):
             self.show_state()
 
         def on_browser(self, problem):
+            if (full := chosen()) not in (None, cfg.fullscreen):
+                self.on_mode(full)
             if self.quit_after:
                 return self.close()
             self.appear()

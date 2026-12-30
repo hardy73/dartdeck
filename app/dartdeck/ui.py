@@ -56,6 +56,9 @@ QToolButton#nav:pressed { background: #1a2029; }
 QToolButton#nav:focus { border: 2px solid #364252; }
 QToolButton#nav:checked { background: #1d4634; color: #e8edf3; font-weight: 600; }
 QToolButton#nav[small="true"] { font-size: 13px; padding: 4px 0; border-radius: 12px; }
+QPushButton#panel { background: rgba(26, 32, 41, 236); border-radius: 16px; }
+QPushButton#panel:pressed { background: #263140; }
+QPushButton#panel:focus { border: 2px solid #364252; }
 QToolButton#preview { background: transparent; color: #c3ccd6; border: 2px solid transparent; border-radius: 14px;
   padding: 8px 2px; font-size: 16px; }
 QToolButton#preview:pressed { background: #263140; }
@@ -466,7 +469,7 @@ def logo(size):
 
 
 def symbol(name, size=40):
-    """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | plus | book | gear."""
+    """Gezeichnetes Symbol fuer die Leiste: play | target | bridge | apps | book | gear."""
     icon = QIcon()
     for color, state in ((MUTED, QIcon.Off), (GREEN, QIcon.On)):
         pix = QPixmap(size * 2, size * 2)
@@ -490,10 +493,6 @@ def symbol(name, size=40):
             for x in (6, 23):
                 for y in (6, 23):
                     p.drawRoundedRect(QRectF(x, y, 11, 11), 3, 3)
-        elif name == "plus":
-            p.drawRoundedRect(QRectF(5, 5, 30, 30), 8, 8)
-            p.drawLine(20, 13, 20, 27)
-            p.drawLine(13, 20, 27, 20)
         elif name == "book":               # aufgeschlagenes Buch
             for x in (-1, 1):
                 page = QPainterPath(QPointF(20, 11))
