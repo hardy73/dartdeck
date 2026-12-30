@@ -42,6 +42,7 @@ class Tile(QPushButton):
     def __init__(self, app, mode, percent, parent):
         super().__init__(parent)
         self.app, self.key, self.mode = app, (app.name, app.icon), mode
+        self.kind = tr("Browser") if app.url else "Android"
         self.icon_size, _, self.pad, _, size, self.count = measures(mode, percent)
         self.type = QFont(self.font())
         self.type.setPixelSize(size)
@@ -49,12 +50,12 @@ class Tile(QPushButton):
         self.line = QFontMetrics(self.type).height()
         self.picture = ui.app_picture(app, self.icon_size * 2).pixmap()      # doppelt: scharf auf HiDPI
         self.active = False                # diese App wurde gerade gestartet
-        self.setAccessibleName(tr("{name} starten", name=app.name))
+        self.setAccessibleName(tr("{name} starten", name=app.name) + f" ({self.kind})")
         self.setAutoDefault(False)
         self.setFocusPolicy(Qt.TabFocus)   # nach einem Tipp bleibt kein Rahmen stehen
 
     def lines(self, width):
-        used = self.icon_size + 20 + 2 * self.pad if self.mode == "list" else 20
+        used = self.icon_size + 110 + 2 * self.pad if self.mode == "list" else 20      # rechts steht das Schild
         return wrap(self.app.name, self.type, width - used, self.count)
 
     def height_for(self, count):
@@ -117,6 +118,7 @@ class Tile(QPushButton):
             p.drawText(pic, Qt.AlignCenter, self.app.name[:1].upper())
         else:
             p.drawPixmap(pic, self.picture, QRectF(self.picture.rect()))
+        self.badge(p, pic, row)
         p.setFont(self.type)
         p.setPen(QColor("#e8edf3"))
         lines = self.lines(self.width())
@@ -128,6 +130,23 @@ class Tile(QPushButton):
             for i, text in enumerate(lines):
                 p.drawText(QRectF(0, pic.bottom() + 12 + i * self.line, self.width(), self.line),
                            Qt.AlignCenter | Qt.TextSingleLine, text)
+
+
+    def badge(self, p, pic, row):
+        """Schild „Android“ oder „Browser“: auf dem unteren Rand des Symbols, in der Liste rechts."""
+        font = QFont(self.font())
+        font.setPixelSize(14 if row else 12)
+        font.setWeight(QFont.DemiBold)
+        fm = QFontMetrics(font)
+        w, h = fm.horizontalAdvance(self.kind) + 18, fm.height() + 4
+        box = (QRectF(self.width() - self.pad - w, (self.height() - h) / 2, w, h) if row
+               else QRectF((self.width() - w) / 2, pic.bottom() - h + 8, w, h))
+        p.setPen(QPen(QColor("#141922"), 2))
+        p.setBrush(QColor("#2b62b8" if self.app.url else "#23754f"))
+        p.drawRoundedRect(box, h / 2, h / 2)
+        p.setFont(font)
+        p.setPen(QColor("#ffffff"))
+        p.drawText(box, Qt.AlignCenter, self.kind)
 
 
 class Grid(QWidget):
@@ -336,12 +355,11 @@ class Spielen(ui.View):
         box = QVBoxLayout(empty)
         box.setSpacing(18)
         box.addStretch()
-        for lab in (ui.label(tr("Noch keine App installiert"), "title", wrap=True),
-                    ui.label(tr("Hol dir deine erste Dart-App, danach startest du sie hier mit einem Tipp."), "muted",
-                             wrap=True)):
+        self.none, self.none_more = ui.label("", "title", wrap=True), ui.label("", "muted", wrap=True)
+        for lab in (self.none, self.none_more):
             lab.setAlignment(Qt.AlignCenter)
             box.addWidget(lab)
-        self.fetch = ui.button(tr("Neue Apps holen"), lambda: self.win.go("neu"), "primary")
+        self.fetch = ui.button(tr("Neue Apps holen"), self.to_apps, "primary")
         self.fetch.setStyleSheet("min-width: 280px; min-height: 84px; font-size: 22px;")
         box.addSpacing(8)
         box.addWidget(self.fetch, 0, Qt.AlignCenter)
@@ -439,9 +457,15 @@ class Spielen(ui.View):
     def refresh(self):
         mode = self.cfg.tiles if self.cfg.tiles in MODES else "big"
         percent = self.cfg.tile_size if self.cfg.tile_size in SIZES else 100
-        apps = [a for a in self.cfg.apps if a.installed]
+        apps = [a for a in self.cfg.apps if a.installed] + self.cfg.web
         if autodarts.installed():
             apps.insert(0, self.win.autodarts)     # ohne eigene Anordnung die erste Kachel
+        some = self.some = bool(apps)
+        apps = [a for a in apps if a.package not in self.cfg.hidden]
+        self.none.setText(tr("Alle Apps sind ausgeblendet") if some else tr("Noch keine App installiert"))
+        self.none_more.setText(tr("Unter „Apps verwalten“ blendest du sie wieder ein.") if some else
+                               tr("Hol dir deine erste Dart-App, danach startest du sie hier mit einem Tipp."))
+        self.fetch.setText(tr("Apps verwalten") if some else tr("Neue Apps holen"))
         self.modes[mode].setChecked(True)
         self.stack.setCurrentIndex(0 if apps else 1)
         old, place = self.grid.tiles, (self.cfg.window_full, mode)
@@ -474,8 +498,15 @@ class Spielen(ui.View):
         tile.update()
         if tile.app is self.win.autodarts:
             self.win.open_autodarts()
+        elif tile.app.url:
+            self.win.open_web(tile.app)
         else:
             self.win.run(app=tile.app)
+
+    def to_apps(self):
+        self.win.go("verwalten")
+        if not self.some:
+            self.win.views["verwalten"].to_new()
 
     def set_state(self, state):
         self.locked = state.busy

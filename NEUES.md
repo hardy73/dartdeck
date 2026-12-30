@@ -1,5 +1,12 @@
 # Neues in DartDeck
 
+## 4.12.0
+- „Apps verwalten“ hat keine Reiter mehr: erst die installierten Apps, dann die übrigen, ganz unten „Eigene App laden“.
+- Neu: Browser-Apps. Arcade Darts und dartcade lassen sich installieren und bekommen ihre Würfe von DartBridge. Auch eigene Webseiten können eine Kachel haben.
+- Mit „Sichtbar“ blendest du eine App unter „Spielen“ aus, ohne sie zu entfernen.
+- Der Knopf „Info“ zeigt Version, Quelle und Hersteller und öffnet die Webseite. Er ersetzt „Im Browser“.
+- Unter „Spielen“ steht auf jeder Kachel, ob es eine Android- oder eine Browser-App ist.
+
 ## 4.11.0
 - Im Menü am rechten Rand stehen Status und Knöpfe von Autodarts jetzt zusammen in einem Rahmen mit der Überschrift „Autodarts“. Der Rahmen hat dieselbe Farbe wie die Lasche.
 - Das offene Menü kann durchsichtig sein, damit du das Spiel dahinter siehst. Stelle das unter „Einstellungen → Anzeige“ mit „Deckkraft des Menüs“ ein.

@@ -49,6 +49,7 @@ class App:
     source: str = ""
     version: str = ""
     installed: bool = True
+    url: str = ""                    # nur Browser-Apps: Adresse der Seite, siehe webapps.py
 
 
 @dataclass
@@ -84,6 +85,9 @@ class Config:
     wallpaper: bool = False          # dasselbe Board auch auf dem Schreibtisch
     wallpaper_old: dict = field(default_factory=dict)      # was dort vorher eingestellt war
     apps: list = field(default_factory=list)
+    web: list = field(default_factory=list)         # Browser-Apps [App], siehe webapps.py
+    web_outputs: list = field(default_factory=list)        # Ausgaenge von DartBridge, die DartDeck dafuer eingeschaltet hat
+    hidden: list = field(default_factory=list)      # Paketnamen, die „Spielen“ nicht zeigt
     remove: list = field(default_factory=list)      # Paketnamen, beim naechsten Start von Android entfernen
     origins: dict = field(default_factory=dict)     # {Paketname: "play" | "file"}, zuletzt von Android gemeldet
 
@@ -94,8 +98,9 @@ class Config:
         try:
             raw = json.loads((DATA / "config.json").read_text())
             cfg = cls(**{k: v for k, v in raw.items() if k in cls.__dataclass_fields__})
-            cfg.apps = [App(**{k: v for k, v in a.items() if k in App.__dataclass_fields__})
-                        for a in cfg.apps]
+            for part in ("apps", "web"):
+                setattr(cfg, part, [App(**{k: v for k, v in a.items() if k in App.__dataclass_fields__})
+                                    for a in getattr(cfg, part)])
             if cfg.bt_mode not in ("dartbridge", "off"):       # Werte aus der Zeit des Emulators
                 cfg.bt_mode = "dartbridge"
             return cfg
@@ -126,9 +131,15 @@ class Config:
         if app.installed:
             self.remove.append(app.package)
         self.origins.pop(app.package, None)
+        self.hidden = [p for p in self.hidden if p != app.package]
         self.save()
         icon = DATA / "icons" / app.package
         icon.unlink(missing_ok=True)
+
+    def show(self, package, on):
+        """In „Spielen“ zeigen oder ausblenden; die App bleibt installiert."""
+        self.hidden = [p for p in self.hidden if p != package] + ([] if on else [package])
+        self.save()
 
     def removed(self, package):
         """Die vorgemerkte App ist in Android jetzt wirklich weg."""
@@ -241,7 +252,7 @@ def obtain(source, workdir, progress=lambda f: None, cancelled=lambda: False):
         head = target.read_bytes()[:512].lower() if target.stat().st_size < 1 << 26 else b""
         if b"<html" in head or b"<!doctype" in head:
             raise AppError(tr("Der Link führt zu einer Webseite, nicht direkt zur APK-Datei.\n"
-                           "Lade die Datei im Browser herunter und wähle sie unter „Apps verwalten → Neue Apps“ über „Datei wählen …“ aus."))
+                           "Lade die Datei im Browser herunter und wähle sie unter „Apps verwalten“ über „Datei wählen …“ aus."))
         raise AppError(tr("Die Datei ist keine gültige APK."))
     return target
 

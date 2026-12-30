@@ -1,4 +1,4 @@
-"""Eigenes Chromium-Fenster fuer Autodarts: eigenes Profil, damit DartDeck merkt, wann es zugeht."""
+"""Eigenes Chromium-Fenster fuer Autodarts und die Browser-Apps: eigenes Profil, damit DartDeck merkt, wann es zugeht."""
 import json
 import os
 import shutil
@@ -17,7 +17,7 @@ LOOK = PROFILE / "brett.json"                                 # Dartboard und St
 HOST = """#!/usr/bin/python3 -I
 # Von DartDeck: Chromium startet das fuer das Menue im Autodarts-Fenster. Es merkt sich Vollbild oder Fenster und
 # steuert die Wurferkennung auf diesem Rechner (Befehle aus Autodarts 2 und 3) und die Lautstaerke des Systems.
-import json, os, select, subprocess, sys, urllib.request
+import json, os, re, select, subprocess, sys, urllib.request
 MODE, PORTS, LOOK, INSTALLED, CONFIG = @MODE@, @PORTS@, @LOOK@, @INSTALLED@, @CONFIG@
 DO = {"reset": ("POST", "reset"), "calibrate": ("POST", "config/calibration/auto"), "start": ("PUT", "start")}
 direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -71,6 +71,17 @@ def solid():               # Deckkraft des Menues in Prozent, aus den Einstellun
         return 100
 
 
+def pairing():             # Kopplungscode fuer dartcade, den DartBridge gerade anbietet; "" = keiner noetig
+    try:
+        base = json.load(open(CONFIG)).get("dartbridge", "http://127.0.0.1:3190").rstrip("/")
+        with direct.open(base + "/api/status?part=inputs", timeout=2) as r:
+            text = str(json.loads(r.read())["outputs"]["dartcade"])
+        code = re.search(r"Kopplungscode (\\w{4}-\\w{4})", text)
+        return code[1] if code else ""
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
 def send(answer):
     answer = json.dumps(answer).encode()
     sys.stdout.buffer.write(len(answer).to_bytes(4, sys.byteorder) + answer)
@@ -110,7 +121,7 @@ if "watch" in message:
         os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
     sys.exit()
 send(board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
-     else {"solid": solid()} if "menu" in message else {"ok": True})
+     else {"solid": solid()} if "menu" in message else {"code": pairing()} if "pairing" in message else {"ok": True})
 """
 BROWSERS = ("chromium-browser", "chromium", "google-chrome", "brave-browser")
 
@@ -194,7 +205,7 @@ class Browser(QObject):
 
     def on_error(self, error):
         if error == QProcess.FailedToStart:    # sonst folgt "finished"
-            self.closed.emit(tr("Das Fenster für Autodarts ließ sich nicht öffnen."))
+            self.closed.emit(tr("Das Browserfenster ließ sich nicht öffnen."))
 
     def stop(self):
         self.proc.terminate()

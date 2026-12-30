@@ -6,10 +6,12 @@
     menu: "Menü", volume: "Lautstärke", reset: "Reset", calibrate: "Kalibrieren", sure: "Pfeile raus? Los", start: "Starten",
     window: "Fenster", full: "Vollbild", quit: "Beenden", ready: "Board bereit", takeout: "Pfeile ziehen",
     starting: "Board startet", stopped: "Board angehalten", gone: "Board antwortet nicht", busy: "Kalibriert …", done: "Kalibriert", again: "Zurückgesetzt", failed: "Hat nicht geklappt", wait: "Moment …",
+    pair: "Board koppeln: bei dartcade anmelden, „Settings → Boards“ öffnen und diesen Code eingeben:", close: "Schließen",
   } : {
     menu: "Menu", volume: "Volume", reset: "Reset", calibrate: "Calibrate", sure: "Darts out? Go", start: "Start",
     window: "Window", full: "Full screen", quit: "Quit", ready: "Board ready", takeout: "Remove darts",
     starting: "Board starting", stopped: "Board stopped", gone: "Board not responding", busy: "Calibrating …", done: "Calibrated", again: "Reset done", failed: "That did not work", wait: "One moment …",
+    pair: "Pair your board: sign in to dartcade, open “Settings → Boards” and enter this code:", close: "Close",
   };
   const WIDTH = 236;                   // wie in fenster.qml
   const ICONS = {                      // Linien in 26 x 26
@@ -21,6 +23,7 @@
   const host = document.createElement("div");
   host.id = "dartdeck-menue";
   host.style.cssText = "all:initial;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:2147483647";
+  const hosts = [host];
   const root = host.attachShadow({ mode: "closed" });
   const css = new CSSStyleSheet();     // <style> koennte die Seite verbieten
   css.replaceSync(`
@@ -68,7 +71,13 @@
     #inside { display:flex; flex-direction:column; gap:8px; padding:0 8px 8px; border:2px solid var(--frame); border-top:0;
               border-radius:0 0 14px 14px }
     #board[hidden] { display:none }
-    #state { font-size:16px; font-weight:400; line-height:22px; height:22px; text-align:center; white-space:nowrap }`);
+    #state { font-size:16px; font-weight:400; line-height:22px; height:22px; text-align:center; white-space:nowrap }
+    #pair { position:fixed; left:50%; top:16px; transform:translateX(-50%); box-sizing:border-box; width:max-content; max-width:calc(100vw - 32px);
+            display:flex; align-items:center; gap:16px; padding:10px 10px 10px 20px; font:400 17px/1.35 sans-serif; color:#e8edf3;
+            background:#141922; border:2px solid #4cc38a; border-radius:14px; box-shadow:0 4px 24px #000a }
+    #pair[hidden] { display:none }
+    #code { font:700 28px monospace; letter-spacing:1px; white-space:nowrap; user-select:text; -webkit-user-select:text }
+    #hide { flex:none; width:52px; height:52px; justify-content:center; background:#263140; border-radius:10px }`);
   root.adoptedStyleSheets = [css];
 
   const add = (parent, tag, id) => {
@@ -282,6 +291,32 @@
     if (step) { e.preventDefault(); e.stopPropagation(); setVolume(loud + step); }
   });
 
+  // ------------------------------------------------------------ dartcade: Kopplungscode, bis das Board gekoppelt ist
+  if (location.hostname === "play.dartca.de") {
+    const pairHost = document.createElement("div");      // eigener Halter: "fixed" gilt in host nicht fuer das Fenster
+    pairHost.style.cssText = "all:initial;position:fixed;z-index:2147483646";
+    const pairRoot = pairHost.attachShadow({ mode: "closed" });
+    pairRoot.adoptedStyleSheets = [css];
+    hosts.push(pairHost);
+    const pair = add(pairRoot, "div", "pair"), text = add(pair, "span", "pairtext"), code = add(pair, "b", "code");
+    text.textContent = T.pair;
+    pair.hidden = true;
+    let away = false;
+    const hide = add(pair, "button", "hide");
+    draw(hide, "quit", "");
+    hide.setAttribute("aria-label", T.close);
+    hide.addEventListener("click", (e) => { e.stopPropagation(); away = pair.hidden = true; });
+    const lookPair = async () => {
+      if (away) return;
+      const answer = await chrome.runtime.sendMessage({ pairing: true }).catch(() => null);
+      if (away) return;
+      code.textContent = (answer && answer.code) || "";
+      pair.hidden = !code.textContent;
+    };
+    lookPair();
+    setInterval(lookPair, 4000);
+  }
+
   // ------------------------------------------------------------ Fenster
   const mode = button(panel, "mode", () => { chrome.runtime.sendMessage("toggle"); show(false); });
   const drawMode = () => draw(mode, full.matches ? "smaller" : "larger", full.matches ? T.window : T.full);
@@ -293,7 +328,7 @@
   look();
   lookSolid();
   lookVolume();                        // jetzt schon, sonst rutschen die Knoepfe beim ersten Oeffnen
-  const attach = () => { if (!host.isConnected) document.documentElement.append(host); };
+  const attach = () => { for (const h of hosts) if (!h.isConnected) document.documentElement.append(h); };
   attach();
   new MutationObserver(attach).observe(document.documentElement, { childList: true });
 })();

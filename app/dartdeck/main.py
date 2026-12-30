@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, autodarts_brett, core, extras, finder, scheibe, schritte, sprache, system, touch, updates, waydroid
+from . import __version__, autodarts, autodarts_brett, core, extras, finder, scheibe, schritte, sprache, system, touch, updates, waydroid, webapps
 from .core import AppError
 from .sprache import tr
 
@@ -26,7 +26,6 @@ def build_window(cfg):
     from .dartboard_seite import Dartboard
     from .einrichtung import Einrichtung
     from .einstellungen import Einstellungen
-    from .neue_apps import NeueApps
     from .player import DISPLAY, Player, display_size
     from .session import Session
     from .spielen import Spielen
@@ -40,6 +39,7 @@ def build_window(cfg):
         offered = Signal(object)           # finder.play_infos
         checked = Signal(object)           # ui.State
         icon_loaded = Signal()
+        web_ready = Signal(object, str, str, str)          # Browser-App, Adresse, eingeschalteter Ausgang, Fehlertext
         painted = Signal(str, str)         # Bild des Boards, Fehlertext
         update_seen = Signal(object, str)  # updates.Offer | None, Fehlertext
 
@@ -62,8 +62,10 @@ def build_window(cfg):
             self.android.cfg = cfg
             self.browser = Browser(self)
             self.browser.closed.connect(self.on_browser)
-            self.autodarts = core.App("autodarts", "Autodarts")       # Kachel, keine Android-App
+            self.autodarts = core.App("autodarts", "Autodarts", url=autodarts.PLAY)       # Kachel, keine Android-App
+            self.web_ready.connect(self.on_web_ready)
             self.stopping = self.checking = False
+            self.opening = False           # eine Browser-App wird vorbereitet
             self.error = ""
             self.quit_after = False
             self.after = ""                # nach dem Beenden: poweroff | reboot | restart | update | back
@@ -95,13 +97,11 @@ def build_window(cfg):
             self.panels = None             # Hoehe von oberer Leiste und Dock, None = neu nachsehen
             for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)), ("dartboard", Dartboard(self)),
                               ("dartbridge", DartBridge(self)), ("verwalten", Verwalten(self)),
-                              ("neu", NeueApps(self)), ("anleitung", Guide(self)),
+                              ("anleitung", Guide(self)),
                               ("einstellungen", Einstellungen(self))):
                 if key == "anleitung":
                     nav.addStretch()
                 self.views[key], page = view, self.pages.addWidget(view)
-                if not view.icon:          # „Neue Apps“ gehoert zu „Apps verwalten“ und hat dort einen Reiter
-                    continue
                 b = ui.nav_button(view.title, view.icon)
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
                 self.group.addButton(b, page)
@@ -184,17 +184,16 @@ def build_window(cfg):
 
         # ------------------------------------------------------- Aktionen
         def go(self, key):
-            """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | neu | anleitung |
-            einstellungen."""
+            """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | anleitung | einstellungen."""
             view = self.views[key]
             self.pages.setCurrentWidget(view)
-            self.group.button(self.pages.indexOf(self.views["verwalten" if key == "neu" else key])).setChecked(True)
+            self.group.button(self.pages.indexOf(self.views[key])).setChecked(True)
             self.setFocus()                # kein Rahmen um den zuletzt benutzten Knopf
             view.shown()
             self.update()                  # der Hintergrund ist je Ansicht verschieden stark
 
         def busy(self):
-            return self.session is not None or self.browser.running()
+            return self.session is not None or self.browser.running() or self.opening
 
         def set_window_full(self, full):
             """DartDeck selbst im Vollbild oder als Fenster."""
@@ -391,7 +390,7 @@ def build_window(cfg):
                 return
             if not find():
                 self.show_state()              # die Kachel wieder freigeben
-                return ui.tell(self, "Autodarts", tr("Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
+                return ui.tell(self, tr("Browser"), tr("Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
                                "„Einstellungen → System → Einrichtung öffnen“."), True)
             self.browser.open(url, cfg.fullscreen, plain)
             self.show_state()
@@ -405,7 +404,42 @@ def build_window(cfg):
             self.activateWindow()
             self.show_state()
             if problem:
-                ui.tell(self, "Autodarts", problem, True)
+                ui.tell(self, tr("Browser"), problem, True)
+
+        # ------------------------------------------------------- Browser-Apps
+        def open_web(self, app):
+            """Browser-App starten; DartBridge wird vorher dafuer eingestellt."""
+            if self.busy():
+                return
+            self.opening = True
+            self.show_state()
+
+            def job():
+                url, new, problem = app.url, "", ""
+                try:
+                    url, new = webapps.connect(cfg, app)
+                except AppError as e:
+                    problem = str(e)
+                try:
+                    self.web_ready.emit(app, url, new, problem)
+                except RuntimeError:       # Fenster inzwischen geschlossen
+                    pass
+            threading.Thread(target=job, daemon=True).start()
+
+        def on_web_ready(self, app, url, new, problem):
+            self.opening = False
+            if new and new not in cfg.web_outputs:
+                cfg.web_outputs.append(new)
+                cfg.save()
+            if problem and not ui.ask(self, app.name, "⚠  " + problem.partition("\n\n")[0], problem.partition("\n\n")[2],
+                                      tr("Trotzdem öffnen")):
+                return self.show_state()
+            self.open_autodarts(url)
+
+        def add_web(self, app):
+            webapps.add(cfg, app)
+            self.rebuild()
+
 
         def first_start(self):
             """Beim Programmstart: Autostart einmal einschalten, Einrichtung anbieten oder fortsetzen."""
@@ -522,7 +556,7 @@ def build_window(cfg):
             if cfg.offered(app.package):
                 self.from_play(app.package, cfg.label(app))
             else:
-                self.go("neu")
+                self.go("verwalten")
 
         def from_play(self, package, name):
             d = Wechsel(cfg, self.android, self.player, self.android_size(), [(package, name)], self)
@@ -565,6 +599,17 @@ def build_window(cfg):
             self.look_up()
 
         def remove(self, app):
+            if app.url:
+                if ui.ask(self, tr("App entfernen"), tr("{name} entfernen?", name=app.name),
+                          tr("Anmeldung und Spielstände bleiben im Browser gespeichert."), tr("Entfernen"), danger=True):
+                    webapps.forget(cfg, app)
+                    game = webapps.known(app.package)
+                    if game and game.output in cfg.web_outputs:        # nur, was DartDeck selbst eingeschaltet hat
+                        cfg.web_outputs.remove(game.output)
+                        cfg.save()
+                        threading.Thread(target=webapps.disconnect, args=(cfg, game.output), daemon=True).start()
+                    self.rebuild()
+                return
             if ui.ask(self, tr("App entfernen"), tr("{name} mit allen Daten entfernen?", name=app.name), "", tr("Entfernen"), danger=True):
                 cfg.forget(app)
                 self.rebuild()

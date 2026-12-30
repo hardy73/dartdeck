@@ -1,5 +1,12 @@
 # What's new in DartDeck
 
+## 4.12.0
+- “Manage apps” no longer has tabs: the installed apps come first, then the others, and “Load your own app” is at the very bottom.
+- New: browser apps. You can install Arcade Darts and dartcade, and they get their throws from DartBridge. Your own web pages can have a tile too.
+- With “Visible” you hide an app under “Play” without removing it.
+- The “Info” button shows the version, source and maker and opens the website. It replaces “In browser”.
+- Under “Play”, every tile says whether it is an Android or a browser app.
+
 ## 4.11.0
 - In the menu on the right edge, the Autodarts status and buttons now sit together in a frame titled “Autodarts”. The frame has the same color as the tab.
 - The open menu can be see-through, so you can see the game behind it. Set this with “Menu opacity” under “Settings → Display”.
