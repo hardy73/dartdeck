@@ -177,10 +177,18 @@ class Einstellungen(ui.View):
         lay.addWidget(ui.label(tr("Dartboard im Hintergrund"), "heading", wrap=True))
         self._switch(lay, ((tr("Kräftig"), "strong"), (tr("Dezent"), "normal"), (tr("Aus"), "off")),
                      lambda: self.cfg.background, lambda force: self.win.set_background(force))
+        self._slider(lay, "board", tr("Größe in DartDeck"), 50, 150, moved=self.size_board, chosen=lambda _: self.cfg.save())
+        lay.addWidget(ui.label(tr("Bei 100 % ist die ganze Scheibe zu sehen, darüber wird sie am Rand abgeschnitten."), "muted",
+                               wrap=True))
         self.wall_row = ui.SwitchRow(tr("Auch auf dem Schreibtisch"), tr("Legt das Board als Hintergrundbild von Fedora fest. "
                                      "Ausgeschaltet kommt das vorherige Bild zurück."), self.win.set_wallpaper)
         self.wall_row.layout().setContentsMargins(0, 6, 0, 0)
         lay.addWidget(self.wall_row)
+
+    def size_board(self, percent):
+        self.sliders["board"][1].setText(f"{percent} %")
+        if percent != self.cfg.background_size:
+            self.win.set_background_size(percent)
 
     def _sizes(self, lay):
         lay.addWidget(ui.label(tr("Größen"), "heading"))
@@ -204,7 +212,8 @@ class Einstellungen(ui.View):
         row.addWidget(ui.button(tr("Für Touchscreen"), lambda: self.set_sizes(touch.FINGER)), 1)
         lay.addLayout(row)
 
-    def _slider(self, lay, key, title, least, most, step=5):
+    def _slider(self, lay, key, title, least, most, step=5, moved=None, chosen=None):
+        """moved(Wert) beim Ziehen, chosen(Wert) beim Loslassen; ohne sie eine der Groessen von GNOME"""
         box = QWidget()
         col = QVBoxLayout(box)
         col.setContentsMargins(0, 0, 0, 0)
@@ -218,8 +227,8 @@ class Einstellungen(ui.View):
         slider.setRange(least, most)
         slider.setSingleStep(step)
         slider.setPageStep(step)
-        slider.valueChanged.connect(lambda v: self.show_size(key, v))
-        slider.chosen.connect(lambda v: self.set_size(key, v))
+        slider.valueChanged.connect(moved or (lambda v: self.show_size(key, v)))
+        slider.chosen.connect(chosen or (lambda v: self.set_size(key, v)))
         col.addWidget(slider)
         lay.addWidget(box)
         self.sliders[key] = slider, value, box
@@ -442,6 +451,10 @@ class Einstellungen(ui.View):
         self.designs.tiles[self.cfg.board if self.cfg.board in self.designs.tiles else "own"].setChecked(True)
         self.look_designs()
         self.wall_row.set(self.cfg.wallpaper)
+        slider = self.sliders["board"][0]
+        slider.setEnabled(self.cfg.background != "off")
+        if not slider.busy():
+            slider.setValue(self.cfg.background_size)
         size = self.tile_size()
         self.size_text.setText(f"{size} %")
         self.smaller.setEnabled(size != SIZES[0])
@@ -733,6 +746,7 @@ class Einstellungen(ui.View):
         if self.size_jobs:
             return self.work_sizes()
         self.read_screens()                # zeigt, was wirklich gilt
+        self.win.panels_changed()
         if text:
             ui.tell(self.win, tr("Bildschirm und Touch"), text)
 
@@ -811,6 +825,7 @@ class Einstellungen(ui.View):
         if not self.isVisible():
             self.system_helper.close()
         self.read_screens()                # zeigt, was wirklich gilt
+        self.win.panels_changed()
         if text:
             ui.tell(self.win, tr("Bildschirm und Touch"), text)
 
@@ -940,6 +955,7 @@ class Einstellungen(ui.View):
         if not self.isVisible():
             self.system_helper.close()
         self.read_system()                 # zeigt, was wirklich gilt
+        self.win.panels_changed()
         if text:
             ui.tell(self.win, tr("System"), text, bad)
 

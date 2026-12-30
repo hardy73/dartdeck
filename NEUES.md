@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.7.1
+- Die Dartscheibe im Hintergrund ist jetzt ganz zu sehen und nicht mehr oben und unten abgeschnitten. Ihre Größe stellst du unter „Einstellungen → Hintergrund“ ein.
+- Auf dem Schreibtisch liegt sie zwischen oberer Leiste und Dock, statt teilweise dahinter. Änderst du deren Größe, passt sie sich an.
+
 ## 4.7.0
 - Neues Menü im Spiel: Tippe auf die Lasche am rechten Rand oder ziehe sie heraus. In Autodarts und in Android-Apps ist es gleich, die Knöpfe oben rechts sind weg.
 - In Autodarts steuert das Menü auch die Wurferkennung: Reset und Kalibrieren.

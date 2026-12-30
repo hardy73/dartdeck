@@ -301,6 +301,8 @@
   "Auf diesem Rechner fehlen die Einstellungen von GNOME.": "GNOME Settings is missing on this computer.",
   "Die Einstellungen von Fedora ließen sich nicht öffnen.": "Fedora’s settings could not be opened.",
   "Die Einstellungen von Fedora öffnen sich in einem eigenen Fenster. Schließt du es, bist du wieder in DartDeck.": "Fedora’s settings open in a window of their own. Close it to return to DartDeck.",
+  "Größe in DartDeck": "Size in DartDeck",
+  "Bei 100 % ist die ganze Scheibe zu sehen, darüber wird sie am Rand abgeschnitten.": "At 100 % the whole dartboard is visible, above that it is cut off at the edges.",
   "Anleitung": "Guide",
   "DartBridge antwortet nicht": "DartBridge is not responding",
   "Nach dem Einschalten dauert es einen Moment. Bleibt es dabei, öffne „Einstellungen → System → Einrichtung öffnen“.": "It takes a moment after switching on. If this does not change, open “Settings → System → Open setup”.",

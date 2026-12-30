@@ -53,6 +53,15 @@ def read():
             "extra": "maximize" in system._run("gsettings", "get", WINDOWS, "button-layout")[1]}
 
 
+def panels():
+    """Hoehe von oberer Leiste und Dock auf dem Schreibtisch, in Bildpunkten vor der Vergroesserung des Bildschirms"""
+    now, shell = read(), "org.gnome.shell.extensions.dash-to-dock"
+    top = round(32.3 * now["text"] / 100 * now["bar"] / 100)       # 2,2 Schrifthoehen
+    icon = system._run("gsettings", "get", shell, "dash-max-icon-size")[1]
+    below = system.dock() and "BOTTOM" in system._run("gsettings", "get", shell, "dock-position")[1]
+    return top, int(icon) + 40 if below and icon.isdigit() else 0
+
+
 def set_text(value):
     system._set(FACE, "text-scaling-factor", str(value / 100))
 

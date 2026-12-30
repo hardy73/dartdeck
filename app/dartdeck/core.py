@@ -71,6 +71,7 @@ class Config:
     tile_size: int = 100             # Groesse der Kacheln in Prozent, siehe spielen.SIZES
     layouts: dict = field(default_factory=dict)     # eigene Anordnung in „Spielen“, siehe spielen.Grid
     background: str = "strong"       # Board im Hintergrund: strong | normal | off
+    background_size: int = 100       # Groesse dieses Boards in Prozent, 100 = fuellt den Platz
     board: str = "own"               # Design des Boards: Schluessel aus scheibe.DESIGNS | own = aus DartBridge
     board_file: str = ""             # zuletzt gezeichnetes Bild
     wallpaper: bool = False          # dasselbe Board auch auf dem Schreibtisch

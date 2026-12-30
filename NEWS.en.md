@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.7.1
+- The dartboard in the background is now fully visible and no longer cut off at the top and bottom. You can set its size under “Settings → Background”.
+- On the desktop, it sits between the top bar and the dock instead of partly behind them. If you change their size, it adapts.
+
 ## 4.7.0
 - New menu during a game: tap the tab on the right edge or drag it out. It is the same in Autodarts and in Android apps, and the buttons at the top right are gone.
 - In Autodarts, the menu also controls dart detection: Reset and Calibrate.

@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, core, extras, finder, scheibe, schritte, sprache, system, updates, waydroid
+from . import __version__, autodarts, core, extras, finder, scheibe, schritte, sprache, system, touch, updates, waydroid
 from .core import AppError
 from .sprache import tr
 
@@ -91,6 +91,7 @@ def build_window(cfg):
             self.pages, self.group, self.views = QStackedWidget(), QButtonGroup(self), {}
             self.back_key, self.back = None, QPixmap()
             self.painting, self.wall, self.paint_problem = threading.Lock(), None, ""
+            self.panels = None             # Hoehe von oberer Leiste und Dock, None = neu nachsehen
             for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)),
                               ("dartbridge", DartBridge(self)), ("verwalten", Verwalten(self)),
                               ("neu", NeueApps(self)), ("anleitung", Guide(self)),
@@ -159,7 +160,9 @@ def build_window(cfg):
             if not force:
                 return
             area = self.pages.geometry()
-            side = round(min(area.width(), area.height()) * 1.22)      # das Board selbst fuellt die kurze Seite
+            below = self.views["spielen"].status.sizeHint().height() + 20      # auf jeder Seite, sonst springt das Board
+            free = area.adjusted(0, 0, 0, -below)
+            side = round(min(free.width(), free.height()) * scheibe.FIT * max(50, min(150, cfg.background_size)) / 100)
             ratio = self.devicePixelRatioF()
             if self.back_key != (cfg.board_file, side, ratio):
                 full = QPixmap(cfg.board_file)
@@ -171,7 +174,7 @@ def build_window(cfg):
                 self.back_key = cfg.board_file, side, ratio
             p.setOpacity(force)
             p.setClipRect(area)
-            p.drawPixmap(area.center().x() - side // 2, area.center().y() - side // 2, self.back)
+            p.drawPixmap(free.center().x() - side // 2, free.center().y() - side // 2, self.back)
 
         # ------------------------------------------------------- Aktionen
         def go(self, key):
@@ -207,6 +210,11 @@ def build_window(cfg):
             cfg.save()
             self.views["spielen"].refresh()
 
+        def set_background_size(self, percent):
+            """Schon waehrend des Ziehens am Regler; gespeichert wird beim Loslassen."""
+            cfg.background_size = percent
+            self.update()
+
         def set_background(self, force):
             cfg.background = force
             cfg.save()
@@ -221,7 +229,7 @@ def build_window(cfg):
         def set_wallpaper(self, on):
             cfg.wallpaper = on
             cfg.save()
-            self.wall = None
+            self.wall = self.panels = None
             if on:
                 return self.paint_board()
 
@@ -246,17 +254,26 @@ def build_window(cfg):
             """Bild zum eingestellten Design holen oder zeichnen. Das eigene Design kann sich in DartBridge jederzeit
             aendern, deshalb laeuft das auch mit jeder Abfrage des Zustands mit."""
             screen = QApplication.primaryScreen()
-            size = screen.size() * screen.devicePixelRatio()
+            ratio = screen.devicePixelRatio()
+            size = screen.size() * ratio
 
             def job():
                 with self.painting:
                     if path := scheibe.picture(cfg):
                         self.painted.emit(path, "")
                     wall = (path or cfg.board_file, size.width(), size.height())
+                    if cfg.wallpaper and wall[0]:
+                        self.panels = self.panels or touch.panels()
+                        wall += tuple(round(x * ratio) for x in self.panels)
                     if cfg.wallpaper and wall[0] and wall != self.wall:
                         system.set_wallpaper(cfg, scheibe.desktop(Path(wall[0]), *wall[1:]))
                         self.wall = wall
             threading.Thread(target=self.quietly, args=(job,), daemon=True).start()
+
+        def panels_changed(self):
+            """Obere Leiste oder Dock sind jetzt anders gross: Das Board auf dem Schreibtisch passt sich an."""
+            self.panels = None
+            self.paint_board()
 
         def on_painted(self, path, problem):
             if problem:

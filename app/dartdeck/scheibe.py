@@ -505,6 +505,9 @@ def preview(cfg, key):
     return str(path)
 
 
+FIT = .95 / .86                                # das Board fuellt 86 % seines Bildes und soll 95 % des Platzes fuellen
+
+
 def picture(cfg):
     """Pfad des Bildes zum eingestellten Design, "" = unbekannt. Schon gezeichnete Bilder werden wieder benutzt."""
     d = current(cfg)
@@ -517,16 +520,18 @@ def picture(cfg):
     return str(path)
 
 
-def desktop(board, width, height):
-    """Dasselbe Board als Hintergrund fuer den Schreibtisch in der Groesse des Bildschirms."""
-    path = FOLDER / f"{board.stem.replace('board', 'desktop')}-{width}x{height}.jpg"
+def desktop(board, width, height, top=0, bottom=0):
+    """Dasselbe Board als Hintergrund fuer den Schreibtisch in der Groesse des Bildschirms, ganz zu sehen zwischen oberer
+    Leiste und Dock. top, bottom = deren Hoehe"""
+    path = FOLDER / f"{board.stem.replace('board', 'desktop')}-{width}x{height}-{top}-{bottom}.jpg"
     if not path.exists():
         img = QImage(width, height, QImage.Format_RGB32)
         img.fill(QColor(BACK))
-        side = round(min(width, height) * 1.06)            # das ganze Board mit etwas Luft
+        free = height - top - bottom
+        side = round(min(width, free) * FIT)
         p = QPainter(img)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.drawImage(QRect((width - side) // 2, (height - side) // 2, side, side),
+        p.drawImage(QRect((width - side) // 2, top + (free - side) // 2, side, side),
                     QImage(str(board)).scaled(side, side, Qt.IgnoreAspectRatio, Qt.SmoothTransformation))
         p.end()
         _store(img, path)
