@@ -153,6 +153,20 @@ def _systemctl(*args):
         raise AppError(tr("Der Autodarts-Dienst ließ sich nicht einrichten:\n") + p.stderr.strip()[-400:])
 
 
+def active():
+    """Laeuft der Dienst?"""
+    try:
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "autodarts.service"], stdin=subprocess.DEVNULL,
+                              timeout=10, check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def stop():
+    """Anhalten, bis jemand start() ruft; die Kameras sind danach frei."""
+    _systemctl("stop", "autodarts.service")
+
+
 def start():
     """Dienst starten und warten, bis Autodarts antwortet."""
     _systemctl("start", "autodarts.service")

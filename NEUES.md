@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.14.0
+- Neu unter „Autodarts“: „Kameras scharfstellen“. Du drehst ein Stück an der Linse und nimmst die Hand weg, DartDeck misst und führt dich mit Bild, Balken und Tönen zum schärfsten Punkt. Das geht mit bis zu vier Kameras.
+- Gemessen wird in voller Auflösung hinten, in der Mitte und vorn auf dem Board. Mit einem Testblatt zum Ausdrucken lassen sich die Kameras vergleichen.
+
 ## 4.13.1
 - Der Kneipenmodus nimmt jetzt eine PIN nur aus Ziffern. Du tippst sie auf dem Zahlenfeld, die Bildschirmtastatur kommt nicht mehr dazu.
 - Ein Passwort mit Buchstaben aus 4.13.0 schaltet weiter frei, bis du eine PIN festlegst.

@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.14.0
+- New under “Autodarts”: “Focus the cameras”. You turn the lens a bit and take your hand away, DartDeck measures and leads you to the sharpest point with picture, bar and tones. This works with up to four cameras.
+- It measures at full resolution at the far side, the center and the near side of the board. With a printable test sheet you can compare the cameras.
+
 ## 4.13.1
 - Pub mode now takes a PIN made of digits only. You type it on the number pad, and the on-screen keyboard no longer opens as well.
 - A password with letters from 4.13.0 still unlocks until you set a PIN.

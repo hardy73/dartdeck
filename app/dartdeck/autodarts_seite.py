@@ -3,7 +3,7 @@ import threading
 
 from PySide6.QtCore import Signal
 
-from . import autodarts, browser, erweiterungen, finder, ui, waydroid
+from . import autodarts, browser, erweiterungen, finder, fokus, ui, waydroid
 from .core import AppError
 from .sprache import tr
 
@@ -22,7 +22,7 @@ class Autodarts(ui.View):
         self.busy = self.looking = self.working = self.setting = False
         self.have = self.new = ""
         self.helper = waydroid.Helper("sys_helper.py")
-        self.columns = ui.Columns([[self._play, self._program], [self._extensions]])
+        self.columns = ui.Columns([[self._play, self._cameras, self._program], [self._extensions]])
         self.box.addWidget(ui.scroll_area(self.columns), 1)
         self.looked.connect(self.on_looked)
         self.started.connect(self.on_started)
@@ -43,6 +43,21 @@ class Autodarts(ui.View):
         lay.addWidget(self.b_play)
         self.b_board = ui.button(tr("Board einrichten"), self.open_board)
         lay.addWidget(self.b_board)
+
+    def _cameras(self, lay):
+        lay.addWidget(ui.label(tr("Kameras scharfstellen"), "heading", wrap=True))
+        lay.addWidget(ui.label(tr("Du drehst an der Linse, DartDeck misst mit und sagt dir, wann das Bild am schärfsten ist. "
+                                  "Autodarts macht solange Pause."), "muted", wrap=True))
+        self.b_focus = ui.button(tr("Scharfstellen"), self.focus)
+        lay.addWidget(self.b_focus)
+
+    def focus(self):
+        """Autodarts anhalten, Fenster zeigen, danach alles zuruecksetzen."""
+        if ui.ask(self.win, tr("Kameras scharfstellen"), tr("Kameras jetzt scharfstellen?"), tr(
+                "Autodarts macht Pause, bis du fertig bist. Zieh vorher die Pfeile aus dem Board und schalte das Licht am "
+                "Board ein. Drehst du an einer Linse, musst du Autodarts danach neu kalibrieren."), tr("Los geht’s")):
+            fokus.Fokus(self.win).exec()
+            self.look()
 
     def _program(self, lay):
         lay.addWidget(ui.label(tr("Programm"), "heading"))
@@ -108,6 +123,7 @@ class Autodarts(ui.View):
         self.b_play.setEnabled(not self.busy)
         self.b_board.setVisible(have)
         self.b_board.setEnabled(not self.busy)
+        self.b_focus.setEnabled(not self.busy and not self.working)
         if not have:
             lines, color = [tr("Wurferkennung nicht installiert")], ui.MUTED
             hint = tr("Spielen geht auch ohne, dann gibst du die Würfe auf der Seite von Hand ein.")
@@ -170,6 +186,7 @@ class Autodarts(ui.View):
         self.b_get.setVisible(newer or not have)
         self.b_get.setText(tr("Aktualisieren") if have else tr("Installieren"))
         self.b_get.setEnabled(not (self.working or self.busy))
+        self.b_focus.setEnabled(not (self.working or self.busy))
 
     def install(self):
         have = autodarts.installed()

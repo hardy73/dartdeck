@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, autodarts_brett, core, extras, finder, kneipe, scheibe, schritte, sprache, system, touch, updates, waydroid, webapps
+from . import __version__, autodarts, autodarts_brett, core, extras, finder, kamera, kneipe, scheibe, schritte, sprache, system, touch, updates, waydroid, webapps
 from .core import AppError
 from .sprache import tr
 
@@ -151,6 +151,8 @@ def build_window(cfg):
             self.paint_board()
             self.look_up()
             self.look_autodarts()
+            if kamera.MARK.exists():           # beim Scharfstellen abgebrochen: Kameras und Autodarts wie vorher
+                threading.Thread(target=kamera.recover, daemon=True).start()
 
         def resizeEvent(self, e):
             """Hochkant liegt die Leiste unten, dort nimmt sie den Ansichten keine Breite weg."""
