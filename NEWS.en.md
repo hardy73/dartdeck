@@ -1,5 +1,8 @@
 # What's new in DartDeck
 
+## 4.6.1
+- Screen sharing: you can now set your own password under “Show login details”.
+
 ## 4.6.0
 - Remote access under Settings → System → Advanced settings: screen sharing, remote control, SSH and Tailscale.
 - Screen sharing gets a random password and also works after automatic login.

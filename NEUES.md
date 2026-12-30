@@ -1,5 +1,8 @@
 # Neues in DartDeck
 
+## 4.6.1
+- Bildschirmfreigabe: Unter „Zugangsdaten anzeigen“ kannst du jetzt ein eigenes Passwort festlegen.
+
 ## 4.6.0
 - Fernzugriff unter Einstellungen → System → Erweiterte Einstellungen: Bildschirmfreigabe, Fernsteuerung, SSH und Tailscale.
 - Die Bildschirmfreigabe bekommt ein zufälliges Passwort und läuft auch nach der automatischen Anmeldung.

@@ -1,7 +1,7 @@
 """Teil "Fernzugriff" der erweiterten Einstellungen, siehe fernzugriff.py."""
 import threading
 
-from PySide6.QtCore import QTimer, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
@@ -36,6 +36,45 @@ class Password(QDialog):
         ok.setDefault(True)
         row.addWidget(ok)
         box.addLayout(row)
+        self.edit.setFocus()
+
+
+class OwnPassword(QDialog):
+    """Eigenes Passwort fuer die Freigabe. Sichtbar beim Tippen: Die Zugangsdaten zeigt DartDeck ohnehin an."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Bildschirmfreigabe"))
+        self.setFixedWidth(min(560, ui.room(self)[0]))
+        box = QVBoxLayout(self)
+        box.setContentsMargins(32, 28, 32, 24)
+        box.setSpacing(16)
+        box.addWidget(ui.label(tr("Eigenes Passwort"), "heading", wrap=True))
+        text = tr("Mindestens {count} Zeichen. Nimm keines, das du schon woanders benutzt: DartDeck zeigt es unter "
+                  "„Zugangsdaten anzeigen“ an.", count=fernzugriff.SHORTEST)
+        box.addWidget(ui.label(text, "muted", wrap=True))
+        self.edit = QLineEdit(maxLength=64)
+        self.edit.setInputMethodHints(Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhSensitiveData)
+        self.edit.setAccessibleName(tr("Eigenes Passwort"))
+        self.edit.setMinimumHeight(54)
+        box.addWidget(self.edit)
+        self.note = ui.label(" ", wrap=True)       # Platz bleibt frei, sonst springt das Fenster
+        box.addWidget(self.note)
+        self.edit.textEdited.connect(lambda: self.note.setText(" "))
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(ui.button(tr("Abbrechen"), self.reject))
+        ok = ui.button(tr("Speichern"), self.save, "primary")
+        ok.setDefault(True)
+        row.addWidget(ok)
+        box.addLayout(row)
+        self.edit.setFocus()
+
+    def save(self):
+        problem = fernzugriff.problem(self.edit.text())
+        if not problem:
+            return self.accept()
+        self.note.setText("⚠  " + problem)
         self.edit.setFocus()
 
 
@@ -201,10 +240,16 @@ class Fernzugriff(QWidget):
         new = ui.Message(self.window(), tr("Bildschirmfreigabe"), text,
                          tr("Gib das in einem Programm für Remotedesktop auf dem anderen Gerät ein. Die Warnung zum Zertifikat "
                             "kommt, weil dieser Rechner es selbst ausgestellt hat."),
-                         [("OK", 0, "primary"), (tr("Neues Passwort"), 1, "")]).exec()
+                         [("OK", 0, "primary"), (tr("Eigenes Passwort"), 2, ""), (tr("Zufallspasswort"), 1, "")]).exec()
+        own = ""
+        if new == 2:
+            ask = OwnPassword(self.window())
+            if not ask.exec():
+                return self.show_login()
+            own = ask.edit.text()
         if new:
             def job():
-                fernzugriff.new_login()
+                fernzugriff.new_login(own)
                 return "login"
             self.work(job)
 

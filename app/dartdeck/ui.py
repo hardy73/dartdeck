@@ -4,8 +4,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListView, QPushButton, QScrollArea,
-                               QScroller, QSizePolicy, QSlider, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QListView, QPushButton, QScrollArea, QScroller, QSizePolicy, QSlider, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from . import core, waydroid
 from .sprache import tr
@@ -566,12 +567,17 @@ class Message(QDialog):
         row = QHBoxLayout()
         row.setSpacing(16)
         row.addStretch()
+        needed = 0
         for i, (caption, value, name) in enumerate(buttons):
             b = button(caption, lambda v=value: self.done(v), name)
             b.setMinimumWidth(150)
             row.addWidget(b)
+            b.ensurePolished()
+            needed += max(150, b.sizeHint().width()) + (16 if i else 0)
             if not i:
                 b.setFocus()
+        if needed > width - 64:            # schmales Fenster: Knoepfe untereinander
+            row.setDirection(QBoxLayout.TopToBottom)
         box.addLayout(row)
 
 

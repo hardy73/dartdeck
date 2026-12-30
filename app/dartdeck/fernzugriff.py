@@ -22,6 +22,7 @@ ORDER_TEXT = ("# Von DartDeck: Die Bildschirmfreigabe liest ihr Passwort aus dem
               "[Unit]\nWants=oo7-daemon.service\nAfter=oo7-daemon.service\n")
 USER = "dartdeck"
 LETTERS = "abcdefghijkmnpqrstuvwxyz23456789"        # ohne l, o, 0 und 1: Man tippt es am anderen Geraet ab
+SHORTEST = 8                                        # Zeichen eines eigenen Passworts
 WELL_KNOWN = ("autodarts",)                         # bekanntes Standardpasswort anderer Einrichtungsprogramme
 
 
@@ -78,15 +79,26 @@ def read():
 
 def login():
     """(Benutzer, Passwort) der Bildschirmfreigabe, ("", "") = keine"""
-    rdp = _grd("status", "--show-credentials")[1].partition("RDP:")[2].partition("VNC:")[0]
+    rdp = _grd("status", "--show-credentials")[1].partition("RDP:")[2].partition("\nVNC:")[0]
     found = [re.search(rf"(?m)^\s*{key}:[ \t]*(.*)$", rdp) for key in ("Username", "Password")]
     values = [m[1].strip() if m else "" for m in found]
     return tuple(values) if all(values) and "(empty)" not in values and "(null)" not in values else ("", "")
 
 
-def new_login():
-    """Neues zufaelliges Passwort. Ueber stdin, sonst staende es in der Prozessliste (ohne USER stuerzt grdctl 51 ab)."""
-    password = "-".join("".join(secrets.choice(LETTERS) for _ in range(4)) for _ in range(3))
+def problem(password):
+    """Warum sich password nicht als eigenes Passwort eignet, "" = es eignet sich"""
+    if len(password) < SHORTEST:
+        return tr("Nimm mindestens {count} Zeichen.", count=SHORTEST)
+    if password != password.strip() or not password.isprintable():
+        return tr("Am Anfang und am Ende darf kein Leerzeichen stehen.")
+    if password.lower() in (*WELL_KNOWN, USER, "password", "passwort", "12345678", "123456789") or len(set(password)) < 3:
+        return tr("Dieses Passwort ist zu leicht zu erraten.")
+    return ""
+
+
+def new_login(password=""):
+    """Eigenes Passwort, sonst ein zufaelliges. Ueber stdin, sonst staende es in der Prozessliste (ohne USER stuerzt grdctl 51 ab)."""
+    password = password or "-".join("".join(secrets.choice(LETTERS) for _ in range(4)) for _ in range(3))
     _grd("rdp", "set-credentials", USER, text=password)
     if login() != (USER, password):
         raise AppError(tr("Fedora hat das Passwort für die Bildschirmfreigabe nicht gespeichert."))
