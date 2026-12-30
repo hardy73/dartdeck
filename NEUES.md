@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.6.0
+- Fernzugriff unter Einstellungen → System → Erweiterte Einstellungen: Bildschirmfreigabe, Fernsteuerung, SSH und Tailscale.
+- Die Bildschirmfreigabe bekommt ein zufälliges Passwort und läuft auch nach der automatischen Anmeldung.
+
 ## 4.5.0
 - DartDeck steht jetzt im Dock, und das Dock ist auf dem Schreibtisch immer zu sehen.
 - Nach der Anmeldung kommt gleich der Schreibtisch, ohne die Aktivitätenübersicht.

@@ -6,6 +6,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from . import __version__, anzeige, aufraeumen, core, extras, scheibe, schritte, system, touch, ui, updates, waydroid
+from .fernzugriff_karte import Fernzugriff
 from .spielen import SIZES
 from .sprache import CODE, LANGUAGES, tr
 from .sys_helper import TOUCH_UNIT, unused_state, usb_touchscreens
@@ -349,8 +350,10 @@ class Einstellungen(ui.View):
         self.show_unused([], False)
 
     def _advanced(self, lay):
-        """Fuer Android, das Waydroid ausfuehrt."""
+        """Fernzugriff und Android, das Waydroid ausfuehrt."""
         lay.addWidget(ui.label(tr("Erweiterte Einstellungen"), "heading", wrap=True))
+        self.remote = Fernzugriff(self)
+        lay.addWidget(self.remote)
         self.slim_row = ui.SwitchRow(tr("Android aufräumen"), tr("Schaltet Apps ab, die beim Dartspielen nur Speicher "
                                      "brauchen, etwa Browser, Kalender und Kamera. Android wird dunkel."), self.set_slim)
         self.slim_row.layout().setContentsMargins(0, 0, 0, 0)
@@ -807,6 +810,8 @@ class Einstellungen(ui.View):
 
     # ------------------------------------------------------------ System
     def read_system(self):
+        self.remote.refresh()
+
         def ask():
             state = {key: read() for key, _, _, read, _ in SYSTEM}
             state["unused"] = system.unused(), bool(unused_state()["removed"])
@@ -935,6 +940,7 @@ class Einstellungen(ui.View):
     def hideEvent(self, e):
         """Der Root-Helfer laeuft nur, solange man die Schalter sieht."""
         super().hideEvent(e)
+        self.remote.close_helper()
         if not self.setting and not self.screens_busy:
             self.system_helper.close()
 

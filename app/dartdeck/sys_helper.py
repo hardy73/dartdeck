@@ -239,6 +239,43 @@ def dock(_):
     return {}
 
 
+def openssl(_):
+    """Fuer das Zertifikat der Bildschirmfreigabe; Fedora bringt den Befehl nicht immer mit."""
+    if need := missing(["openssl"]):
+        dnf("install", *need, must="Ein Programm für die Bildschirmfreigabe ließ sich nicht installieren.")
+    return {}
+
+
+def ssh(on):
+    if yes(on) and (need := missing(["openssh-server"])):
+        say("SSH wird installiert")
+        dnf("install", *need, must="SSH ließ sich nicht installieren. Prüfe die Internetverbindung.")
+    run("systemctl", "enable" if on else "disable", "--now", "sshd.service", must="SSH ließ sich nicht umschalten.")
+    return {}
+
+
+def tailscale(action):
+    """install | up | down. up antwortet mit der Adresse zum Anmelden; sie kommt nicht ins Protokoll."""
+    if action == "install":
+        say("Tailscale wird installiert")
+        if need := missing(["tailscale"]):
+            dnf("install", *need, must="Tailscale ließ sich nicht installieren. Prüfe die Internetverbindung.")
+        run("systemctl", "enable", "--now", "tailscaled.service", must="Tailscale ließ sich nicht starten.")
+    elif action == "down":
+        run("tailscale", "down", must="Tailscale ließ sich nicht trennen.")
+    elif action == "up":
+        run("systemctl", "enable", "--now", "tailscaled.service", must="Tailscale ließ sich nicht starten.")
+        p = subprocess.run(["/usr/bin/tailscale", "up", "--timeout=12s"], stdin=subprocess.DEVNULL, text=True, timeout=40,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+        link = re.search(r"https://login\.tailscale\.com/\S+", p.stdout)
+        if p.returncode and not link:
+            raise Problem("Tailscale antwortet nicht. Prüfe die Internetverbindung.")
+        return {"url": link[0] if p.returncode and link else ""}
+    else:
+        raise Problem("ungültiger Wert")
+    return {}
+
+
 def unused_state():
     """removed: von DartDeck entfernte Pakete, kept: Apps, die ein anderes Programm noch braucht."""
     try:
@@ -756,7 +793,7 @@ COMMANDS = {"packages": packages, "language": language, "android": android, "dar
             "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin,
             "passwordless": passwordless, "extensions": extensions, "dock": dock,
             "unused": unused, "unused_back": unused_back,
-            "touch_power": touch_power}
+            "touch_power": touch_power, "openssl": openssl, "ssh": ssh, "tailscale": tailscale}
 
 
 def main():

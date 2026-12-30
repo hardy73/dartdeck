@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.6.0
+- Remote access under Settings → System → Advanced settings: screen sharing, remote control, SSH and Tailscale.
+- Screen sharing gets a random password and also works after automatic login.
+
 ## 4.5.0
 - DartDeck is now in the dock, and the dock is always visible on the desktop.
 - After you sign in, the desktop appears right away, without the activities overview.

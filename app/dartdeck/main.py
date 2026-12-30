@@ -427,8 +427,8 @@ def build_window(cfg):
         def unused(self):
             """Seit zwei Minuten nichts getan und nichts offen: Ein Neustart von DartDeck stoert niemanden."""
             return not (self.busy() or self.android.running() or QApplication.activeModalWidget()
-                        or self.views["einstellungen"].setting or self.views["autodarts"].setting
-                        or self.views["autodarts"].working or self.views["spielen"].editing
+                        or self.views["einstellungen"].setting or self.views["einstellungen"].remote.busy
+                        or self.views["autodarts"].setting or self.views["autodarts"].working or self.views["spielen"].editing
                         or system.idle() < 120)
 
         def seek_update(self):
