@@ -57,7 +57,7 @@
     #panel button[disabled] { opacity:.45; pointer-events:none }
     #volume { box-sizing:border-box; position:relative; height:60px; padding:0 16px; display:flex; align-items:center; gap:14px;
               overflow:hidden; background:color-mix(in srgb, #263140 var(--o), transparent); border-radius:12px; cursor:pointer; touch-action:none }
-    #volume[hidden] { display:none }
+    #volume[hidden], #mode[hidden] { display:none }
     #volume:focus-visible { outline:2px solid #4cc38a; outline-offset:-2px }
     #level { position:absolute; inset:0 auto 0 0; background:color-mix(in srgb, #2c7a57 var(--o), transparent) }
     #volume svg, #percent { position:relative }
@@ -235,6 +235,7 @@
   const lookSolid = async () => {
     const answer = await chrome.runtime.sendMessage({ menu: true }).catch(() => null);
     if (!answer || !Number.isInteger(answer.solid)) return;
+    mode.hidden = answer.pub === true;           // Kneipenmodus: kein Weg aus dem Vollbild heraus
     slide.style.setProperty("--o", `${answer.solid}%`);
     panel.classList.toggle("veil", answer.solid < 100);
   };

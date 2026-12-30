@@ -18,7 +18,7 @@ HOST = """#!/usr/bin/python3 -I
 # Von DartDeck: Chromium startet das fuer das Menue im Autodarts-Fenster. Es merkt sich Vollbild oder Fenster und
 # steuert die Wurferkennung auf diesem Rechner (Befehle aus Autodarts 2 und 3) und die Lautstaerke des Systems.
 import json, os, re, select, subprocess, sys, urllib.request
-MODE, PORTS, LOOK, INSTALLED, CONFIG = @MODE@, @PORTS@, @LOOK@, @INSTALLED@, @CONFIG@
+MODE, PORTS, LOOK, INSTALLED, CONFIG, PUB = @MODE@, @PORTS@, @LOOK@, @INSTALLED@, @CONFIG@, @PUB@
 DO = {"reset": ("POST", "reset"), "calibrate": ("POST", "config/calibration/auto"), "start": ("PUT", "start")}
 direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -121,7 +121,7 @@ if "watch" in message:
         os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
     sys.exit()
 send(board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
-     else {"solid": solid()} if "menu" in message else {"code": pairing()} if "pairing" in message else {"ok": True})
+     else {"solid": solid(), "pub": PUB} if "menu" in message else {"code": pairing()} if "pairing" in message else {"ok": True})
 """
 BROWSERS = ("chromium-browser", "chromium", "google-chrome", "brave-browser")
 
@@ -145,13 +145,13 @@ def drop_stale_lock(profile):
         f.unlink(missing_ok=True)
 
 
-def listen():
+def listen(pub):
     """Chromium sagen, welches Programm die Erweiterung fuer Wurferkennung und Vollbild fragt."""
     MODE.unlink(missing_ok=True)
     host = PROFILE / "melder"
     host.write_text(HOST.replace("@MODE@", repr(str(MODE))).replace("@PORTS@", repr(autodarts.ports()))
                     .replace("@LOOK@", repr(str(LOOK))).replace("@INSTALLED@", repr(bool(autodarts.installed())))
-                    .replace("@CONFIG@", repr(str(core.DATA / "config.json"))))
+                    .replace("@CONFIG@", repr(str(core.DATA / "config.json"))).replace("@PUB@", repr(bool(pub))))
     host.chmod(0o700)
     folder = PROFILE / "NativeMessagingHosts"
     folder.mkdir(exist_ok=True)
@@ -196,11 +196,11 @@ class Browser(QObject):
     def running(self):
         return self.proc.state() != QProcess.NotRunning
 
-    def open(self, url, full, plain=False):
+    def open(self, url, full, plain=False, pub=False):
         PROFILE.mkdir(parents=True, exist_ok=True)
         PROFILE.chmod(0o700)               # hier liegt die Anmeldung bei Autodarts
         drop_stale_lock(PROFILE)
-        listen()
+        listen(pub)
         self.proc.start(find(), flags(url, full, plain))
 
     def on_error(self, error):

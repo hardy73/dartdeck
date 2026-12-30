@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.13.0
+- Neu: Kneipenmodus unter „Einstellungen → System → Dartrechner“. In der Leiste bleiben nur „Spielen“, „Freischalten“ und „Ausschalten“, alles andere gibt es erst nach deinem Passwort.
+- Unter „Apps verwalten“ blendest du Apps jetzt mit einem Schalter oben rechts auf der Karte aus. „Info“ und „Entfernen“ sind gleich groß.
+
 ## 4.12.0
 - „Apps verwalten“ hat keine Reiter mehr: erst die installierten Apps, dann die übrigen, ganz unten „Eigene App laden“.
 - Neu: Browser-Apps. Arcade Darts und dartcade lassen sich installieren und bekommen ihre Würfe von DartBridge. Auch eigene Webseiten können eine Kachel haben.

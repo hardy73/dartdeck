@@ -107,6 +107,7 @@ WaylandCompositor {
         running: win.visible && !root.loading && root.bridge !== ""; onTriggered: root.look() }
 
     signal closeRequested()
+    property bool pub: false                       // Kneipenmodus: ohne „Fenster“
     signal diagnoseRequested()
     signal modeChanged(bool full)
 
@@ -187,7 +188,7 @@ WaylandCompositor {
         title: "DartDeck"
         onClosing: (e) => { e.accepted = false; root.closeRequested() }
 
-        Shortcut { sequence: "F11"; context: Qt.ApplicationShortcut; enabled: win.visible; onActivated: root.toggle() }
+        Shortcut { sequence: "F11"; context: Qt.ApplicationShortcut; enabled: win.visible && !root.pub; onActivated: root.toggle() }
         Shortcut { sequence: "Ctrl+Q"; onActivated: root.closeRequested() }
         Shortcut { sequence: "F12"; onActivated: root.diagnoseRequested() }
 
@@ -563,6 +564,7 @@ WaylandCompositor {
                         }
                         VolumeSlider {}
                         Entry {
+                            visible: !root.pub
                             text: root.fullscreen ? root.tr("Fenster") : root.tr("Vollbild")
                             lines: root.fullscreen ? [[9, 2, 9, 9, 2, 9], [17, 24, 17, 17, 24, 17]]
                                                    : [[3, 11, 3, 3, 11, 3], [23, 15, 23, 23, 15, 23]]

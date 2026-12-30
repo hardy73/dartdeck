@@ -4,7 +4,7 @@ import urllib.parse
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import (QButtonGroup, QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QPushButton, QVBoxLayout,
+from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QPushButton, QVBoxLayout,
                                QWidget)
 
 from . import autodarts, core, finder, ui, webapps
@@ -33,7 +33,7 @@ class Row:
         # Umbruch auch nach Punkten: fehlt der Name, steht dort der lange Paketname
         name = ui.label(self.known.replace(".", ".\u200b"), "heading", wrap=True)
         self.state = ui.label("", "muted", wrap=True)
-        self.card, box, _ = ui.app_card(ui.app_picture(app, 88), name, [ui.label(KINDS[kind], "muted"), self.state])
+        self.card, box, head = ui.app_card(ui.app_picture(app, 88), name, [ui.label(KINDS[kind], "muted"), self.state])
         if have and kind == "android":
             box.addWidget(ui.label(tr("Bildformat"), "muted"))
             box.addWidget(self.formats())
@@ -45,18 +45,23 @@ class Row:
         self.remove = ui.button(tr("Entfernen"), lambda: win.remove(app), "remove")
         info = ui.button(tr("Info"), lambda: view.info(self), "quiet")
         if have:
-            self.shown = ui.button("", self.toggle)
-            self.shown.setCheckable(True)
-            self.shown.setFocusPolicy(Qt.TabFocus)     # der gruene Rahmen heisst hier: an
-            for b in (self.get, self.switch, self.setup):      # je eine Zeile: nur da, wenn es etwas zu tun gibt
+            self.shown = ui.Toggle(tr("{name} unter „Spielen“ zeigen", name=self.known), lambda _: self.toggle())
+            self.shown_text = ui.label("", "small")
+            corner = QVBoxLayout()
+            corner.setSpacing(0)
+            corner.addWidget(self.shown, 0, Qt.AlignRight)
+            corner.addWidget(self.shown_text, 0, Qt.AlignRight)
+            corner.addStretch()
+            head.addLayout(corner)
+            for b in (self.get, self.switch):      # je eine Zeile: nur da, wenn es etwas zu tun gibt
                 box.addWidget(b)
         last = QHBoxLayout()
         last.setSpacing(12)
         box.addLayout(last)
-        last.addWidget(info, 0 if have else 1)
-        for b in (self.shown,) if have else (self.play, self.get, self.setup):
+        last.addWidget(info, 1)
+        for b in (self.setup,) if have else (self.play, self.get, self.setup):
             last.addWidget(b, 1)
-        last.addWidget(self.remove)
+        last.addWidget(self.remove, 1)
         for b in (self.play, self.get, self.switch, self.setup, self.remove):
             b.hide()
 
@@ -97,8 +102,7 @@ class Row:
         if self.have:
             on = app.package not in cfg.hidden
             self.shown.setChecked(on)
-            self.shown.setAccessibleName(tr("{name} unter „Spielen“ zeigen", name=self.known))
-            self.shown.setText(tr("Sichtbar") if on else tr("Ausgeblendet"))
+            self.shown_text.setText(tr("Sichtbar") if on else tr("Ausgeblendet"))
         if self.special:
             self.state.setText(tr("Wurferkennung und Spielseite") if self.have else tr("Noch nicht installiert"))
             self.setup.show()
@@ -195,7 +199,8 @@ class Verwalten(ui.View):
         self.finished.connect(self.on_finished)
         self.icons.connect(self.refresh)
         self.page.connect(self.on_page)
-        self.top.addWidget(ui.button(tr("Eigene App laden"), self.to_own))
+        self.b_own = ui.button(tr("Eigene App laden"), self.to_own)
+        self.top.addWidget(self.b_own)
         self.b_again = ui.button(tr("Neu suchen"), self.search)
         self.top.addWidget(self.b_again)
         self.hint = ui.label(tr("Erst die laufende App schließen, dann kannst du hier etwas ändern."), "muted", wrap=True)
@@ -249,7 +254,7 @@ class Verwalten(ui.View):
         self.b_web = ui.button(tr("Als Browser-App"), self.add_page, "primary")
         self.b_load = ui.button(tr("Android-App laden"), self.load, "primary")
         for widgets in ((self.link, self.b_clear, self.b_paste), (self.b_file, self.b_web, self.b_load)):
-            row = QHBoxLayout()
+            row = self.own_row = QBoxLayout(QBoxLayout.LeftToRight)       # die untere, siehe resizeEvent
             row.setSpacing(12)
             for w in widgets:
                 row.addWidget(w)
@@ -258,6 +263,12 @@ class Verwalten(ui.View):
         return self.own
 
     # ------------------------------------------------------------ Hauptfenster
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        tight = self.width() < 700
+        self.b_own.setHidden(tight)        # sonst fehlt der Platz fuer die Ueberschrift
+        self.own_row.setDirection(QBoxLayout.TopToBottom if tight else QBoxLayout.LeftToRight)
+
     def shown(self):
         if not self.searched:
             self.search()

@@ -159,6 +159,10 @@ class Player(QObject):
         """Deckkraft des offenen Menues"""
         self.root.setProperty("solid", max(40, min(100, percent)) / 100)
 
+    def set_pub(self, on):
+        """Kneipenmodus: kein Weg aus dem Vollbild heraus"""
+        self.root.setProperty("pub", on)
+
     def set_progress(self, text, fraction):
         self.root.setProperty("text", text)
         self.root.setProperty("fraction", fraction)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QAbstractButton, QBoxLayout, QButtonGroup, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListView, QPushButton, QScrollArea, QScroller, QSizePolicy, QSlider, QToolButton,
                                QVBoxLayout, QWidget)
 
@@ -26,6 +26,7 @@ QLabel#brand { font-size: 22px; font-weight: 700; color: #4cc38a; padding: 0 0 1
 QLabel#title { font-size: 30px; font-weight: 600; }
 QLabel#heading { font-size: 20px; font-weight: 600; }
 QLabel#muted { color: #9aa7b5; }
+QLabel#small { color: #9aa7b5; font-size: 14px; }
 QLabel#initial { background: #263140; border-radius: 16px; font-size: 32px; font-weight: 600; }
 QFrame#card { background: rgba(26, 32, 41, 236); border-radius: 16px; }
 QLineEdit, QComboBox { background: #0b0e13; color: #e8edf3; border: 1px solid #364252;
@@ -154,6 +155,31 @@ def card():
     f = QFrame()
     f.setObjectName("card")
     return f
+
+
+class Toggle(QAbstractButton):
+    """Schiebeschalter fuer eine Ecke; changed(bool) nur, wenn der Benutzer umschaltet."""
+
+    def __init__(self, name, changed):
+        super().__init__()
+        self.setCheckable(True)
+        self.setAccessibleName(name)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setFixedSize(68, 44)          # groesser als gezeichnet, damit der Finger ihn trifft
+        self.clicked.connect(lambda on: changed(on))
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        if not self.isEnabled():
+            p.setOpacity(.45)
+        on, box = self.isChecked(), QRectF(11, 6, 56, 32)
+        p.setPen(QPen(QColor("#e8edf3" if self.hasFocus() else GREEN if on else "#56677b"), 2))
+        p.setBrush(QColor("#2f8f63" if on else "#1a2029"))
+        p.drawRoundedRect(box, 16, 16)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#ffffff" if on else "#9aa7b5"))
+        p.drawEllipse(QPointF(box.right() - 16 if on else box.left() + 16, 22), 11, 11)
 
 
 class SwitchRow(QFrame):
@@ -471,7 +497,7 @@ def logo(size):
 
 
 def symbol(name, size=40):
-    """Gezeichnetes Symbol fuer die Leiste: play | target | board | bridge | apps | book | gear | power."""
+    """Gezeichnetes Symbol fuer die Leiste: play | target | board | bridge | apps | book | gear | lock | open | power."""
     icon = QIcon()
     for color, state in ((MUTED, QIcon.Off), (GREEN, QIcon.On)):
         pix = QPixmap(size * 2, size * 2)
@@ -512,6 +538,15 @@ def symbol(name, size=40):
                 page.cubicTo(20 + 10 * x, 30, 20 + 4 * x, 30, 20, 34)
                 p.drawPath(page)
             p.drawLine(20, 11, 20, 34)
+        elif name in ("lock", "open"):     # Vorhaengeschloss, zu oder offen
+            p.drawRoundedRect(QRectF(8, 18, 24, 17), 4, 4)
+            p.drawLine(QPointF(20, 25), QPointF(20, 28))
+            arch = QPainterPath(QPointF(13, 18))
+            arch.lineTo(13, 12)
+            arch.cubicTo(13, 2.5, 27, 2.5, 27, 12)
+            if name == "lock":
+                arch.lineTo(27, 18)
+            p.drawPath(arch)
         elif name == "power":
             p.drawArc(QRectF(6, 7, 28, 28), -230 * 16, 280 * 16)
             p.drawLine(20, 4, 20, 18)

@@ -99,7 +99,7 @@
 <table>
 <tr><td>Bildformat</td><td>„Auto“ nimmt das Format, das die App vorgibt. Liegt sie falsch, wähle „Quer“ oder „Hoch“.</td></tr>
 <tr><td>Info</td><td>Zeigt Version, Quelle und Hersteller. Von dort öffnest du auch die Webseite.</td></tr>
-<tr><td>Sichtbar</td><td>Tippe darauf, um die App unter „Spielen“ auszublenden. Sie bleibt installiert.</td></tr>
+<tr><td>Sichtbar</td><td>Mit dem Schalter oben rechts blendest du die App unter „Spielen“ aus. Sie bleibt installiert.</td></tr>
 <tr><td>Zum Play Store</td><td>Erscheint bei Apps aus einer Datei, die es auch im Play Store gibt. Die Daten der App können dabei verloren gehen.</td></tr>
 <tr><td>Entfernen</td><td>Löscht die App mit allen Daten. Bei Browser-Apps verschwindet nur die Kachel.</td></tr></table>
 <h2>Apps aktualisieren</h2>
@@ -157,6 +157,15 @@
 <tr><td>Automatische Anmeldung</td><td>Praktisch im Dartkeller. Jeder, der den Rechner einschaltet, kommt dann aber an deine Daten.</td></tr>
 <tr><td>Ohne Passwortabfragen</td><td>DartDeck fragt nicht mehr nach dem Passwort. Andere Programme fragen weiterhin.</td></tr></table>
 <p>„Einrichtung öffnen“ installiert nach, was noch fehlt.</p>
+<h2>Kneipenmodus</h2>
+<p>Damit Gäste nichts verstellen. In der Leiste bleiben „Spielen“, „Freischalten“ und „Ausschalten“, und DartDeck läuft im Vollbild. Die Knöpfe „Anordnen“ und „Fenster“ verschwinden.</p>
+<ol>
+<li>Lege unter „Einstellungen → System → Dartrechner“ ein Passwort fest.</li>
+<li>Schalte „Menüs sperren“ ein.</li>
+<li>Willst du später etwas ändern, tippe auf „Freischalten“ und gib das Passwort ein. Besteht es nur aus Ziffern, genügt das Zahlenfeld im Fenster.</li></ol>
+<p>Danach steht in der Leiste „Sperren“. Vergisst du es, sperrt DartDeck nach fünf Minuten ohne Eingabe selbst.</p>
+<div class="note">Der Kneipenmodus sperrt nur DartDeck, nicht Fedora. Wer eine Tastatur anschließt oder sich mit Fedora auskennt, kommt trotzdem zum Schreibtisch.</div>
+<p>Passwort vergessen? Gib im Terminal <kbd>dartdeck --unlock</kbd> ein, am Rechner oder über SSH. Das schaltet den Kneipenmodus aus und löscht das Passwort.</p>
 <h2>Unbenutzte Apps</h2>
 <p>Fedora bringt Programme mit, die ein Dartrechner nicht braucht, zum Beispiel LibreOffice, Firefox, Karten und Kalender. Unter „Apps auswählen“ entfernst du sie. Deine Dateien bleiben. Bei der Einrichtung als „Nur zum Dartspielen“ passiert das automatisch.</p>
 <p>„Wieder installieren“ holt alles zurück, was DartDeck entfernt hat.</p>

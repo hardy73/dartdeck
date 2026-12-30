@@ -64,6 +64,8 @@ class Config:
     fullscreen: bool = True          # Android-Apps im Vollbild
     menu_solid: int = 100            # Deckkraft des offenen Menues im Spiel in Prozent, ab 40
     window_full: bool = False        # DartDeck selbst im Vollbild
+    pub: bool = False                # Kneipenmodus: Menues nur mit Passwort, siehe kneipe.py
+    pub_key: str = ""                # Pruefwert dieses Passworts
     window_size: list = field(default_factory=list)        # letzte Groesse des Fensters [Breite, Hoehe]
     window_max: bool = False         # Fenster war zuletzt maximiert
     autostart_set: bool = False      # Autostart wurde einmal eingeschaltet, ab dann entscheidet der Benutzer

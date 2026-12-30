@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.13.0
+- New: pub mode under “Settings → System → Darts machine”. Only “Play”, “Unlock” and “Shut down” stay in the sidebar, everything else needs your password.
+- Under “Manage apps” you now hide apps with a switch at the top right of the card. “Info” and “Remove” are the same size.
+
 ## 4.12.0
 - “Manage apps” no longer has tabs: the installed apps come first, then the others, and “Load your own app” is at the very bottom.
 - New: browser apps. You can install Arcade Darts and dartcade, and they get their throws from DartBridge. Your own web pages can have a tile too.

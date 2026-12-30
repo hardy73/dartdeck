@@ -858,6 +858,26 @@
   "{name} ist in Waydroid nicht installiert. Lade die App unter „Apps verwalten“ oder über einen Link.": "{name} is not installed in Waydroid. Get the app under “Manage apps” or with a link.",
   "{name} liegt jetzt unter „Spielen“.": "{name} is now under “Play”.",
   "Sichtbar": "Visible",
-  "{name} unter „Spielen“ zeigen": "Show {name} under “Play”"
+  "{name} unter „Spielen“ zeigen": "Show {name} under “Play”",
+  "DartDeck sperrt die Menüs sofort und nach jedem Start. Mit „Freischalten“ und deinem Passwort kommst du wieder hierher.": "DartDeck locks the menus right away and after every start. With “Unlock” and your password you get back here.",
+  "Der Kneipenmodus ist aus. Läuft DartDeck gerade, dauert es ein paar Sekunden.": "Pub mode is off. If DartDeck is running, it takes a few seconds.",
+  "Die beiden Eingaben sind verschieden.": "The two entries do not match.",
+  "Freischalten": "Unlock",
+  "Gib das Passwort für den Kneipenmodus ein.": "Enter the password for pub mode.",
+  "In der Leiste bleiben nur „Spielen“ und „Ausschalten“. Alles andere gibt es erst nach dem Passwort. DartDeck läuft im Vollbild.": "Only “Play” and “Shut down” stay in the sidebar. Everything else needs the password. DartDeck runs in full screen.",
+  "Kneipenmodus": "Pub mode",
+  "Kneipenmodus ausschalten, wenn das Passwort vergessen ist": "turn off pub mode if the password is forgotten",
+  "Kneipenmodus einschalten?": "Turn on pub mode?",
+  "Menüs freischalten": "Unlock the menus",
+  "Menüs sperren": "Lock the menus",
+  "Mindestens {count} Zeichen, Ziffern genügen. Merk es dir gut: Ohne das Passwort kommst du nicht mehr an die Menüs.": "At least {count} characters, digits are enough. Remember it well: without the password you cannot get to the menus.",
+  "Neues Passwort": "New password",
+  "Noch einmal": "Once more",
+  "Passwort": "Password",
+  "Passwort festlegen": "Set password",
+  "Passwort für den Kneipenmodus": "Password for pub mode",
+  "Passwort ändern": "Change password",
+  "Sperren": "Lock",
+  "Zu viele Versuche. Warte noch {n} Sekunden.": "Too many attempts. Wait {n} more seconds."
  }
 }

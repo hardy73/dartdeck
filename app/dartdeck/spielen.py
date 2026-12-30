@@ -386,7 +386,7 @@ class Spielen(ui.View):
     # ------------------------------------------------------------ Anordnen
     def place(self):
         """Vollbild und Fenster und jede Darstellung haben ihre eigene Anordnung."""
-        return f"{'full' if self.cfg.window_full else 'window'}/{self.grid.mode}"
+        return f"{'full' if self.win.full() else 'window'}/{self.grid.mode}"
 
     def load(self):
         saved = self.cfg.layouts.get(self.place()) or {}
@@ -439,8 +439,9 @@ class Spielen(ui.View):
     def show_buttons(self):
         some = bool(self.grid.tiles)
         for b in self.modes.values():      # wenig Platz: die Darstellung gibt es auch in den Einstellungen
-            b.setVisible(some and not self.editing and self.width() >= ui.TIGHT)
-        self.b_edit.setVisible(some and not self.editing)
+            b.setVisible(some and not self.editing and not self.win.guarded and self.width() >= ui.TIGHT)
+        self.b_edit.setVisible(some and not self.editing and not self.win.guarded)
+        self.fetch.setVisible(not self.win.guarded)
         self.tip.setVisible(self.height() >= 700)
         self.status.setHidden(self.editing and self.height() < 700)
 
@@ -468,7 +469,7 @@ class Spielen(ui.View):
         self.fetch.setText(tr("Apps verwalten") if some else tr("Neue Apps holen"))
         self.modes[mode].setChecked(True)
         self.stack.setCurrentIndex(0 if apps else 1)
-        old, place = self.grid.tiles, (self.cfg.window_full, mode)
+        old, place = self.grid.tiles, (self.win.full(), mode)
         if place == self.known and (mode, percent) == (self.grid.mode, self.grid.percent) and len(old) == len(apps) and all(
                 t.app is a and t.key == (a.name, a.icon) for t, a in zip(old, apps)):
             return

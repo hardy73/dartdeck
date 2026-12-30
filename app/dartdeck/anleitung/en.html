@@ -99,7 +99,7 @@
 <table>
 <tr><td>Picture format</td><td>“Auto” uses the format the app asks for. If that is wrong, choose “Landscape” or “Portrait”.</td></tr>
 <tr><td>Info</td><td>Shows the version, source and maker. You can also open the website from there.</td></tr>
-<tr><td>Visible</td><td>Tap it to hide the app under “Play”. It stays installed.</td></tr>
+<tr><td>Visible</td><td>Use the switch at the top right to hide the app under “Play”. It stays installed.</td></tr>
 <tr><td>To Play Store</td><td>Appears for apps from a file that are also in the Play Store. The app may lose its data.</td></tr>
 <tr><td>Remove</td><td>Deletes the app and all its data. For browser apps, only the tile goes away.</td></tr></table>
 <h2>Update apps</h2>
@@ -158,6 +158,15 @@
 <tr><td>No password prompts</td><td>DartDeck no longer asks for the password. Other programs still do.</td></tr>
 </table>
 <p>“Open setup” installs whatever is still missing.</p>
+<h2>Pub mode</h2>
+<p>So that guests cannot change anything. “Play”, “Unlock” and “Shut down” stay in the sidebar, and DartDeck runs in full screen. The “Arrange” and “Window” buttons disappear.</p>
+<ol>
+<li>Set a password under “Settings → System → Darts machine”.</li>
+<li>Turn on “Lock the menus”.</li>
+<li>To change something later, tap “Unlock” and enter the password. If it only has digits, the number pad in the window is enough.</li></ol>
+<p>The sidebar then shows “Lock”. If you forget it, DartDeck locks itself after five minutes without input.</p>
+<div class="note">Pub mode only locks DartDeck, not Fedora. Anyone who connects a keyboard or knows their way around Fedora can still get to the desktop.</div>
+<p>Forgot the password? Enter <kbd>dartdeck --unlock</kbd> in a terminal, on the computer or over SSH. This turns off pub mode and deletes the password.</p>
 <h2>Unused apps</h2>
 <p>Fedora comes with programs that a darts machine does not need, such as LibreOffice, Firefox, Maps and Calendar. You remove them under “Choose apps”. Your files stay. If you choose “Only for darts” during setup, this happens automatically.</p>
 <p>“Install again” brings back everything DartDeck has removed.</p>

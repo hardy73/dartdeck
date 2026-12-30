@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, autodarts_brett, core, extras, finder, scheibe, schritte, sprache, system, touch, updates, waydroid, webapps
+from . import __version__, autodarts, autodarts_brett, core, extras, finder, kneipe, scheibe, schritte, sprache, system, touch, updates, waydroid, webapps
 from .core import AppError
 from .sprache import tr
 
@@ -65,6 +65,7 @@ def build_window(cfg):
             self.autodarts = core.App("autodarts", "Autodarts", url=autodarts.PLAY)       # Kachel, keine Android-App
             self.web_ready.connect(self.on_web_ready)
             self.stopping = self.checking = False
+            self.guarded, self.gate = cfg.pub, kneipe.Gate(cfg)        # Kneipenmodus: Menues sind gerade gesperrt
             self.opening = False           # eine Browser-App wird vorbereitet
             self.error = ""
             self.quit_after = False
@@ -106,13 +107,17 @@ def build_window(cfg):
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
                 self.group.addButton(b, page)
                 nav.addWidget(b)
+            self.b_lock = ui.nav_button(tr("Freischalten"), "lock")        # nur im Kneipenmodus
+            self.b_lock.setCheckable(False)
+            self.b_lock.clicked.connect(self.toggle_lock)
+            nav.addWidget(self.b_lock)
             self.b_power = ui.nav_button(tr("Ausschalten"), "power")       # keine Ansicht, deshalb nicht in der Gruppe
             self.b_power.setCheckable(False)
             self.b_power.clicked.connect(self.ask_power)
             nav.addWidget(self.b_power)
             box.addWidget(side)
             box.addWidget(self.pages, 1)
-            QShortcut(QKeySequence("F11"), self).activated.connect(lambda: self.set_window_full(not cfg.window_full))
+            QShortcut(QKeySequence("F11"), self).activated.connect(lambda: self.guarded or self.set_window_full(not cfg.window_full))
             p = self.player
             p.close_requested.connect(self.on_close)
             p.diagnose.connect(self.on_diagnose)
@@ -123,8 +128,12 @@ def build_window(cfg):
             self.checked.connect(self.on_checked)
             self.painted.connect(self.on_painted)
             self.icon_loaded.connect(self.rebuild)
+            self.show_lock()
             self.rebuild()
             self.go("spielen")
+            self.lock_timer = QTimer(self, interval=20000)
+            self.lock_timer.timeout.connect(self.lock_tick)
+            self.lock_timer.start()
             self.poll = QTimer(self, interval=3000)
             self.poll.timeout.connect(self.refresh_state)
             self.poll.start()
@@ -146,15 +155,18 @@ def build_window(cfg):
             """Hochkant liegt die Leiste unten, dort nimmt sie den Ansichten keine Breite weg."""
             super().resizeEvent(e)
             self.size_timer.start()            # waehrend des Ziehens kommen viele Groessen
+            self.fit_nav()
+
+        def fit_nav(self):
             tall = self.height() > self.width()
             self.frame.setDirection(QBoxLayout.BottomToTop if tall else QBoxLayout.LeftToRight)
             self.nav.setDirection(QBoxLayout.LeftToRight if tall else QBoxLayout.TopToBottom)
-            small = self.width() < 860 if tall else self.height() < 840
+            small = self.width() < 860 if tall else self.height() < (940 if cfg.pub and not self.guarded else 840)
             self.brand.setHidden(tall or self.height() < 640)
             self.logo.setHidden(tall or self.height() < 740)
             self.nav.setSpacing(4 if small else 10)
             self.nav.setContentsMargins(*((6, 6, 6, 6) if small else (12, 16, 12, 16)))
-            for b in [*self.group.buttons(), self.b_power]:
+            for b in [*self.group.buttons(), self.b_lock, self.b_power]:
                 ui.shrink_nav(b, small)
                 b.setMinimumWidth(52 if tall and self.width() < 600 else 68)
 
@@ -185,6 +197,8 @@ def build_window(cfg):
         # ------------------------------------------------------- Aktionen
         def go(self, key):
             """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | anleitung | einstellungen."""
+            if self.guarded:
+                key = "spielen"
             view = self.views[key]
             self.pages.setCurrentWidget(view)
             self.group.button(self.pages.indexOf(self.views[key])).setChecked(True)
@@ -194,6 +208,59 @@ def build_window(cfg):
 
         def busy(self):
             return self.session is not None or self.browser.running() or self.opening
+
+        # ------------------------------------------------------- Kneipenmodus
+        def full(self):
+            return cfg.window_full or self.guarded
+
+        def show_lock(self):
+            for page, b in ((self.group.id(b), b) for b in self.group.buttons()):
+                b.setVisible(not self.guarded or page == self.pages.indexOf(self.views["spielen"]))
+            self.b_lock.setVisible(cfg.pub)
+            self.b_lock.setText(tr("Freischalten") if self.guarded else tr("Sperren"))
+            self.b_lock.setIcon(ui.symbol("lock" if self.guarded else "open"))
+            self.player.set_pub(self.guarded)
+            self.fit_nav()
+
+        def set_pub(self, on):
+            """Kneipenmodus ein- oder ausschalten; eingeschaltet ist gleich gesperrt."""
+            cfg.pub = on
+            cfg.save()
+            self.guard(on)
+
+        def guard(self, on):
+            was, self.guarded = self.full(), on
+            self.show_lock()
+            self.views["einstellungen"].pub.refresh()
+            self.views["spielen"].refresh()
+            self.views["spielen"].show_buttons()
+            if on:
+                self.go("spielen")
+            if was != self.full() and not self.busy():
+                self.appear()
+
+        def toggle_lock(self):
+            if self.guarded:
+                self.ask_unlock()
+            else:
+                self.guard(True)
+
+        def ask_unlock(self):
+            if self.guarded and not QApplication.activeModalWidget() and self.gate.ask(self):
+                self.guard(False)
+
+        def lock_tick(self):
+            """Vergisst jemand das Sperren, sperrt DartDeck nach fuenf Minuten ohne Eingabe selbst."""
+            if cfg.pub and not self.guarded and not (QApplication.activeModalWidget() or self.working()) \
+                    and system.idle() >= kneipe.AGAIN:
+                self.guard(True)
+
+        def look_reset(self):
+            """„dartdeck --unlock“ im Terminal: Passwort vergessen."""
+            if kneipe.RESET.exists():
+                kneipe.RESET.unlink(missing_ok=True)
+                cfg.pub_key = ""
+                self.set_pub(False)
 
         def set_window_full(self, full):
             """DartDeck selbst im Vollbild oder als Fenster."""
@@ -308,7 +375,7 @@ def build_window(cfg):
 
         def keep_size(self):
             """Groesse des Fensters merken. Den Platz auf dem Bildschirm vergibt GNOME, den erfaehrt DartDeck nicht."""
-            if not self.isVisible() or self.isFullScreen() or self.isMinimized() or cfg.window_full:
+            if not self.isVisible() or self.isFullScreen() or self.isMinimized() or self.full():
                 return
             big = self.isMaximized()
             size = cfg.window_size if big else [self.width(), self.height()]
@@ -317,7 +384,7 @@ def build_window(cfg):
                 cfg.save()
 
         def appear(self):
-            if cfg.window_full:
+            if self.full():
                 self.showFullScreen()
             elif cfg.window_max:
                 self.showMaximized()
@@ -349,6 +416,7 @@ def build_window(cfg):
 
         def refresh_state(self):
             """Zustand im Hintergrund abfragen; DartBridge darf die Oberflaeche nicht aufhalten."""
+            self.look_reset()
             if self.checking:
                 return
             self.checking = True
@@ -392,7 +460,7 @@ def build_window(cfg):
                 self.show_state()              # die Kachel wieder freigeben
                 return ui.tell(self, tr("Browser"), tr("Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
                                "„Einstellungen → System → Einrichtung öffnen“."), True)
-            self.browser.open(url, cfg.fullscreen, plain)
+            self.browser.open(url, cfg.fullscreen or self.guarded, plain, self.guarded)
             self.show_state()
 
         def on_browser(self, problem):
@@ -450,6 +518,8 @@ def build_window(cfg):
                     cfg.save()
                 except OSError:
                     pass                       # beim naechsten Start noch einmal
+            if self.guarded:
+                return
             saved = schritte.load()
             if saved["phase"] == "sprache":        # im Assistenten wurde die Sprache gewechselt: dort weitermachen
                 schritte.save("fertig" if schritte.ready() else "", saved["choice"], saved["only_darts"])
@@ -494,10 +564,13 @@ def build_window(cfg):
 
         def unused(self):
             """Seit zwei Minuten nichts getan und nichts offen: Ein Neustart von DartDeck stoert niemanden."""
-            return not (self.busy() or self.android.running() or QApplication.activeModalWidget()
-                        or self.views["einstellungen"].setting or self.views["einstellungen"].remote.busy
-                        or self.views["autodarts"].setting or self.views["autodarts"].working or self.views["spielen"].editing
+            return not (self.busy() or self.android.running() or QApplication.activeModalWidget() or self.working()
                         or system.idle() < 120)
+
+        def working(self):
+            """Der Benutzer oder DartDeck ist mitten in etwas, das man nicht unterbrechen darf."""
+            return (self.views["einstellungen"].setting or self.views["einstellungen"].remote.busy
+                    or self.views["autodarts"].setting or self.views["autodarts"].working or self.views["spielen"].editing)
 
         def seek_update(self):
             if self.seeking:
@@ -639,7 +712,7 @@ def build_window(cfg):
             s.synced.connect(self.sync)
             s.finished.connect(self.on_finished)
             p.set_solid(cfg.menu_solid)
-            p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen, self.screen(),
+            p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen or self.guarded, self.screen(),
                    bridge=cfg.dartbridge if app and not tool and cfg.bt_mode == "dartbridge" else "")
             self.picture = QTimer(self, interval=200)
             self.picture.timeout.connect(lambda: s.see(p.has_picture()))
@@ -704,6 +777,10 @@ def build_window(cfg):
 
         def closeEvent(self, e):
             self.keep_size()
+            if self.guarded and e.spontaneous():       # Fenster von aussen geschlossen, nicht ueber „Ausschalten“
+                e.ignore()
+                QTimer.singleShot(0, self, self.ask_unlock)
+                return
             if self.session:               # erst App und Board abmelden
                 self.quit_after = True
                 self.session.stop()
@@ -724,7 +801,6 @@ def build_window(cfg):
                                      daemon=False).start()
             else:
                 e.accept()
-                from PySide6.QtWidgets import QApplication
                 QApplication.quit()
 
         def on_android_stopped(self):
@@ -798,11 +874,17 @@ def main():
     p = argparse.ArgumentParser(prog="dartdeck", description=tr("Dart-Apps für Android in Waydroid"))
     p.add_argument("--check", action="store_true", help=tr("Voraussetzungen prüfen"))
     p.add_argument("--diagnose", action="store_true", help=tr("Protokolle zur Fehlersuche in eine Datei packen"))
+    p.add_argument("--unlock", action="store_true", help=tr("Kneipenmodus ausschalten, wenn das Passwort vergessen ist"))
     p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args()
     try:
         if a.diagnose:
             print(tr("Gespeichert:"), core.save_diagnosis())
+            return 0
+        if a.unlock:
+            core.DATA.mkdir(parents=True, exist_ok=True)
+            kneipe.RESET.touch()
+            print(tr("Der Kneipenmodus ist aus. Läuft DartDeck gerade, dauert es ein paar Sekunden."))
             return 0
         if a.check:
             return check()

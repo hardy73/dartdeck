@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
-from . import __version__, anzeige, aufraeumen, core, extras, schritte, system, touch, ui, updates, waydroid
+from . import __version__, anzeige, aufraeumen, core, extras, kneipe, schritte, system, touch, ui, updates, waydroid
 from .fernzugriff_karte import Fernzugriff
 from .rechner import System
 from .spielen import SIZES
@@ -66,7 +66,7 @@ class Einstellungen(ui.View):
                     ("DartBridge", [[self._board]]),
                     ("Android", [[self._account, self._aurora], [self._android]]),
                     (tr("Sprache"), [[self._language]]),
-                    (tr("System"), [[self._system], [self._machine, self._unused, self._remote]]),
+                    (tr("System"), [[self._system], [self._pub, self._machine, self._unused, self._remote]]),
                     (tr("Updates und Hilfe"), [[self._updates, self._older], [self._help, self._leave]]))
         self.pick = ui.combo([(name, i) for i, (name, _) in enumerate(sections)], 0)
         self.pick.activated.connect(self.open_section)
@@ -337,6 +337,11 @@ class Einstellungen(ui.View):
             row.layout().setContentsMargins(0, 0, 0, 0)
             row.set(False, False)
             lay.addWidget(row)
+
+    def _pub(self, lay):
+        lay.addWidget(ui.label(tr("Kneipenmodus"), "heading", wrap=True))
+        self.pub = kneipe.Karte(self)
+        lay.addWidget(self.pub)
 
     def _machine(self, lay):
         lay.addWidget(ui.label(tr("Einrichtung"), "heading", wrap=True))
