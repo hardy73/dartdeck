@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.13.1
+- Pub mode now takes a PIN made of digits only. You type it on the number pad, and the on-screen keyboard no longer opens as well.
+- A password with letters from 4.13.0 still unlocks until you set a PIN.
+
 ## 4.13.0
 - New: pub mode under “Settings → System → Darts machine”. Only “Play”, “Unlock” and “Shut down” stay in the sidebar, everything else needs your password.
 - Under “Manage apps” you now hide apps with a switch at the top right of the card. “Info” and “Remove” are the same size.

@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.13.1
+- Der Kneipenmodus nimmt jetzt eine PIN nur aus Ziffern. Du tippst sie auf dem Zahlenfeld, die Bildschirmtastatur kommt nicht mehr dazu.
+- Ein Passwort mit Buchstaben aus 4.13.0 schaltet weiter frei, bis du eine PIN festlegst.
+
 ## 4.13.0
 - Neu: Kneipenmodus unter „Einstellungen → System → Dartrechner“. In der Leiste bleiben nur „Spielen“, „Freischalten“ und „Ausschalten“, alles andere gibt es erst nach deinem Passwort.
 - Unter „Apps verwalten“ blendest du Apps jetzt mit einem Schalter oben rechts auf der Karte aus. „Info“ und „Entfernen“ sind gleich groß.

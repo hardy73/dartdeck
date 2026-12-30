@@ -1,31 +1,38 @@
-"""Kneipenmodus: In der Leiste bleiben nur „Spielen“ und „Ausschalten“, alles andere kommt mit einem Passwort zurueck.
+"""Kneipenmodus: In der Leiste bleiben nur „Spielen“ und „Ausschalten“, alles andere kommt mit einer PIN zurueck.
 Er haelt Gaeste von den Einstellungen fern. Gegen jemanden, der sich mit Fedora auskennt, schuetzt er nicht."""
 import hashlib
 import hmac
 import secrets
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRegularExpression, Qt
+from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import QBoxLayout, QDialog, QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from . import core, ui
 from .sprache import tr
 
-SHORTEST = 4                               # Zeichen
+SHORTEST, LONGEST = 4, 12                  # Ziffern
 TRIES, PAUSE = 5, 30                       # nach so vielen falschen Eingaben so viele Sekunden warten
-RESET = core.DATA / "kneipenmodus-aus"     # legt „dartdeck --unlock“ an, wenn das Passwort vergessen ist
+RESET = core.DATA / "kneipenmodus-aus"     # legt „dartdeck --unlock“ an, wenn die PIN vergessen ist
+PIN = "pin"                                # Kennzeichen im Pruefwert: nur Ziffern
 AGAIN = 300                                # ohne Eingabe wieder sperren, Sekunden
 
 
 def seal(password):
-    """Nur ein Pruefwert kommt in die Einstellungen, das Passwort selbst nicht."""
+    """Nur ein Pruefwert kommt in die Einstellungen, die PIN selbst nicht."""
     salt = secrets.token_bytes(16)
-    return f"{salt.hex()}${_mix(password, salt).hex()}"
+    return f"{salt.hex()}${_mix(password, salt).hex()}${PIN}"
+
+
+def is_pin(sealed):
+    """In 4.13.0 waren noch Passwoerter mit Buchstaben moeglich, die muessen weiter aufschliessen."""
+    return sealed.endswith("$" + PIN)
 
 
 def fits(password, sealed):
-    salt, _, value = sealed.partition("$")
     try:
+        salt, value = sealed.split("$")[:2]
         return hmac.compare_digest(_mix(password, bytes.fromhex(salt)), bytes.fromhex(value))
     except ValueError:
         return False
@@ -35,13 +42,35 @@ def _mix(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=1 << 14, r=8, p=1, dklen=32)
 
 
+def take_reset(cfg):
+    """Hat jemand „dartdeck --unlock“ aufgerufen? Dann ist der Kneipenmodus aus und die PIN weg."""
+    if not RESET.exists():
+        return False
+    RESET.unlink(missing_ok=True)
+    cfg.pub, cfg.pub_key = False, ""
+    cfg.save()
+    return True
+
+
+class PinEdit(QLineEdit):
+    """Nur Ziffern, und GNOME blendet seine Bildschirmtastatur nicht ein: Das Zahlenfeld steht daneben."""
+
+    def __init__(self, **kw):
+        super().__init__(maxLength=LONGEST, **kw)
+        self.setValidator(QRegularExpressionValidator(QRegularExpression("[0-9]*"), self))
+
+    def inputMethodQuery(self, query):
+        """Qt meldet GNOME kein Textfeld. WA_InputMethodEnabled genuegt dafuer nicht."""
+        return False if query == Qt.ImEnabled else super().inputMethodQuery(query)
+
+
 class Ask(QDialog):
-    """Ein oder zwei Passwortfelder mit Zahlenfeld: Am Touchscreen soll es auch ohne Bildschirmtastatur gehen.
+    """Ein oder zwei Felder fuer die PIN mit Zahlenfeld, darum ohne Bildschirmtastatur. letters: altes Passwort.
     check(*Texte) gibt "" oder das Problem zurueck."""
 
     PAD = 220
 
-    def __init__(self, parent, title, text, fields, yes, check):
+    def __init__(self, parent, title, text, fields, yes, check, letters=False):
         super().__init__(parent)
         self.check = check
         self.setWindowTitle(tr("Kneipenmodus"))
@@ -64,7 +93,8 @@ class Ask(QDialog):
             lab.setMinimumHeight(lab.heightForWidth(width - 64 - (24 + self.PAD if side else 0)))
         self.edits = []
         for name in fields:
-            edit = QLineEdit(echoMode=QLineEdit.Password, maxLength=64, placeholderText=name)
+            look = {"echoMode": QLineEdit.Password, "placeholderText": name}
+            edit = QLineEdit(maxLength=64, **look) if letters else PinEdit(**look)
             edit.setAccessibleName(name)
             edit.textEdited.connect(lambda: self.note.setText(" "))
             box.addWidget(edit)
@@ -119,7 +149,7 @@ class Ask(QDialog):
 
 
 class Gate:
-    """Prueft das Passwort und bremst beim Raten."""
+    """Prueft die PIN und bremst beim Raten."""
 
     def __init__(self, cfg):
         self.cfg, self.wrong, self.until = cfg, 0, 0
@@ -130,26 +160,31 @@ class Gate:
             return tr("Zu viele Versuche. Warte noch {n} Sekunden.", n=int(left) + 1)
         if fits(password, self.cfg.pub_key):
             self.wrong = 0
+            if not is_pin(self.cfg.pub_key) and password.isascii() and password.isdigit():
+                self.cfg.pub_key = seal(password)      # war schon eine PIN, nur ohne Kennzeichen
+                self.cfg.save()
             return ""
         self.wrong += 1
         if self.wrong % TRIES == 0:
             self.until = time.monotonic() + PAUSE
-        return tr("Das Passwort stimmt nicht.")
+        return tr("Die PIN stimmt nicht.") if is_pin(self.cfg.pub_key) else tr("Das Passwort stimmt nicht.")
 
     def ask(self, parent):
-        return bool(Ask(parent, tr("Menüs freischalten"), tr("Gib das Passwort für den Kneipenmodus ein."), [tr("Passwort")],
-                        tr("Freischalten"), self.check).exec())
+        pin = is_pin(self.cfg.pub_key)
+        text = tr("Gib die PIN für den Kneipenmodus ein.") if pin else tr("Gib das Passwort für den Kneipenmodus ein.")
+        return bool(Ask(parent, tr("Menüs freischalten"), text, [tr("PIN") if pin else tr("Passwort")],
+                        tr("Freischalten"), self.check, not pin).exec())
 
 
-def new_password(parent):
-    """Neues Passwort festlegen. Ergebnis: Pruefwert, "" = abgebrochen."""
+def new_pin(parent):
+    """Neue PIN festlegen. Ergebnis: Pruefwert, "" = abgebrochen."""
     def check(first, second):
         if len(first) < SHORTEST:
-            return tr("Nimm mindestens {count} Zeichen.", count=SHORTEST)
+            return tr("Nimm mindestens {count} Ziffern.", count=SHORTEST)
         return "" if first == second else tr("Die beiden Eingaben sind verschieden.")
-    d = Ask(parent, tr("Passwort für den Kneipenmodus"), tr("Mindestens {count} Zeichen, Ziffern genügen. Merk es dir gut: "
-            "Ohne das Passwort kommst du nicht mehr an die Menüs.", count=SHORTEST),
-            [tr("Neues Passwort"), tr("Noch einmal")], tr("Speichern"), check)
+    d = Ask(parent, tr("PIN für den Kneipenmodus"), tr("Mindestens {count} Ziffern. Merk sie dir gut: "
+            "Ohne die PIN kommst du nicht mehr an die Menüs.", count=SHORTEST),
+            [tr("Neue PIN"), tr("Noch einmal")], tr("Speichern"), check)
     return seal(d.edits[0].text()) if d.exec() else ""
 
 
@@ -163,7 +198,7 @@ class Karte(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(14)
         self.row = ui.SwitchRow(tr("Menüs sperren"), tr("In der Leiste bleiben nur „Spielen“ und „Ausschalten“. Alles andere "
-                                "gibt es erst nach dem Passwort. DartDeck läuft im Vollbild."), self.switch)
+                                "gibt es erst nach der PIN. DartDeck läuft im Vollbild."), self.switch)
         self.row.layout().setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.row)
         self.b_word = ui.button("", self.change)
@@ -172,10 +207,10 @@ class Karte(QWidget):
 
     def refresh(self):
         self.row.set(self.cfg.pub)
-        self.b_word.setText(tr("Passwort ändern") if self.cfg.pub_key else tr("Passwort festlegen"))
+        self.b_word.setText(tr("PIN ändern") if is_pin(self.cfg.pub_key) else tr("PIN festlegen"))
 
     def change(self):
-        if key := new_password(self.view.win):
+        if key := new_pin(self.view.win):
             self.cfg.pub_key = key
             self.cfg.save()
             self.refresh()
@@ -183,10 +218,10 @@ class Karte(QWidget):
         return False
 
     def switch(self, on):
-        if on and not (self.cfg.pub_key or self.change()):
+        if on and not (is_pin(self.cfg.pub_key) or self.change()):
             return self.refresh()
         if on and not ui.ask(self.view.win, tr("Kneipenmodus"), tr("Kneipenmodus einschalten?"), tr("DartDeck sperrt die Menüs "
-                             "sofort und nach jedem Start. Mit „Freischalten“ und deinem Passwort kommst du wieder hierher."),
+                             "sofort und nach jedem Start. Mit „Freischalten“ und deiner PIN kommst du wieder hierher."),
                              tr("Einschalten")):
             return self.refresh()
         self.view.win.set_pub(on)

@@ -65,6 +65,7 @@ def build_window(cfg):
             self.autodarts = core.App("autodarts", "Autodarts", url=autodarts.PLAY)       # Kachel, keine Android-App
             self.web_ready.connect(self.on_web_ready)
             self.stopping = self.checking = False
+            kneipe.take_reset(cfg)             # vor dem ersten Zeigen, sonst bleibt das Fenster im Vollbild
             self.guarded, self.gate = cfg.pub, kneipe.Gate(cfg)        # Kneipenmodus: Menues sind gerade gesperrt
             self.opening = False           # eine Browser-App wird vorbereitet
             self.error = ""
@@ -256,11 +257,9 @@ def build_window(cfg):
                 self.guard(True)
 
         def look_reset(self):
-            """„dartdeck --unlock“ im Terminal: Passwort vergessen."""
-            if kneipe.RESET.exists():
-                kneipe.RESET.unlink(missing_ok=True)
-                cfg.pub_key = ""
-                self.set_pub(False)
+            """„dartdeck --unlock“ im Terminal: PIN vergessen."""
+            if kneipe.take_reset(cfg):
+                self.guard(False)
 
         def set_window_full(self, full):
             """DartDeck selbst im Vollbild oder als Fenster."""
@@ -874,7 +873,7 @@ def main():
     p = argparse.ArgumentParser(prog="dartdeck", description=tr("Dart-Apps für Android in Waydroid"))
     p.add_argument("--check", action="store_true", help=tr("Voraussetzungen prüfen"))
     p.add_argument("--diagnose", action="store_true", help=tr("Protokolle zur Fehlersuche in eine Datei packen"))
-    p.add_argument("--unlock", action="store_true", help=tr("Kneipenmodus ausschalten, wenn das Passwort vergessen ist"))
+    p.add_argument("--unlock", action="store_true", help=tr("Kneipenmodus ausschalten, wenn die PIN vergessen ist"))
     p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args()
     try:
