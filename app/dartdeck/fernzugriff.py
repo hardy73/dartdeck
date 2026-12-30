@@ -69,11 +69,17 @@ def tailscale():
     return "login" if data.get("BackendState") == "NeedsLogin" else "off"
 
 
+def outdated():
+    """FreeRDP 3.32 haelt die Verbindung mit Microsofts Apps fuer Mac und Android an (FreeRDP #13549, behoben in 3.33)."""
+    return system._run("rpm", "-q", "--qf", "%{VERSION}\\n", "freerdp-libs")[1].startswith("3.32.")
+
+
 def read():
     share = _get("enable") == "true" and system._run("systemctl", "--user", "is-enabled", UNIT)[1] == "enabled"
     return {"share": share, "control": _get("view-only") == "false",
             "ssh": system._run("systemctl", "is-active", "sshd.service")[1] == "active",
             "tailscale": tailscale(), "address": address(),
+            "outdated": share and outdated(),
             "broken": share and system._run("systemctl", "--user", "is-active", UNIT)[1] != "active"}
 
 
@@ -133,7 +139,7 @@ def _certificate(helper):
     _grd("rdp", "set-tls-cert", str(crt))
 
 
-def set_share(on, helper, typed=""):
+def set_share(on, helper, typed="", say=lambda text: None):
     """NeedPassword, falls der Schluesselbund das Fedora-Passwort braucht; dann noch einmal mit typed."""
     if not on:
         _grd("rdp", "disable")
@@ -143,6 +149,11 @@ def set_share(on, helper, typed=""):
         raise AppError(tr("Auf diesem Rechner fehlt die Bildschirmfreigabe von GNOME."))
     _keyring(typed)
     _certificate(helper)
+    if outdated():
+        try:
+            helper.ask("freerdp", say=say)
+        except AppError:                   # ohne Internet: Andere Programme kommen trotzdem durch, die Karte weist darauf hin
+            pass
     if login()[1] in ("", *WELL_KNOWN):
         new_login()
     DROPINS.mkdir(parents=True, exist_ok=True)

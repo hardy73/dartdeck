@@ -144,7 +144,10 @@ class Fernzugriff(QWidget):
         self.b_login.setEnabled(True)
         self.rows["share"].text.setText(
             "⚠  " + tr("Die Freigabe ist eingeschaltet, läuft aber nicht. Schalte sie aus und wieder ein.")
-            if state["broken"] else self.plain["share"])
+            if state["broken"] else
+            "⚠  " + tr("Die Windows App auf Mac und Android bleibt beim Verbinden hängen, weil FreeRDP veraltet ist. Schalte die "
+                       "Freigabe mit Internet aus und wieder ein, dann aktualisiert DartDeck es.")
+            if state["outdated"] else self.plain["share"])
         self.rows["ssh"].text.setText(self.plain["ssh"] + ("\n" + fernzugriff.ssh_command(state["address"]) if state["ssh"] else ""))
         tail = state["tailscale"]
         info, name = {
@@ -207,7 +210,7 @@ class Fernzugriff(QWidget):
 
     def share(self, typed=""):
         def job():
-            fernzugriff.set_share(True, self.helper, typed)
+            fernzugriff.set_share(True, self.helper, typed, self.step.emit)
             return "login"
         self.work(job, tr("Die Bildschirmfreigabe wird eingerichtet …"))
 

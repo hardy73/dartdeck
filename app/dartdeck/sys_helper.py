@@ -246,6 +246,14 @@ def openssl(_):
     return {}
 
 
+def freerdp(_):
+    """Nur die Bibliotheken der Bildschirmfreigabe erneuern, siehe outdated() in fernzugriff.py."""
+    say("Die Bildschirmfreigabe wird aktualisiert")
+    dnf("--refresh", "upgrade", "freerdp-libs", "libwinpr",
+        must="Die Bildschirmfreigabe ließ sich nicht aktualisieren. Prüfe die Internetverbindung.")
+    return {}
+
+
 def ssh(on):
     if yes(on) and (need := missing(["openssh-server"])):
         say("SSH wird installiert")
@@ -793,7 +801,7 @@ COMMANDS = {"packages": packages, "language": language, "android": android, "dar
             "performance": performance, "login_screen": login_screen, "network": network, "autologin": autologin,
             "passwordless": passwordless, "extensions": extensions, "dock": dock,
             "unused": unused, "unused_back": unused_back,
-            "touch_power": touch_power, "openssl": openssl, "ssh": ssh, "tailscale": tailscale}
+            "touch_power": touch_power, "openssl": openssl, "freerdp": freerdp, "ssh": ssh, "tailscale": tailscale}
 
 
 def main():

@@ -1,5 +1,8 @@
 # What's new in DartDeck
 
+## 4.6.2
+- Fixed: the Windows App on Mac and Android got stuck while connecting. DartDeck now updates FreeRDP when you turn on screen sharing. If it is already on, turn it off and on again.
+
 ## 4.6.1
 - Screen sharing: you can now set your own password under “Show login details”.
 

@@ -1,5 +1,8 @@
 # Neues in DartDeck
 
+## 4.6.2
+- Behoben: Die Windows App auf Mac und Android blieb beim Verbinden hängen. DartDeck aktualisiert dafür beim Einschalten der Bildschirmfreigabe FreeRDP. Ist sie schon an, schalte sie einmal aus und wieder ein.
+
 ## 4.6.1
 - Bildschirmfreigabe: Unter „Zugangsdaten anzeigen“ kannst du jetzt ein eigenes Passwort festlegen.
 
