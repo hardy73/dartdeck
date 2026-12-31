@@ -1,11 +1,11 @@
 {
-  "version": "0.8.0",
+  "version": "0.8.1",
   "date": "2026-12-31",
-  "notes": "Erste Version mit Online-Update: Die Matrix sieht täglich nach neuen Versionen und installiert sie auf Knopfdruck selbst. Dazu fünf neue Sätze (Jackpot, Comic, Stadion, Cyber-HUD, Demoszene), Vorschauen im eingestellten Format, Pixel-Check mit allen Panels und die Erweiterung für play.autodarts.com.",
+  "notes": "Daten-Update robuster: Nach einem Abbruch hängt die Matrix ihr Dateisystem wieder ein, und die App zeigt den Grund. Daten lassen sich online direkt von der Matrix laden.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5336464,
-    "sha256": "45dad6da2d9059556e644e2681fedbed402c7dc084b65f9eaaa128cd16e587a7"
+    "size": 5337008,
+    "sha256": "f8feb84055f43d91419779d5210646de34cf054098ac74488678179865f4d1a6"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
