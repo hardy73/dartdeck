@@ -51,6 +51,7 @@ class Einstellungen(ui.View):
 
     def __init__(self, win):
         super().__init__(win, tr("Einstellungen"))
+        self.parts_busy = False            # DartBridge oder Matrix werden gerade aktualisiert
         self.switches = []                 # [(QButtonGroup, Werte, liest den aktuellen Wert)]
         self.board = win.state.board
         self.busy = False
@@ -98,7 +99,6 @@ class Einstellungen(ui.View):
         self.diagnosed.connect(self.on_diagnosed)
         self.parts_step.connect(lambda t: (self.update_hint.setText(t), self.update_hint.setVisible(True)))
         self.parts_done.connect(self.on_parts_done)
-        self.parts_busy = False
         self.system_read.connect(self.on_system)
         self.slim_set.connect(self.on_slim_set)
         self.unused_step.connect(self.unused_text.setText)
@@ -544,7 +544,7 @@ class Einstellungen(ui.View):
             hint = ""
         blocks = [tr("DartDeck {version} ist da.\n{news}", version=offer.version, news=offer.news).strip()] if offer else []
         blocks += [tr("{name} {version} ist da.\n{news}", name=p.name, version=p.new, news=p.news).strip() for p in news]
-        blocks += [p.note for p in parts if p.note]
+        blocks += [p.note for p in parts if p.note] + ([hint] if problem and hint else [])
         if blocks:
             hint = "\n\n".join(blocks)
         self.update_hint.setText(hint)
@@ -595,6 +595,7 @@ class Einstellungen(ui.View):
     def set_beta(self, on):
         self.cfg.beta = on
         self.cfg.save()
+        self.win.offer, self.win.parts = None, []          # galten fuer den anderen Kanal
         self.update_asked = True
         self.b_update.setEnabled(False)
         self.b_update.setText(tr("Wird gesucht …"))
@@ -620,15 +621,15 @@ class Einstellungen(ui.View):
             return self.win.leave_for("update")
         self.parts_busy = True
         self.b_update.setEnabled(False)
+        self.b_back.setEnabled(False)
 
         def run():
             problem = ""
             for part in news:
                 try:
                     teile.install(self.cfg, part, self.parts_step.emit)
-                except (core.AppError, OSError, ValueError, KeyError) as e:
-                    problem = tr("{name}: {error}", name=part.name, error=str(e))
-                    break
+                except teile.ERRORS as e:          # die anderen trotzdem aktualisieren
+                    problem += ("\n\n" if problem else "") + tr("{name}: {error}", name=part.name, error=str(e))
             try:
                 self.parts_done.emit(problem)
             except RuntimeError:           # Fenster inzwischen geschlossen
@@ -637,10 +638,11 @@ class Einstellungen(ui.View):
 
     def on_parts_done(self, problem):
         self.parts_busy = False
+        self.b_back.setEnabled(True)
         self.win.pflege.look()             # neue Firmware der Matrix? Dann gehoert dazu auch ihre Erweiterung
         if problem:
             ui.tell(self, tr("Update"), problem, True)
-        elif self.win.offer:               # DartDeck zuletzt, weil es dabei neu startet
+        if self.win.offer and not self.win.busy():      # DartDeck zuletzt, weil es neu startet, aber nie mitten im Spiel
             self.win.asked_update = True
             return self.win.leave_for("update")
         self.update_asked = True

@@ -2,6 +2,7 @@
 Dartroom Matrix. Jedes Teil kommt aus seinem eigenen Updatekanal und prueft dort selbst, was es bekommt; DartDeck
 sieht nur nach und stoesst das Update an. Nur Standardbibliothek, laeuft in einem Hintergrund-Thread."""
 import hashlib
+import http.client
 import json
 import re
 import time
@@ -13,8 +14,9 @@ from dataclasses import dataclass
 
 from . import bridge
 from .core import AppError
-from .sprache import tr
+from .sprache import CODE, tr
 
+ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, http.client.HTTPException, AppError)
 _OPEN = urllib.request.build_opener(urllib.request.ProxyHandler({})).open     # nur fuer Geraete im eigenen Netz
 
 
@@ -45,7 +47,7 @@ def _json(url, data=None, timeout=3, local=True):
 def bridge_status(cfg, timeout=2):
     try:
         return _json(cfg.dartbridge.rstrip("/") + "/api/status", timeout=timeout)
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return None
 
 
@@ -54,7 +56,7 @@ def set_bridge_channel(cfg, beta):
     try:
         _json(cfg.dartbridge.rstrip("/") + "/api/config",
               json.dumps({"update_channel": "beta" if beta else "stable"}).encode(), timeout=5)
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         pass
 
 
@@ -66,13 +68,14 @@ def _bridge_channel(beta):
             test = _json(bridge.CHANNEL + "beta/latest.json", timeout=15, local=False)
             if _key(test.get("version")) > _key(stable.get("version")) and (test.get("pc") or {}).get("zip"):
                 return bridge.CHANNEL + "beta/", test
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):
             pass
     return bridge.CHANNEL, stable
 
 
 def _news(base, have, new):
-    """Abschnitte aus CHANGELOG.md zwischen installierter und neuer Version, ohne die englischen Zeilen."""
+    """Abschnitte aus CHANGELOG.md zwischen installierter und neuer Version. Die englische Fassung steht
+    jeweils in der Zeile darunter: <!-- en: … -->"""
     try:
         with urllib.request.urlopen(urllib.request.Request(base + "CHANGELOG.md", headers={"User-Agent": "DartDeck"}),
                                     timeout=15) as r:
@@ -84,8 +87,11 @@ def _news(base, have, new):
         if line.startswith("## "):
             take = _key(have) < _key(line) <= _key(new)
             continue
-        if take and line.startswith("- ") and not line.startswith("<!--"):
+        english = re.fullmatch(r"<!-- en: (.*) -->", line.strip())
+        if take and line.startswith("- "):
             out.append("• " + line[2:].replace("**", ""))
+        elif take and english and out and CODE != "de":
+            out[-1] = "• " + english[1].replace("**", "")
     return "\n".join(out)[:1200]
 
 
@@ -101,10 +107,11 @@ def look_bridge(cfg, beta):
     base, info = _bridge_channel(beta)
     new = str(info.get("version", ""))
     if _key(new) > _key(have) and (info.get("pc") or {}).get("zip"):
+        if not st:                       # sie spielt das Update selbst ein, muss also laufen
+            part.note = tr("DartBridge läuft gerade nicht. Starte sie, dann lässt sie sich aktualisieren.")
+            return part
         part.new, part.base, part.info = new, base, info["pc"]
         part.news = _news(base, have, new)
-        if not st:
-            part.note = tr("DartBridge läuft gerade nicht. Starte sie, dann lässt sie sich aktualisieren.")
     return part
 
 
@@ -114,7 +121,7 @@ def install_bridge(cfg, part, say):
         with urllib.request.urlopen(urllib.request.Request(part.base + part.info["zip"] + "?v=" + part.new,
                                                            headers={"User-Agent": "DartDeck"}), timeout=300) as r:
             data = r.read(200_000_000)
-    except OSError as e:
+    except (OSError, http.client.HTTPException) as e:
         raise AppError(tr("DartBridge ließ sich nicht laden. Prüfe die Internetverbindung.")) from e
     if (part.info.get("zip_size") and len(data) != part.info["zip_size"]) or \
             hashlib.sha256(data).hexdigest() != part.info.get("zip_sha256"):
@@ -133,7 +140,7 @@ def install_bridge(cfg, part, say):
             answer = json.loads(e.read())
         except ValueError:
             answer = {"error": f"HTTP {e.code}"}
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise AppError(tr("DartBridge antwortet nicht.")) from e
     if not answer.get("ok"):
         raise AppError(tr("DartBridge meldet: {error}", error=str(answer.get("error", ""))[:300]))
@@ -157,7 +164,7 @@ def look_matrix(cfg):
         except urllib.error.HTTPError:
             pass                                                # steht dann als Fehler in /api/online
         info = _json(url, timeout=4)
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return None                      # keine Matrix im Netz
     part = Part("matrix", "Dartroom Matrix", str(info.get("current", "")), host=host)
     if info.get("state") != 2:
@@ -181,7 +188,7 @@ def install_matrix(part, say):
             answer = json.loads(e.read())
         except ValueError:
             answer = {"error": f"HTTP {e.code}"}
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise AppError(tr("Die Matrix antwortet nicht.")) from e
     if not answer.get("ok"):
         raise AppError(tr("Die Matrix meldet: {error}", error=str(answer.get("error", ""))[:300]))
@@ -191,7 +198,7 @@ def install_matrix(part, say):
         try:
             info = _json(url, timeout=3)
             quiet = 0
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):
             quiet += 1                   # waehrend des Neustarts antwortet sie nicht
             if done or quiet < 60:
                 continue
@@ -211,14 +218,14 @@ def install_matrix(part, say):
 
 
 # ------------------------------------------------------------ zusammen
-def look(cfg):
+def look(cfg, beta):
     """Teile, die es auf diesem Rechner und im Netz gibt; ein Teil, das nicht antwortet, fehlt einfach."""
     found = []
-    for get in (lambda: look_bridge(cfg, cfg.beta), lambda: look_matrix(cfg)):
+    for get in (lambda: look_bridge(cfg, beta), lambda: look_matrix(cfg)):
         try:
             if part := get():
                 found.append(part)
-        except (OSError, ValueError, KeyError, TypeError, AppError):
+        except ERRORS:
             pass
     return found
 

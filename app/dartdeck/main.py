@@ -45,7 +45,7 @@ def build_window(cfg):
         icon_loaded = Signal()
         web_ready = Signal(object, str, str, str)          # Browser-App, Adresse, eingeschalteter Ausgang, Fehlertext
         painted = Signal(str, str)         # Bild des Boards, Fehlertext
-        update_seen = Signal(object, str)  # updates.Offer | None, Fehlertext
+        update_seen = Signal(object, list, str, bool)      # updates.Offer | None, teile.Part, Fehlertext, Beta
 
         def __init__(self):
             super().__init__()
@@ -628,7 +628,7 @@ def build_window(cfg):
         def update_tick(self):
             if time.monotonic() >= self.seek_at:
                 self.seek_update()
-            if updates.allowed(cfg, self.offer) and self.unused():
+            if updates.allowed(cfg, self.offer) and self.unused() and not self.views["einstellungen"].parts_busy:
                 self.leave_for("update")
 
         def unused(self):
@@ -646,23 +646,26 @@ def build_window(cfg):
         def seek_update(self):
             if self.seeking:
                 return
-            self.seeking = True
+            self.seeking, beta = True, cfg.beta
 
             def ask():
                 offer, problem = None, ""
                 try:
-                    offer = updates.look(cfg.beta)
+                    offer = updates.look(beta)
                 except AppError as e:
                     problem = str(e)
-                self.parts = teile.look(cfg)      # DartBridge und Matrix; wer nicht antwortet, fehlt
+                parts = teile.look(cfg, beta)      # DartBridge und Matrix; wer nicht antwortet, fehlt
                 try:
-                    self.update_seen.emit(offer, problem)
+                    self.update_seen.emit(offer, parts, problem, beta)
                 except RuntimeError:       # Fenster inzwischen geschlossen
                     pass
             threading.Thread(target=ask, daemon=True).start()
 
-        def on_update_seen(self, offer, problem):
+        def on_update_seen(self, offer, parts, problem, beta):
             self.seeking = False
+            if beta != cfg.beta:           # inzwischen umgeschaltet
+                return self.seek_update()
+            self.parts = parts
             self.seek_at = time.monotonic() + (updates.AGAIN if problem else updates.EVERY)
             if not problem:
                 self.offer = offer

@@ -1,7 +1,7 @@
 # Neues in DartDeck
 
 ## 4.21.0
-- Unter „Einstellungen → Updates“ stehen jetzt auch DartBridge und die Dartroom Matrix mit ihren Versionen. „Nach Updates suchen“ prüft alle drei, „Alles aktualisieren“ spielt sie nacheinander ein. DartDeck kommt zuletzt, weil es dabei neu startet.
+- Unter „Einstellungen → Updates und Hilfe“ stehen jetzt auch DartBridge und die Dartroom Matrix mit ihren Versionen. „Nach Updates suchen“ prüft alle drei, „Alles aktualisieren“ spielt sie nacheinander ein. DartDeck kommt zuletzt, weil es dabei neu startet.
 - Neu: der Schalter „Beta-Versionen“. Dann bekommst du neue Versionen von DartDeck und DartBridge schon zum Testen. DartDeck stellt dabei auch DartBridge auf ihren Beta-Kanal.
 - Braucht die Matrix nach einem Update neue Daten, weist DartDeck darauf hin. Die spielst du in ihrer App ein, dort werden deine Einstellungen vorher gesichert.
 
