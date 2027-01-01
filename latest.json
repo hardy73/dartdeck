@@ -1,11 +1,11 @@
 {
-  "version": "0.9.4",
+  "version": "0.9.5",
   "date": "2027-01-01",
-  "notes": "Mit DartDeck ab 4.23: Startet dort eine App, zeigt die Matrix eine Startanimation und danach den Namen der App, bis das Spiel beginnt. Wird die App geschlossen, kommt sofort die Uhr.",
+  "notes": "Behoben: In manchen WLANs wurde dartmatrix.local zwei Minuten nach dem Start nicht mehr gefunden, dann kamen zum Beispiel die Würfe von DartBridge nicht an.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5338288,
-    "sha256": "768d657bdbef67266d259e4e8d125fcd0dbecdb0414f64897631b5059c54695f"
+    "size": 5338480,
+    "sha256": "426be2d6bdabf5cf7e00c93242f6a4f20fd053e1e3467fc792e0215be86d82d2"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
