@@ -25,7 +25,7 @@ class Anzeige(QObject):
     def start(self, name, soon=0):
         """Die App startet; soon = nach so vielen ms gilt sie als offen."""
         self.name, self.opened = name, False
-        self.send(app=name, state="start", label=tr("startet"))
+        self.send(app=name, state="start", label=tr("starte"))
         self.again.start()
         self.soon.start(soon) if soon else self.soon.stop()
 

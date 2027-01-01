@@ -1,5 +1,8 @@
 # What's new in DartDeck
 
+## 4.23.1
+- Dartroom Matrix: corrected the German wording of the start animation.
+
 ## 4.23.0
 - Dartroom Matrix: when you start an app, the matrix shows a start animation with its name. The name then stays until the game begins.
 - When you close Autodarts or another app, the matrix shows the clock again right away. Both need firmware 0.9.4 on the matrix.

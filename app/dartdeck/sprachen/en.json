@@ -1114,6 +1114,6 @@
   "Ohne Autodarts spielen": "Play without Autodarts",
   "Zum Spielen ohne Autodarts braucht DartBridge Version {new}, installiert ist {have}. Du findest sie unter „Einstellungen → Updates und Hilfe“, solange sie neu ist mit „Beta-Versionen“.": "To play without Autodarts, DartBridge needs version {new}, installed is {have}. You find it under “Settings → Updates and help”, and while it is new only with “Beta versions”.",
   "Zum Spielen ohne Autodarts braucht die Matrix eine neuere Firmware. Du findest sie unter „Einstellungen → Updates und Hilfe“.": "To play without Autodarts, the matrix needs newer firmware. You find it under “Settings → Updates and help”.",
-  "startet": "starting"
+  "starte": "starting"
  }
 }

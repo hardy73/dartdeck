@@ -1,5 +1,8 @@
 # Neues in DartDeck
 
+## 4.23.1
+- Dartroom Matrix: Beim Öffnen einer App steht dort jetzt „Starte“ statt „Startet“ über dem Namen.
+
 ## 4.23.0
 - Dartroom Matrix: Startest du eine App, zeigt die Matrix eine Startanimation mit ihrem Namen. Danach steht dort der Name, bis das Spiel beginnt.
 - Schließt du Autodarts oder eine andere App, zeigt die Matrix sofort wieder die Uhr. Für beides braucht sie Firmware 0.9.4.
