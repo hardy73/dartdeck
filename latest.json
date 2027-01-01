@@ -1,11 +1,11 @@
 {
-  "version": "0.9.1",
+  "version": "0.9.2",
   "date": "2027-01-01",
-  "notes": "Schriften: Probe nur in der App mit doppelt so großen Vorschauen; keine Live-Anzeige mehr auf der Matrix.",
+  "notes": "Ohne Autodarts: Die Matrix zählt selbst mit den Würfen von DartBridge (301/501/701, Cricket, 1–4 Spieler). Braucht DartBridge 0.60 mit dem Ausgang „Dartroom Matrix“.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5312560,
-    "sha256": "f7dfef43fb4b746983e5dbe4a58c68c2f6f9eeb1e2b2aa49cb0b8c0362804827"
+    "size": 5329232,
+    "sha256": "8971bce55e60fc832103162e0b5547c5cda199238b5818cfe0e2c8b10d5b597e"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
