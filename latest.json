@@ -1,11 +1,11 @@
 {
-  "version": "0.8.6",
+  "version": "0.8.7",
   "date": "2027-01-01",
-  "notes": "Richtige Anzahl Spieler im Punktestand (allein über die ganze Breite, ab 3 Spielern der am Zug und der nächste). Erweiterung 0.4.0 für DartDeck.",
+  "notes": "Neustart nach Updates hängt nicht mehr; Board-Meldungen treten hinter Spielereignissen zurück; Erweiterung 0.4.1 ohne „Board startet“ nach Spielende.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5309024,
-    "sha256": "729d02dba64f144c2294b1ade29794f0be739c2d488ece2cbb19af24705bb601"
+    "size": 5310224,
+    "sha256": "15a8665099d8b49809cb2ee835924dd1ca72ac8c838739de32ab0e4cd1f3641d"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
@@ -15,8 +15,8 @@
   },
   "extension": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-erweiterung.zip",
-    "size": 11948,
-    "sha256": "f024da68b748d90f8a804bf88fc198370899d2c063e0af9a158d2137a2add906",
-    "version": "0.4.0"
+    "size": 12048,
+    "sha256": "703f88ed96743db219e51bd6fcb022b6822d523f9df7e9025095e3d2e29c4966",
+    "version": "0.4.1"
   }
 }
