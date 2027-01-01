@@ -1,11 +1,11 @@
 {
-  "version": "0.9.0",
+  "version": "0.9.1",
   "date": "2027-01-01",
-  "notes": "Schriften live auf der Matrix: Beispiel-Spielstand und 180, angetippte Schrift erscheint sofort.",
+  "notes": "Schriften: Probe nur in der App mit doppelt so großen Vorschauen; keine Live-Anzeige mehr auf der Matrix.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5313120,
-    "sha256": "4fa424f28d03e89f529692d24f840a82f36911f36b9439539c755c10f80d9d28"
+    "size": 5312560,
+    "sha256": "f7dfef43fb4b746983e5dbe4a58c68c2f6f9eeb1e2b2aa49cb0b8c0362804827"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
