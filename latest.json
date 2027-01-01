@@ -1,11 +1,11 @@
 {
-  "version": "0.8.8",
+  "version": "0.8.9",
   "date": "2027-01-01",
-  "notes": "Schriften: Schrift im laufenden Satz direkt tauschen, sofort ausprobieren (auch auf der Matrix) und übernehmen.",
+  "notes": "Nach einem Firmware-Update lädt die App sich selbst neu, mit neuer App und Erweiterung.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5312064,
-    "sha256": "36f6fa21fdd5b20ca3e6e31c70d75b1c868a449f7c51bf2c93dd97340f7f1766"
+    "size": 5312512,
+    "sha256": "fae2a592538f7b0b849b82288e3e31ad15ed1662977d5656fe39482e82446605"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
