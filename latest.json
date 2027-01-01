@@ -1,11 +1,11 @@
 {
-  "version": "0.8.7",
+  "version": "0.8.8",
   "date": "2027-01-01",
-  "notes": "Neustart nach Updates hängt nicht mehr; Board-Meldungen treten hinter Spielereignissen zurück; Erweiterung 0.4.1 ohne „Board startet“ nach Spielende.",
+  "notes": "Schriften: Schrift im laufenden Satz direkt tauschen, sofort ausprobieren (auch auf der Matrix) und übernehmen.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5310224,
-    "sha256": "15a8665099d8b49809cb2ee835924dd1ca72ac8c838739de32ab0e4cd1f3641d"
+    "size": 5312064,
+    "sha256": "36f6fa21fdd5b20ca3e6e31c70d75b1c868a449f7c51bf2c93dd97340f7f1766"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
