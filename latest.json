@@ -1,11 +1,11 @@
 {
-  "version": "0.8.9",
+  "version": "0.9.0",
   "date": "2027-01-01",
-  "notes": "Nach einem Firmware-Update lädt die App sich selbst neu, mit neuer App und Erweiterung.",
+  "notes": "Schriften live auf der Matrix: Beispiel-Spielstand und 180, angetippte Schrift erscheint sofort.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5312512,
-    "sha256": "fae2a592538f7b0b849b82288e3e31ad15ed1662977d5656fe39482e82446605"
+    "size": 5313120,
+    "sha256": "4fa424f28d03e89f529692d24f840a82f36911f36b9439539c755c10f80d9d28"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
