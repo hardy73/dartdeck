@@ -1,11 +1,11 @@
 {
-  "version": "0.9.3",
+  "version": "0.9.4",
   "date": "2027-01-01",
-  "notes": "Neue Seite „Spiel“ zum Spielen ohne Autodarts: Spielstand, Dart zurück, Nächster Spieler, Revanche und Neues Spiel. Korrekturen gelten auch bei Cricket. Autodarts behält den Vorrang auch in langen Pausen. Braucht DartBridge 0.60.1.",
+  "notes": "Mit DartDeck ab 4.23: Startet dort eine App, zeigt die Matrix eine Startanimation und danach den Namen der App, bis das Spiel beginnt. Wird die App geschlossen, kommt sofort die Uhr.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5335376,
-    "sha256": "141af784553f091595cb03d49782583d8b9e0c62fe2337b23dbc8c71f25e5e81"
+    "size": 5338288,
+    "sha256": "768d657bdbef67266d259e4e8d125fcd0dbecdb0414f64897631b5059c54695f"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
