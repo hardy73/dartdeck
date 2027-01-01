@@ -5,4 +5,4 @@ HUB75-Panels): `latest.json` (Versionsdatei), `dartroom-matrix.bin` (Firmware) u
 (Sätze, Schriften). Die Matrix sieht täglich in `latest.json` nach und lädt die Dateien auf Knopfdruck.
 Mit DartDeck selbst hat dieser Branch nichts zu tun.
 
-Aktuell: Version 0.8.4 vom 2027-01-01.
+Aktuell: Version 0.8.5 vom 2027-01-01.

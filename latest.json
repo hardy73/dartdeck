@@ -1,11 +1,11 @@
 {
-  "version": "0.8.4",
+  "version": "0.8.5",
   "date": "2027-01-01",
-  "notes": "Online-Update repariert: Der Download läuft jetzt im Hauptprogramm statt in einer eigenen Aufgabe, die der verschlüsselten Verbindung den Speicher wegnahm. Dazu die neue Seite „Panels“.",
+  "notes": "Einstellungen (WLAN, Helligkeit, DDP, Kurzvideos) jetzt in der App, keine doppelten Seiten mehr auf der Matrix. Dazu Erweiterung 0.3.0 mit „Game On“ beim Spielstart.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5340192,
-    "sha256": "0b10972abe0e562438ea267cfd7c857d4fb7c037791462b55223ba2be143725d"
+    "size": 5306576,
+    "sha256": "a0dc5dc66ffdd0845983d92da50a254d909fa7ff9022b407e56136675f2b7657"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
