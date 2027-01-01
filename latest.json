@@ -1,11 +1,11 @@
 {
-  "version": "0.9.2",
+  "version": "0.9.3",
   "date": "2027-01-01",
-  "notes": "Ohne Autodarts: Die Matrix zählt selbst mit den Würfen von DartBridge (301/501/701, Cricket, 1–4 Spieler). Braucht DartBridge 0.60 mit dem Ausgang „Dartroom Matrix“.",
+  "notes": "Neue Seite „Spiel“ zum Spielen ohne Autodarts: Spielstand, Dart zurück, Nächster Spieler, Revanche und Neues Spiel. Korrekturen gelten auch bei Cricket. Autodarts behält den Vorrang auch in langen Pausen. Braucht DartBridge 0.60.1.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5329232,
-    "sha256": "8971bce55e60fc832103162e0b5547c5cda199238b5818cfe0e2c8b10d5b597e"
+    "size": 5335376,
+    "sha256": "141af784553f091595cb03d49782583d8b9e0c62fe2337b23dbc8c71f25e5e81"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
@@ -15,8 +15,8 @@
   },
   "extension": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-erweiterung.zip",
-    "size": 12048,
-    "sha256": "703f88ed96743db219e51bd6fcb022b6822d523f9df7e9025095e3d2e29c4966",
-    "version": "0.4.1"
+    "size": 12410,
+    "sha256": "0bf01b7f88992e36c928f50ad8dcc7462f28ec320f1bed63bc33745540e80796",
+    "version": "0.4.2"
   }
 }
