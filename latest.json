@@ -1,16 +1,22 @@
 {
-  "version": "0.8.5",
+  "version": "0.8.6",
   "date": "2027-01-01",
-  "notes": "Einstellungen (WLAN, Helligkeit, DDP, Kurzvideos) jetzt in der App, keine doppelten Seiten mehr auf der Matrix. Dazu Erweiterung 0.3.0 mit „Game On“ beim Spielstart.",
+  "notes": "Richtige Anzahl Spieler im Punktestand (allein über die ganze Breite, ab 3 Spielern der am Zug und der nächste). Erweiterung 0.4.0 für DartDeck.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5306576,
-    "sha256": "a0dc5dc66ffdd0845983d92da50a254d909fa7ff9022b407e56136675f2b7657"
+    "size": 5309024,
+    "sha256": "729d02dba64f144c2294b1ade29794f0be739c2d488ece2cbb19af24705bb601"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
     "size": 16646144,
     "sha256": "04175d0ff69bfd879753c2909437652d94d1ba439faefadb60ea2893829be2ae",
     "version": "df9b764b8119"
+  },
+  "extension": {
+    "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-erweiterung.zip",
+    "size": 11948,
+    "sha256": "f024da68b748d90f8a804bf88fc198370899d2c063e0af9a158d2137a2add906",
+    "version": "0.4.0"
   }
 }
