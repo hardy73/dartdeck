@@ -69,6 +69,7 @@ class Config:
     window_max: bool = False         # Fenster war zuletzt maximiert
     autostart_set: bool = False      # Autostart wurde einmal eingeschaltet, ab dann entscheidet der Benutzer
     auto_update: bool = True         # neue Fassungen von DartDeck von selbst einspielen
+    beta: bool = False               # Beta-Versionen von DartDeck und DartBridge (teile.py) nehmen
     update_failed: dict = field(default_factory=dict)      # {"version", "time"} des letzten Fehlschlags
     tiles: str = "big"               # Ansicht „Spielen“: big | compact | list
     tile_size: int = 100             # Groesse der Kacheln in Prozent, siehe spielen.SIZES

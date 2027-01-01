@@ -1,5 +1,10 @@
 # What's new in DartDeck
 
+## 4.21.0
+- “Settings → Updates” now also lists DartBridge and the Dartroom Matrix with their versions. “Check for updates” checks all three, “Update everything” installs them one after another. DartDeck comes last because it restarts.
+- New: the “Beta versions” switch. You then get new versions of DartDeck and DartBridge for testing. DartDeck also switches DartBridge to its beta channel.
+- If the matrix needs new data after an update, DartDeck tells you. Install it in the matrix app, which backs up your settings first.
+
 ## 4.20.3
 - Your Bluetooth speaker reconnects by itself after every restart. You can switch this off under “Settings → System”.
 

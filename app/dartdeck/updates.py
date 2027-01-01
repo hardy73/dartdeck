@@ -23,10 +23,10 @@ class Offer:
     news: str
 
 
-def look():
+def look(beta=False):
     """Offer, wenn es eine neuere Fassung gibt, sonst None. AppError ohne Verbindung."""
     try:
-        info = json.loads(upd_helper.get("dartdeck.json", 100_000))
+        info = json.loads(upd_helper.get("dartdeck.json", 100_000, upd_helper.pick(beta)))
         if upd_helper.key(info["version"]) <= upd_helper.key(__version__):
             return None
         return Offer(info["version"], str(info.get("news_" + CODE) or info.get("news", ""))[:1500])
@@ -60,7 +60,7 @@ def go_back(cfg):
 
 def install(cfg, offer):
     """Neue Fassung einspielen. "" oder Fehlertext."""
-    problem = work(tr("DartDeck wird aktualisiert"), "update")
+    problem = work(tr("DartDeck wird aktualisiert"), "update-beta" if cfg.beta else "update")
     cfg.update_failed = {"version": offer.version, "time": time.time()} if problem else {}
     cfg.save()
     return problem

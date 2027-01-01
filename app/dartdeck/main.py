@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, autodarts_brett, core, darts_hub, extras, finder, kamera, kneipe, scheibe, schritte, sitzung, sprache, system, touch, updates, waydroid, webapps
+from . import __version__, autodarts, autodarts_brett, core, darts_hub, extras, finder, kamera, kneipe, scheibe, schritte, sitzung, sprache, system, teile, touch, updates, waydroid, webapps
 from .core import AppError
 from .sprache import tr
 
@@ -76,6 +76,7 @@ def build_window(cfg):
             self.quit_after = False
             self.after = ""                # nach dem Beenden: poweroff | reboot | desktop | restart | update | back
             self.offer = None              # updates.Offer
+            self.parts = []                # teile.Part: DartBridge und Matrix, auch ohne neue Version
             self.asked_update = False      # der Benutzer hat das Update selbst gestartet
             self.seeking = False
             self.seek_at = time.monotonic() + 15       # erster Blick nach Updates; nach dem Einschalten fehlt oft das Netz
@@ -650,9 +651,10 @@ def build_window(cfg):
             def ask():
                 offer, problem = None, ""
                 try:
-                    offer = updates.look()
+                    offer = updates.look(cfg.beta)
                 except AppError as e:
                     problem = str(e)
+                self.parts = teile.look(cfg)      # DartBridge und Matrix; wer nicht antwortet, fehlt
                 try:
                     self.update_seen.emit(offer, problem)
                 except RuntimeError:       # Fenster inzwischen geschlossen

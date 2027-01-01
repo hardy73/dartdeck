@@ -21,6 +21,7 @@ from pathlib import Path
 APP = Path(__file__).resolve().parent
 STATE = Path("/var/lib/dartdeck")
 SOURCE = "https://github.com/hardy73/dartdeck/releases/latest/download"
+BETA = "https://github.com/hardy73/dartdeck/releases/download/beta"   # Release mit dem Tag „beta“, gleich unterschrieben
 TEST_SOURCE = Path("/etc/dartdeck/update-quelle")      # andere Adresse fuer Tests, nur root kann sie eintragen
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDoIIyLQOgb6j1kbsPoeNrhSGzBZQAuSw+Qbi+B0Okh1"
 NAME = "dartdeck-update"                               # Zweck der Unterschrift, muss zu paket.sh passen
@@ -54,8 +55,21 @@ def version(folder):
     return m[1] if m else ""
 
 
-def get(name, limit=LIMIT):
-    req = urllib.request.Request(f"{source()}/{name}", headers={"User-Agent": "DartDeck"})
+def pick(beta):
+    """Quelle der neuesten Fassung: im Beta-Kanal die Beta, wenn es sie gibt und sie neuer ist als die freigegebene.
+    Unterschrieben sein muss beides gleich, deshalb darf der Benutzer den Kanal waehlen."""
+    if not beta or source() != SOURCE:
+        return source()
+    try:
+        new = key(json.loads(get("dartdeck.json", 100_000, BETA))["version"])
+        old = key(json.loads(get("dartdeck.json", 100_000, SOURCE))["version"])
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
+        return SOURCE
+    return BETA if new > old else SOURCE
+
+
+def get(name, limit=LIMIT, base=None):
+    req = urllib.request.Request(f"{base or source()}/{name}", headers={"User-Agent": "DartDeck"})
     with urllib.request.urlopen(req, timeout=20) as r:
         data = r.read(limit + 1)
     if len(data) > limit:
@@ -128,7 +142,7 @@ def back():
     return {"version": old}
 
 
-def update():
+def update(beta=False):
     lock = locked()
     folder = STATE / "update"
     shutil.rmtree(folder, ignore_errors=True)
@@ -136,7 +150,8 @@ def update():
     try:
         say("Update wird geladen")
         try:
-            data, signature = get("dartdeck.tar.gz"), get("dartdeck.tar.gz.sig", 10000)
+            base = pick(beta)
+            data, signature = get("dartdeck.tar.gz", base=base), get("dartdeck.tar.gz.sig", 10000, base)
         except (OSError, ValueError, http.client.HTTPException) as e:
             raise Problem("Das Update ließ sich nicht laden. Prüfe die Internetverbindung.") from e
         if not signed(data, signature, folder):
@@ -161,7 +176,7 @@ def update():
         lock.close()
 
 
-COMMANDS = {"update": update, "back": back}
+COMMANDS = {"update": update, "update-beta": lambda: update(True), "back": back}
 
 
 def main():
