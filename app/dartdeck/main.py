@@ -24,6 +24,7 @@ def build_window(cfg):
     from .browser import Browser, chosen, find
     from .dartbridge_seite import DartBridge, Guide
     from .lautsprecher import Lautsprecher
+    from .matrix_anzeige import Anzeige
     from .matrix_bruecke import Bruecke
     from .matrix_pflege import Pflege
     from .matrix_seite import Matrix
@@ -139,6 +140,7 @@ def build_window(cfg):
             self.android_stopped.connect(self.on_android_stopped)
             self.synced.connect(self.sync)
             self.pflege, self.speaker, self.bruecke = Pflege(self, cfg), Lautsprecher(self, cfg), Bruecke(self, cfg)
+            self.anzeige = Anzeige(self, cfg)      # Name der offenen App auf der Matrix
             self.pflege.changed.connect(self.views["einstellungen"].matrix.refresh)
             self.pflege.changed.connect(self.views["matrix"].show_extension)
             self.bruecke.changed.connect(self.views["einstellungen"].matrix.refresh)
@@ -504,14 +506,19 @@ def build_window(cfg):
             if autodarts.installed():
                 threading.Thread(target=ask, daemon=True).start()
 
-        def open_autodarts(self, url=autodarts.PLAY, plain=False):
-            """Spielseite oder Oberflaeche des Boards im eigenen Fenster; plain = mit Browserleiste."""
+        def open_autodarts(self, url=autodarts.PLAY, plain=False, name=""):
+            """Spielseite oder Oberflaeche des Boards im eigenen Fenster; plain = mit Browserleiste. name = Browser-App."""
             if self.busy():
                 return
             if not find():
                 self.show_state()              # die Kachel wieder freigeben
                 return ui.tell(self, tr("Browser"), tr("Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
                                "„Einstellungen → System → Einrichtung öffnen“."), True)
+            if url == autodarts.PLAY and not plain:
+                name = "Autodarts"
+            if name:
+                self.anzeige.start(name, soon=4000)
+
             def go():
                 self.opening = False
                 only = self.guarded or sitzung.ACTIVE
@@ -521,6 +528,7 @@ def build_window(cfg):
             self.show_state() if self.opening else go()
 
         def on_browser(self, problem):
+            self.anzeige.end()
             if (full := chosen()) not in (None, cfg.fullscreen):
                 self.on_mode(full)
             if self.quit_after:
@@ -561,7 +569,7 @@ def build_window(cfg):
             if problem and not ui.ask(self, app.name, "⚠  " + problem.partition("\n\n")[0], problem.partition("\n\n")[2],
                                       tr("Trotzdem öffnen")):
                 return self.show_state()
-            self.open_autodarts(url)
+            self.open_autodarts(url, name=app.name)
 
         def add_web(self, app):
             webapps.add(cfg, app)
@@ -790,6 +798,9 @@ def build_window(cfg):
             s.installed.connect(self.on_installed)
             s.synced.connect(self.sync)
             s.finished.connect(self.on_finished)
+            if app and not tool:
+                self.anzeige.start(app.name)
+                s.ready.connect(self.anzeige.open)
             p.set_solid(cfg.menu_solid)
             p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen or self.guarded or sitzung.ACTIVE, self.screen(),
                    bridge=cfg.dartbridge if app and not tool and cfg.bt_mode == "dartbridge" else "")
@@ -808,6 +819,7 @@ def build_window(cfg):
             self.show_state()
 
         def on_close(self):
+            self.anzeige.end()             # gleich, nicht erst wenn Android aufgeraeumt hat
             if self.session:
                 self.session.stop()
                 self.hide_player()
@@ -868,6 +880,7 @@ def build_window(cfg):
 
         def on_finished(self):
             self.picture.stop()
+            self.anzeige.end()
             tool, self.session = self.session.tool, None
             self.hide_player()
             if self.quit_after:

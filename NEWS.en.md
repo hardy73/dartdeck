@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.23.0
+- Dartroom Matrix: when you start an app, the matrix shows a start animation with its name. The name then stays until the game begins.
+- When you close Autodarts or another app, the matrix shows the clock again right away. Both need firmware 0.9.4 on the matrix.
+
 ## 4.22.0
 - Dartroom Matrix: play without Autodarts. DartDeck connects DartBridge and the matrix by itself, and the matrix then scores your throws. At the top of its page, “Play without Autodarts” takes you to the score, undoing a dart, next player and rematch. You need DartBridge 0.60.1 and firmware 0.9.3 on the matrix.
 - “Settings → Dartroom Matrix” shows whether this is ready and who is scoring right now.
