@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=DartDeck
+Comment=Only DartDeck, without the GNOME desktop
+Comment[de]=Nur DartDeck, ohne den Schreibtisch von GNOME
+Exec=/usr/bin/gnome-session --session dartdeck
+TryExec=/usr/local/bin/dartdeck
+Type=Application
+DesktopNames=DartDeck;GNOME
+X-GDM-SessionRegisters=true
+X-GDM-CanRunHeadless=true

@@ -1,10 +1,10 @@
-"""Assistent fuer einen frischen Rechner: Art waehlen, auswaehlen, einrichten, neu starten."""
+"""Assistent fuer einen frischen Rechner: Sprache, Auswahl, einrichten, neu starten."""
 import socket
 import subprocess
 import threading
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from . import schritte, ui, waydroid
 from .core import AppError, Refused
@@ -18,7 +18,7 @@ def _label(text="", name=""):
     return ui.label(text, name, wrap=True)
 
 
-class Einrichtung(QDialog):
+class Einrichtung(ui.Dialog):
     looked = Signal(object)                    # {Schluessel: schon erledigt}
     step = Signal(str, str, str)               # Schluessel, laeuft | gut | fehler, Text
     ended = Signal(bool)                       # alles erledigt?
@@ -31,7 +31,8 @@ class Einrichtung(QDialog):
         self.setMinimumSize(440, 340)
         self.resize(min(1000, width), min(860, height))
         saved = schritte.load()
-        self.only_darts, self.choice = saved["only_darts"], set(saved["choice"])
+        self.first, self.choice = saved["phase"] not in ("play", "fertig"), set(saved["choice"])
+        self.chosen = saved["phase"] == "laeuft"
         self.have, self.rows, self.lines = {}, {}, {}
         self.running, self.changed, self.closing = False, False, threading.Event()
         self.helper = waydroid.Helper("sys_helper.py")
@@ -79,31 +80,20 @@ class Einrichtung(QDialog):
         row.addStretch()
         lay.addLayout(row)
         lay.addWidget(_label(tr("DartDeck macht aus diesem Rechner einen Dartrechner. Android mit Play Store, DartBridge "
-                             "und Chromium kommen dabei immer mit. Wofür benutzt du den Rechner?")))
-        for only, title, text in (
-                (True, tr("Nur zum Dartspielen"), tr("Nach dem Einschalten geht es ohne Anmeldung und ohne Passwortabfragen "
-                                              "direkt los. DartDeck läuft im Vollbild.")),
-                (False, tr("Auch für anderes"), tr("Anmeldung und Passwortabfragen bleiben, wie du sie von Fedora kennst."))):
-            card = ui.card()
-            inner = QVBoxLayout(card)
-            inner.setContentsMargins(22, 18, 22, 20)
-            inner.setSpacing(10)
-            inner.addWidget(_label(text, "muted"))
-            inner.insertWidget(0, ui.button(title, lambda o=only: self.choose(o), "primary" if only else ""))
-            lay.addWidget(card)
+                             "und Chromium kommen dabei immer mit.")))
+        lay.addWidget(_label(tr("Nach dem Einschalten geht es ohne Anmeldung und ohne Passwortabfragen direkt los. DartDeck "
+                             "läuft im Vollbild.")))
         lay.addWidget(_label(tr("Auf der nächsten Seite kannst du alles einzeln ändern, später auch unter "
                              "„Einstellungen“."), "muted"))
 
     def _page_choice(self, lay):
         lay.addWidget(_label(tr("Android mit Play Store, DartBridge und Chromium werden immer eingerichtet. Dafür lädt "
-                             "DartDeck etwa 2,5 GB.")))
-        for kind, title in (("empfohlen", tr("Empfohlen")), ("wahl", tr("Auf Wunsch"))):
-            lay.addWidget(_label(title, "heading"))
-            for s in schritte.STEPS:
-                if s.kind == kind:
-                    row = ui.SwitchRow(s.title, s.text, lambda on, k=s.key: self.pick(k, on))
-                    self.rows[s.key] = row
-                    lay.addWidget(row)
+                             "DartDeck etwa 2,5 GB. Alles Weitere ist eingeschaltet, was du nicht brauchst, schaltest du aus.")))
+        for s in schritte.STEPS:
+            if s.kind == "wahl":
+                row = ui.SwitchRow(s.title, s.text, lambda on, k=s.key: self.pick(k, on))
+                self.rows[s.key] = row
+                lay.addWidget(row)
         lay.addWidget(_label(tr("DartDeck startet außerdem nach der Anmeldung automatisch. Das kannst du in den "
                              "Einstellungen abschalten."), "muted"))
 
@@ -128,7 +118,7 @@ class Einrichtung(QDialog):
         self.pages.setCurrentIndex(index)
         self.head.setText(HEADS[index])
         self.b_back.setVisible(index in (CHOICE, WORK) and not self.running)
-        self.b_next.setVisible(index != KIND and not self.running)
+        self.b_next.setVisible(not self.running)
         self.b_close.setText(tr("Unterbrechen") if self.running else tr("Später") if index in (KIND, CHOICE, DONE) and (index != DONE or self.changed) else
                              tr("Schließen"))
         self.b_next.setText({CHOICE: tr("Jetzt einrichten"), WORK: tr("Noch einmal versuchen"),
@@ -136,13 +126,21 @@ class Einrichtung(QDialog):
         if index == DONE and not self.changed:
             self.b_next.hide()
         (self.b_close if self.b_next.isHidden() else self.b_next).setFocus()
+        self.show_rows()
+
+    def show_rows(self):
         for key, row in self.rows.items():
-            row.set(key in self.choice or self.have.get(key, False), not self.have.get(key))
+            useless = key == "extensions" and not (self.have.get("autodarts") or "autodarts" in self.choice)
+            row.set(self.have.get(key, False) or key in self.choice and not useless, not self.have.get(key) and not useless)
 
     def next(self):
         if self.pages.currentIndex() == DONE:
             self.restart.emit()
             return self.accept()
+        if self.pages.currentIndex() == KIND:
+            if not self.chosen:                # nach „Zurueck“ bleibt, was schon geaendert ist
+                self.choice, self.chosen = schritte.preset(), True
+            return self.go(CHOICE)
         return self.start()
 
     def speak(self, code):
@@ -151,18 +149,15 @@ class Einrichtung(QDialog):
         if code != CODE:
             cfg.language = code
             cfg.save()
-            schritte.save("sprache", self.choice, self.only_darts)
+            schritte.save("sprache", self.choice)
             self.reject()
             self.parent().leave_for("restart")
         else:
             self.sender().setChecked(True)
 
-    def choose(self, only_darts):
-        self.only_darts, self.choice = only_darts, schritte.preset(only_darts)
-        self.go(CHOICE)
-
     def pick(self, key, on):
         (self.choice.add if on else self.choice.discard)(key)
+        self.show_rows()
 
     def look(self):
         """Was ist schon da? Laeuft im Hintergrund."""
@@ -183,6 +178,9 @@ class Einrichtung(QDialog):
             self.go(self.pages.currentIndex())
 
     def start(self):
+        if not (self.have.get("autodarts") or "autodarts" in self.choice):
+            self.choice.discard("extensions")
+        self.parent().set_autodarts("autodarts" in self.choice or schritte.BY_KEY["autodarts"].done())
         todo = [s for s in schritte.STEPS if s.kind == "pflicht" or s.key in self.choice]
         self.running = True
         self.closing.clear()
@@ -196,7 +194,7 @@ class Einrichtung(QDialog):
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass
-        schritte.save("laeuft", self.choice, self.only_darts)
+        schritte.save("laeuft", self.choice)
         self.go(WORK)
         self.work_text.setText(tr("Je nach Internet dauert das eine halbe Stunde oder länger. Du kannst jederzeit "
                                "unterbrechen, beim nächsten Mal geht es an derselben Stelle weiter."))
@@ -241,7 +239,7 @@ class Einrichtung(QDialog):
         if not good:
             self.work_text.setText(tr("Nicht alles hat geklappt. Was grün ist, bleibt erledigt."))
             return self.go(WORK)
-        schritte.save("play" if self.changed else "fertig", self.choice, self.only_darts)
+        schritte.save("play" if self.changed else "fertig", self.choice)
         self.done_text.setText(
             tr("Alles ist eingerichtet. Starte den Rechner jetzt einmal neu. Danach öffnet sich DartDeck von selbst und "
             "hilft dir beim Google-Konto und bei den Dart-Apps.") if self.changed else

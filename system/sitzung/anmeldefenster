@@ -1,0 +1,3 @@
+# Von DartDeck angelegt: Bildschirmtastatur im Anmeldefenster, weil der Rechner einen Touchscreen hat
+[org/gnome/desktop/a11y/applications]
+screen-keyboard-enabled=true

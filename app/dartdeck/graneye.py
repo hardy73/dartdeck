@@ -13,7 +13,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
+APP = "jp.luxza.GranDarts"                     # die einzige App dafuer
 SYS = Path("/sys/bus/usb/devices")
 FOLDER = Path("/run/dartdeck-usb")
 NODES = Path("/var/lib/waydroid/lxc/waydroid/config_nodes")
@@ -22,6 +24,7 @@ FEATURE_TEXT = '<permissions><feature name="android.hardware.usb.host"/></permis
 MOUNT = f"lxc.mount.entry = {FOLDER} dev/bus/usb none bind,ro,create=dir,optional 0 0"
 UNIT = Path("/etc/systemd/system/dartdeck-graneye.service")
 RULES = Path("/etc/udev/rules.d/70-dartdeck-graneye.rules")
+MARK = "<!-- von DartDeck -->"
 GROUP = 1018                                   # "usb" in Android
 LABEL, FOLDER_LABEL = b"system_u:object_r:usb_device_t:s0", b"system_u:object_r:device_t:s0"
 CAMERA, CONTROL = "0525:a4a7", "1a86:7523"     # die Kennungen gibt es auch bei anderen Geraeten, siehe find()
@@ -53,19 +56,67 @@ def _read(path):
         return ""
 
 
-def find():
-    """{(Bus, Nummer): (major, minor)} aller Teile von GranEye. Es ist ein Verteiler mit Kameramodulen und Steuerung.
+def parts():
+    """[(Ordner in SYS, Kennung)] aller Teile von GranEye. Es ist ein Verteiler mit Kameramodulen und Steuerung.
     Als Kamera zaehlt nur ein Modul, das sich mit dem System der Kameras (isvp) meldet, als Steuerung nur eine am selben
     Verteiler: Beide Kennungen tragen auch ganz andere Geraete."""
     ids = {d: f"{_read(d / 'idVendor')}:{_read(d / 'idProduct')}" for d in SYS.glob("*-*") if ":" not in d.name}
     hubs = {d.name.rpartition(".")[0] for d, i in ids.items() if i == CAMERA and "isvp" in _read(d / "manufacturer")} - {""}
+    return [(d, i) for d, i in ids.items() if d.name.rpartition(".")[0] in hubs and i in (CAMERA, CONTROL)]
+
+
+def find():
+    """{(Bus, Nummer): (major, minor)} aller Teile von GranEye."""
     out = {}
-    for d, i in ids.items():
-        if d.name.rpartition(".")[0] in hubs and i in (CAMERA, CONTROL):
-            bus, number, dev = _read(d / "busnum"), _read(d / "devnum"), _read(d / "dev")
-            if bus.isdigit() and number.isdigit() and re.fullmatch(r"\d+:\d+", dev):
-                out[f"{int(bus):03}", f"{int(number):03}"] = tuple(map(int, dev.split(":")))
+    for d, _ in parts():
+        bus, number, dev = _read(d / "busnum"), _read(d / "devnum"), _read(d / "dev")
+        if bus.isdigit() and number.isdigit() and re.fullmatch(r"\d+:\d+", dev):
+            out[f"{int(bus):03}", f"{int(number):03}"] = tuple(map(int, dev.split(":")))
     return out
+
+
+# ---------------------------------------------------------------- Rechte in Android, als Benutzer
+def _devices():
+    """Die Teile so, wie Android sie sich merkt (DeviceFilter): Nur wenn alles uebereinstimmt, gilt die Erlaubnis."""
+    out = set()
+    for d, ident in parts():
+        vendor, product = (int(x, 16) for x in ident.split(":"))
+        try:
+            numbers = [int(_read(d / x), 16) for x in ("bDeviceClass", "bDeviceSubClass", "bDeviceProtocol")]
+        except ValueError:                     # gerade abgesteckt
+            continue
+        row = [f'{k}="{v}"' for k, v in zip(("vendor-id", "product-id", "class", "subclass", "protocol"),
+                                            (vendor, product, *numbers))]
+        row += [f"{k}={quoteattr(v)}" for k, v in (("manufacturer-name", _read(d / "manufacturer")),
+                                                  ("product-name", _read(d / "product")),
+                                                  ("serial-number", _read(d / "serial"))) if v]
+        out.add(f"<usb-device {' '.join(row)} />")
+    return sorted(out)
+
+
+def allow(data):
+    """Vor dem Start von Android: GranDarts darf GranEye dauerhaft benutzen, sonst fragt Android nach jedem Start neu.
+    Das Haekchen in Androids Frage hilft nicht, es gilt nur beim Anstecken. data = Datenordner von Android."""
+    file = data / "system/users/0/usb_permissions.xml"
+    try:
+        old = file.read_bytes() if file.exists() else b""
+        if old and MARK.encode() not in old:   # von Android selbst geschrieben
+            return
+        m = re.search(rf"(?m)^{re.escape(APP)} (\d+) ", (data / "system/packages.list").read_text())
+        if not (enabled() and m):
+            if old:
+                file.unlink()
+            return
+        devices = _devices() or re.findall(r"<usb-device .*? />", old.decode())      # abgesteckt: die vom letzten Mal
+        rows = [f'<permission uid="{m[1]}" granted="true">{x}</permission>\n' for x in devices]
+        if rows:
+            new = file.with_name(file.name + ".dartdeck-neu")
+            new.touch(0o600)
+            new.write_text(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n{MARK}\n<permissions>\n"
+                           + "".join(rows) + "</permissions>\n")
+            new.replace(file)
+    except (OSError, ValueError):              # der Ordner gehoert einem anderen Benutzer: dann fragt Android wie bisher
+        pass
 
 
 def enabled():

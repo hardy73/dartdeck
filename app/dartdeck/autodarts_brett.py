@@ -1,12 +1,11 @@
 """Eigenes Dartboard und andere Statusanzeige in Autodarts, als CSS.
 
-Im Autodarts-Fenster von DartDeck setzt es die Erweiterung ein (autodarts_fenster/brett.js), fuer andere Browser gibt es
-dieselben Regeln als Datei fuer Stylus. Es aendert nur das Aussehen: Darts, Treffer und Klicks bleiben, wie sie sind.
+Im Autodarts-Fenster von DartDeck setzt es die Erweiterung ein (autodarts_fenster/brett.js). Es aendert nur
+das Aussehen: Darts, Treffer und Klicks bleiben, wie sie sind.
 Den Status liest es aus der Farbe, mit der Autodarts selbst den Ring um das Board zeichnet.
 """
 import base64
 import json
-import time
 
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage, QPainter
@@ -145,20 +144,3 @@ def publish(cfg, d=None):
     if text != old:
         designs.write(FILE, text)
     _last = key
-
-
-def stylus(cfg):
-    """Dieselben Regeln als Stil fuer die Browser-Erweiterung Stylus."""
-    rules = _rules(cfg)
-    stamp = time.strftime("%y%m%d.%H%M%S").replace(".0", ".")
-    return f"""/* ==UserStyle==
-@name           DartDeck Board
-@namespace      dartdeck
-@version        1.{stamp}
-@description    Eigenes Dartboard fuer Autodarts, erstellt mit DartDeck. Kein Produkt von Autodarts.
-@author         DartDeck
-==/UserStyle== */
-@-moz-document domain("play.autodarts.com"), domain("play.autodarts.io") {{
-{rules}
-}}
-"""

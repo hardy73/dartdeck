@@ -1,0 +1,20 @@
+#!/bin/bash
+# Holt den Rechner aus der DartDeck-Sitzung. Kommt mit Absicht ohne DartDecks Python aus, denn vielleicht ist genau das kaputt.
+#   notausgang              DartDeck startet nicht mehr: ab jetzt der normale Schreibtisch, und zwar sofort
+#   notausgang oberflaeche  gnome-shell hat aufgehoert (ExecStopPost). Nach einem Absturz meldet sich der Rechner neu an,
+#                           beim Start abgestuerzt mit dem normalen Schreibtisch, sonst wieder mit DartDeck
+schreibtisch=1
+if [ "${1:-}" = oberflaeche ]; then
+    case "${SERVICE_RESULT:-}" in core-dump|signal|exit-code|protocol) ;; *) exit 0 ;; esac
+    [ "$(systemctl is-system-running)" != stopping ] || exit 0
+    # GNOME schaltet sonst auch fuer den normalen Schreibtisch alle Erweiterungen ab. Stuerzt der ebenfalls ab, tut es das dort
+    rm -f -- "${XDG_RUNTIME_DIR:?}/gnome-shell-disable-extensions"
+    start=$(systemctl --user show -P ExecMainStartTimestampMonotonic org.gnome.Shell@dartdeck.service)
+    read -r jetzt _ </proc/uptime
+    if [ $((${jetzt%.*} - ${start:-0} / 1000000)) -gt 60 ]; then schreibtisch=; fi
+    echo "gnome-shell abgestuerzt ($SERVICE_RESULT), neue Anmeldung mit $([ -n "$schreibtisch" ] && echo GNOME || echo DartDeck)"
+fi
+if [ -n "$schreibtisch" ]; then
+    busctl --system call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" org.freedesktop.Accounts.User SetSession s gnome
+fi
+pkexec /opt/dartdeck/bin/neu-anmelden || [ "${1:-}" = oberflaeche ] || gnome-session-quit --logout --no-prompt --force

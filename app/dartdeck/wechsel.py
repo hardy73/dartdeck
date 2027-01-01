@@ -3,7 +3,7 @@ import threading
 import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QProgressBar, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QProgressBar, QVBoxLayout
 
 from . import ui, waydroid
 from .core import AppError, Cancelled
@@ -156,7 +156,7 @@ class Ablauf(QObject):
         raise AppError(tr("Der Play Store ist nach 20 Minuten nicht fertig geworden."))
 
 
-class Wechsel(QDialog):
+class Wechsel(ui.Dialog):
     """Fortschritt fuer eine oder mehrere Apps [(Paketname, Name)]; result_text "" = alles erledigt."""
 
     def __init__(self, cfg, android, player, size, apps, parent=None, helper=None):

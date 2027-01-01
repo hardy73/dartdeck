@@ -3,13 +3,13 @@ import threading
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from . import core, fernzugriff, ui, waydroid
 from .sprache import tr
 
 
-class Password(QDialog):
+class Password(ui.Dialog):
     """Fragt einmal nach dem Fedora-Passwort."""
 
     def __init__(self, parent, wrong):
@@ -39,7 +39,7 @@ class Password(QDialog):
         self.edit.setFocus()
 
 
-class OwnPassword(QDialog):
+class OwnPassword(ui.Dialog):
     """Eigenes Passwort fuer die Freigabe. Sichtbar beim Tippen: Die Zugangsdaten zeigt DartDeck ohnehin an."""
 
     def __init__(self, parent):

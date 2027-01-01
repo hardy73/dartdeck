@@ -7,7 +7,7 @@ import time
 
 from PySide6.QtCore import QRegularExpression, Qt
 from PySide6.QtGui import QRegularExpressionValidator
-from PySide6.QtWidgets import QBoxLayout, QDialog, QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QGridLayout, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 from . import core, ui
 from .sprache import tr
@@ -64,7 +64,7 @@ class PinEdit(QLineEdit):
         return False if query == Qt.ImEnabled else super().inputMethodQuery(query)
 
 
-class Ask(QDialog):
+class Ask(ui.Dialog):
     """Ein oder zwei Felder fuer die PIN mit Zahlenfeld, darum ohne Bildschirmtastatur. letters: altes Passwort.
     check(*Texte) gibt "" oder das Problem zurueck."""
 

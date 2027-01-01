@@ -147,7 +147,7 @@ class _Field(QWidget):
             p.drawEllipse(spot, 11, 11)
 
 
-class Chooser(QDialog):
+class Chooser(ui.Dialog):
     def __init__(self, parent, title, color, live):
         super().__init__(parent)
         self.setWindowTitle(title)

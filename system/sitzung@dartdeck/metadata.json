@@ -1,0 +1,8 @@
+{
+  "uuid": "sitzung@dartdeck",
+  "name": "DartDeck: Sitzung",
+  "description": "Blendet in der DartDeck-Sitzung die obere Leiste aus und sperrt Tasten, die dort ins Leere führen.",
+  "url": "https://github.com/hardy73/dartdeck",
+  "session-modes": ["dartdeck"],
+  "shell-version": ["50", "51", "52"]
+}

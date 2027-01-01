@@ -5,9 +5,13 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QButtonGroup, QGridLayout, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
-from . import __version__, anzeige, aufraeumen, core, extras, kneipe, schritte, system, touch, ui, updates, waydroid
+from . import __version__, anzeige, aufraeumen, core, extras, kneipe, schritte, sitzung, system, touch, ui, updates, waydroid
+from .autodarts_karte import Karte
 from .fernzugriff_karte import Fernzugriff
+from .matrix import NAME as MATRIX
+from .matrix_karte import Karte as Matrix
 from .rechner import System
+from .sitzung_karte import Karte as Desktop
 from .spielen import SIZES
 from .sprache import CODE, LANGUAGES, tr
 from .sys_helper import TOUCH_UNIT, unused_state, usb_touchscreens
@@ -61,12 +65,13 @@ class Einstellungen(ui.View):
         names = QVBoxLayout(side)
         names.setContentsMargins(0, 0, 12, 0)
         names.setSpacing(6)
-        sections = ((tr("Anzeige"), [[self._tiles, self._windows], [self._menu, self._background, self._design]]),
+        sections = ((tr("Anzeige"), [[self._tiles] if sitzung.ACTIVE else [self._tiles, self._windows], [self._menu, self._background, self._design]]),
                     (tr("Bildschirm und Touch"), [[self._sizes], [self._screens, self._keyboard]]),
                     ("DartBridge", [[self._board]]),
+                    (MATRIX, [[self._matrix]]),
                     ("Android", [[self._account, self._aurora], [self._android]]),
                     (tr("Sprache"), [[self._language]]),
-                    (tr("System"), [[self._system], [self._pub, self._machine, self._unused, self._remote]]),
+                    (tr("System"), [[self._system], [self._autodarts, self._pub, self._desktop, self._machine, self._unused, self._remote]]),
                     (tr("Updates und Hilfe"), [[self._updates, self._older], [self._help, self._leave]]))
         self.pick = ui.combo([(name, i) for i, (name, _) in enumerate(sections)], 0)
         self.pick.activated.connect(self.open_section)
@@ -129,6 +134,10 @@ class Einstellungen(ui.View):
         lay.addWidget(ui.label(tr("Woher die Würfe kommen, stellst du in DartBridge unter „Quelle“ ein."), "muted", wrap=True))
         lay.addWidget(ui.button(tr("DartBridge öffnen"), lambda: self.win.go("dartbridge")))
         lay.addWidget(ui.button(tr("In eigenem Browser öffnen"), lambda: QDesktopServices.openUrl(QUrl(self.cfg.dartbridge))))
+
+    def _matrix(self, lay):
+        self.matrix = Matrix(self.win, self.cfg)
+        lay.addWidget(self.matrix)
 
     def _tiles(self, lay):
         lay.addWidget(ui.label(tr("Apps in „Spielen“"), "heading", wrap=True))
@@ -202,6 +211,7 @@ class Einstellungen(ui.View):
         self._slider(lay, "scale", tr("Alles auf dem Bildschirm"), 0, 1, 1)
         self._slider(lay, "text", tr("Schrift"), *touch.RANGES["text"])
         self._slider(lay, "bar", tr("Obere Leiste"), *touch.RANGES["bar"])
+        self.sliders["bar"][2].setHidden(sitzung.ACTIVE)       # dort gibt es sie nicht
         self._slider(lay, "buttons", tr("Knöpfe an Fenstern"), *touch.RANGES["buttons"])
         lay.addWidget(ui.label(tr("Offene Programme übernehmen die Knöpfe erst, wenn du sie neu öffnest. DartDeck selbst ändert "
                                "sich nur mit „Alles auf dem Bildschirm“."), "muted", wrap=True))
@@ -245,6 +255,7 @@ class Einstellungen(ui.View):
             row.set(False, False)
             lay.addWidget(row)
         self.power_row.hide()
+        self.extra_row.setVisible(not sitzung.ACTIVE)          # dort haben Fenster nur den Knopf zum Schliessen
 
     def _screens(self, lay):
         self.screen_name = ui.label(tr("Bildschirm"), "heading", wrap=True)
@@ -319,7 +330,7 @@ class Einstellungen(ui.View):
             self.refresh()
             return ui.tell(self.win, tr("Sprache"), note, True)
         cfg = self.cfg
-        cfg.language, cfg.android_language, cfg.android_keyboard, cfg.dartbridge_language = code, "", "", ""
+        cfg.language, cfg.android_language, cfg.android_keyboard = code, "", ""
         cfg.play = {}                      # Titel und Angebot aus dem Play Store sind je Sprache verschieden
         cfg.save()
         text = tr("Die Sprache ist umgestellt. Den Rechner jetzt neu starten?")
@@ -337,6 +348,27 @@ class Einstellungen(ui.View):
             row.layout().setContentsMargins(0, 0, 0, 0)
             row.set(False, False)
             lay.addWidget(row)
+            if sitzung.ACTIVE and key in ("autostart", "desktop", "pinned", "dock"):
+                row.hide()                 # wirken nur auf dem normalen Schreibtisch
+        row = ui.SwitchRow(tr("Bluetooth-Lautsprecher verbinden"), tr("Verbindet den zuletzt benutzten Lautsprecher nach dem Start von "
+                           "selbst. Gekoppelt wird er einmal in den Fedora-Einstellungen."), self.set_speaker)
+        row.layout().setContentsMargins(0, 0, 0, 0)
+        row.set(self.cfg.speaker_auto)
+        lay.addWidget(row)
+
+    def set_speaker(self, on):
+        self.cfg.speaker_auto = on
+        self.cfg.save()
+        self.win.speaker.again()
+
+    def _autodarts(self, lay):
+        lay.addWidget(ui.label("Autodarts", "heading"))
+        self.autodarts = Karte(self)
+        lay.addWidget(self.autodarts)
+
+    def _desktop(self, lay):
+        lay.addWidget(ui.label(tr("DartDeck als Desktop"), "heading", wrap=True))
+        lay.addWidget(Desktop(self))
 
     def _pub(self, lay):
         lay.addWidget(ui.label(tr("Kneipenmodus"), "heading", wrap=True))
@@ -422,7 +454,8 @@ class Einstellungen(ui.View):
     def _leave(self, lay):
         lay.addWidget(ui.label(f"DartDeck {__version__}", "heading"))
         lay.addWidget(ui.label("github.com/hardy73/dartdeck", "muted", wrap=True))
-        lay.addWidget(ui.button(tr("DartDeck beenden"), self.leave, "danger"))
+        if not sitzung.ACTIVE:
+            lay.addWidget(ui.button(tr("DartDeck beenden"), self.leave, "danger"))
 
     def _switch(self, lay, options, read, write, columns=0):
         """Umschaltknoepfe nebeneinander; write(Wert) nur, wenn der Benutzer etwas anderes waehlt."""
@@ -450,6 +483,7 @@ class Einstellungen(ui.View):
             if read() in values:
                 group.button(values.index(read())).setChecked(True)      # loest kein clicked aus
         self.wall_row.set(self.cfg.wallpaper)
+        self.autodarts.refresh()
         slider = self.sliders["board"][0]
         slider.setEnabled(self.cfg.background != "off")
         if not slider.busy():
@@ -626,7 +660,7 @@ class Einstellungen(ui.View):
         self.extra_row.set(state["sizes"]["extra"])
         self.power_row.set(state["power"])
         self.power_row.setVisible(state["power"] or state["usb"])
-        self.preview.show_sizes(extra=state["sizes"]["extra"])
+        self.preview.show_sizes(extra=state["sizes"]["extra"] and not sitzung.ACTIVE)
         for key in touch.RANGES:
             self.put_slider(key, state["sizes"][key])
         chosen = self.monitor and self.monitor["connector"]

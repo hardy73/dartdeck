@@ -1,5 +1,5 @@
 """Fenster „Unbenutzte Apps“: je App waehlen, ob sie entfernt wird oder bleibt."""
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from . import ui
 from .sprache import tr
@@ -21,7 +21,7 @@ class Row(ui.SwitchRow):
         self.b.setText(tr("Entfernen") if on else tr("Behalten"))
 
 
-class Aufraeumen(QDialog):
+class Aufraeumen(ui.Dialog):
     def __init__(self, parent, packages):
         super().__init__(parent)
         self.setWindowTitle(tr("Unbenutzte Apps"))

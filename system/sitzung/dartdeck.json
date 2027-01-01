@@ -1,0 +1,15 @@
+{
+    "hasOverview": false,
+    "showCalendarEvents": false,
+    "showWelcomeDialog": false,
+    "hasRunDialog": false,
+    "hasWorkspaces": false,
+    "hasWmMenus": false,
+    "hasNotifications": false,
+    "hasWindows": true,
+    "allowSettings": true,
+    "allowScreencast": true,
+    "components": ["polkitAgent", "keyring", "automountManager", "networkAgent"],
+    "enabledExtensions": ["sitzung@dartdeck"],
+    "panel": {"left": [], "center": [], "right": ["keyboard"]}
+}

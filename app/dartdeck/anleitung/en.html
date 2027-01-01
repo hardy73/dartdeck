@@ -5,6 +5,7 @@
 <section id="start"><h1>Getting started</h1>
 <p class="lead">DartDeck starts Android dart apps and Autodarts from one place and passes your throws on to them.</p>
 <ol>
+<li><b>Set up.</b> On the first start everything is switched on. Switch off what you do not need before you begin.</li>
 <li><b>Sign in to a Google account.</b> The dart apps then come from the Play Store. An assistant helps you, see <a href="#apps">Getting apps</a>.</li>
 <li><b>Install a dart app.</b> The quickest way is “Install all” in the assistant.</li>
 <li><b>Choose the source of your throws.</b> Autodarts or a Bluetooth board, see <a href="#wuerfe">Detecting throws</a>.</li>
@@ -14,7 +15,8 @@
 <tr><td>Play</td><td>All apps as tiles. One tap starts them. The label tells you whether it is an Android or a browser app.</td></tr>
 <tr><td>Autodarts</td><td>Open Autodarts, set up the board, control the detection, focus the cameras, update.</td></tr>
 <tr><td>Dartboard</td><td>Design your own board and use it in Autodarts.</td></tr>
-<tr><td>DartBridge</td><td>Passes the throws on to the apps. Here you set where they come from.</td></tr>
+<tr><td>DartBridge</td><td>Passes the throws on to the apps. Here you set where they come from. At the top right you switch DartBridge on and off and open its system page and guide.</td></tr>
+<tr><td>Dartroom Matrix</td><td>Set up the LED display at the board. Only shown when it is switched on in the settings.</td></tr>
 <tr><td>Manage apps</td><td>Install, update, hide and remove Android and browser apps.</td></tr>
 <tr><td>Guide</td><td>These pages. They work without internet too.</td></tr>
 <tr><td>Settings</td><td>Display, screen, Android, language, system and updates.</td></tr></table>
@@ -46,7 +48,13 @@
 
 <section id="spielen"><h1>Playing</h1>
 <p class="lead">Tap a tile. When Android has to start first, it takes a little longer.</p>
-<figure><img src="bilder/spielen-en.webp" alt="The Play view with tiles"><figcaption>At the bottom you see whether the board is ready.</figcaption></figure>
+<figure><img src="bilder/spielen-en.webp" alt="The Play view with tiles"><figcaption>At the bottom of every page you see whether DartBridge and Autodarts are ready.</figcaption></figure>
+<h2>Status bar</h2>
+<p>It is at the bottom of every page. Green means ready. Tap DartBridge or Autodarts to open its page. On narrow screens, anything that is ready only shows its name.</p>
+<table>
+<tr><td>DartBridge ready</td><td>Android apps can find the virtual board.</td></tr>
+<tr><td>Autodarts ready</td><td>Dart detection is running and all cameras are plugged in.</td></tr>
+<tr><td>Autodarts: camera missing</td><td>Check the USB cable of the cameras.</td></tr></table>
 <h2>Menu during a game</h2>
 <p>Android apps and Autodarts have a small tab on the right edge. Tap it or drag it to the left to bring out the menu. A tap next to it closes it.</p>
 <table>
@@ -90,6 +98,7 @@
 <li>Choose the cameras there next to the camera icon.</li></ol>
 <p>You can still play Autodarts without cameras. You then enter the throws by hand.</p>
 <p>Once the board is set up, the button is called “Board manager”. It opens the same page.</p>
+<p>If “Autodarts” is missing from the sidebar, it is switched off. See <a href="#system">System and updates</a>.</p>
 <h2>Control Autodarts</h2>
 <p>“Autodarts → Controls” shows what the throw detection is doing.</p>
 <ul>
@@ -107,11 +116,24 @@
 <li>Lock the lens and wait for one more measurement. You can tap each camera at the top individually, even if it is already done, or go through all of them in order.</li>
 <li>Then tap “Autodarts → Calibrate”.</li></ol>
 <div class="note">Turn gently and never against resistance, or you may damage the thread.</div>
-<p>The tones come from Fedora’s default sound card. Its name is next to the “Sound” button. If you hear nothing, check whether your Bluetooth speaker is connected.</p>
+<p>The tones come from Fedora’s default sound card. Its name is next to the “Sound” button. If you hear nothing, check whether your Bluetooth speaker is switched on and connected. DartDeck connects the one you used last by itself after every start. If you disconnect it in Fedora, it stays disconnected until the next start.</p>
 <p>The camera looks at the board at an angle. That is why DartDeck measures far, center and near separately and looks for the best balance. The large picture is a magnifier. Tap the small picture to move it.</p>
 <p>With the test sheet you can compare the cameras with each other: “Print test sheet”, print it on A4 at actual size, put it flat on the board and turn on “With test sheet”. DartDeck then shows how wide an edge is in the picture. Smaller is sharper.</p>
 <h2>Browser extensions</h2>
 <p>On the “Autodarts” page you switch on Autodarts Layouts and Tools for Autodarts. They come from other developers and can read what you do on the game page.</p>
+<p>Get more with “Open Chrome Web Store”: find the extension, tap “Add to Chrome” and close the window. With “Load from file …” you use a ZIP or CRX file. Each one gets its own switch and only works in DartDeck’s browser window. Only load what you know: extensions can often read everything you do in the browser.</p>
+<h2>Dartroom Matrix</h2>
+<p>The Dartroom Matrix is an LED display for scores and animations. It has its own program, in German, which DartDeck shows on a page of its own.</p>
+<ol><li>Switch it on under “Settings → Dartroom Matrix”. DartDeck looks for it on the network. If it is not found, enter its address.</li>
+<li>Open Autodarts and play. The matrix shows the score.</li></ol>
+<p>DartDeck installs the matching browser extension by itself and keeps it in step with the matrix. If you switch the matrix off in the settings, the extension disappears too.</p>
+<p>If the matrix changes outside DartDeck, DartDeck reloads its page. If you are in the middle of something there, tap “Reload” at the top when you are done.</p>
+<h2>darts-hub: LEDs, displays and announcements</h2>
+<p>darts-hub is a separate program by another developer. For example, it controls LED strips with WLED to match your throws. You can install it on the “Autodarts” page.</p>
+<ol><li>Tap “Open darts-hub” and set up what you need there. For LEDs that is “darts-wled” with the IP address of your WLED.</li>
+<li>“darts-caller” must always run too, the others get the throws from it. It needs the number of your board (board ID) and a sign-in to Autodarts.</li>
+<li>Once everything works, switch on “Start with DartDeck”. darts-hub then stays in the background.</li></ol>
+<p>To get back to DartDeck, tap next to the window. The cross at the top right closes darts-hub and its programs.</p>
 <div class="note">You will find more about boards, sources, Stick and Dial in the <a href="https://hardy73.github.io/dartbridge-install/guide/">DartBridge guide</a>. It opens in the browser.</div>
 </section>
 
@@ -121,7 +143,8 @@
 <tr><td>Picture format</td><td>“Auto” uses the format the app asks for. If that is wrong, choose “Landscape” or “Portrait”.</td></tr>
 <tr><td>Info</td><td>Shows the version, source and maker. You can also open the website from there.</td></tr>
 <tr><td>Visible</td><td>Use the switch at the top right to hide the app under “Play”. It stays installed.</td></tr>
-<tr><td>GranEye</td><td>Only for GranDarts, below “Visible”: passes the GranEye camera system on to the GranDarts app. When you plug it into the computer, DartDeck asks whether to switch GranEye on. Use the switch to change this later. While GranEye is unplugged, the switch is gray and keeps its position. GranDarts asks the first time whether it may access the USB devices: allow this for all parts. Android does not see any other USB devices.</td></tr>
+<tr><td>Webcam</td><td>Gives the Android app your USB webcam, for example for online games. DartDeck asks once for every new camera whether apps may use it. Use the switch to choose the apps, and the “Webcams” button at the top to share or block single cameras. The app only sees the webcam while it is running. Without a shared webcam the switch is gray and keeps its position. Android never gets the cameras that Autodarts uses.</td></tr>
+<tr><td>GranEye</td><td>Only for GranDarts, below “Visible”: passes the GranEye camera system on to the GranDarts app. When you plug it into the computer, DartDeck asks whether to switch GranEye on. Use the switch to change this later. While GranEye is unplugged, the switch is gray and keeps its position. GranDarts gets permanent access. If Android does ask for it, allow it for all parts. Android does not see any other USB devices.</td></tr>
 <tr><td>To Play Store</td><td>Appears for apps from a file that are also in the Play Store. The app may lose its data.</td></tr>
 <tr><td>Remove</td><td>Deletes the app and all its data. For browser apps, only the tile goes away.</td></tr></table>
 <h2>Update apps</h2>
@@ -147,7 +170,7 @@
 <h2>Design your dartboard</h2>
 <p>Under “Dartboard” you choose a template and change colors, number ring, texts and fonts. Each of the two slots can hold a logo instead of text. “Save as new design” stores it under its own name, up to twelve are possible. “As in DartBridge” uses the design from DartBridge.</p>
 <p>With “Sync with DartBridge”, both programs always have the same design and the same custom designs and logos, no matter where you change or delete something. If you change the same design on both sides, both versions are kept. Anything replaced or deleted during syncing is under “Earlier designs”.</p>
-<p>On the “Autodarts” tab, turn on “Use in Autodarts”. Your design then appears on the drawn board, not on the camera picture. You also choose the status display there: ring, glow, number ring or both together. For other browsers, save everything as a file for the Stylus extension.</p>
+<p>On the “Autodarts” tab, turn on “Use in Autodarts”. Your design then appears on the drawn board, not on the camera picture. You also choose the status display there: ring, glow, number ring or both together.</p>
 <figure><img src="bilder/dartboard-en.webp" alt="Dartboard view with a custom design"><figcaption>Your own design under “Dartboard”</figcaption></figure>
 <h2>Dartboard in the background</h2>
 <p>The board you chose under “Dartboard” hangs in the background. Under “Settings → Display” you set how strongly it shows. “Size in DartDeck” makes the dartboard smaller or larger. If you like, the board also hangs on the Fedora desktop.</p>
@@ -180,6 +203,21 @@
 <tr><td>No password prompts</td><td>DartDeck no longer asks for the password. Other programs still do.</td></tr>
 </table>
 <p>“Open setup” installs whatever is still missing.</p>
+<h2>DartDeck as the desktop</h2>
+<p>Turn on “Show only DartDeck” under “Settings → System → Darts machine”. The computer then starts straight into DartDeck, always in full screen. The top bar, dock and GNOME desktop are hidden. When you switch, all programs are closed and the computer signs in again.</p>
+<table>
+<tr><td>Volume, network, time</td><td>Shown at the bottom right of every page. Tap the speaker to change the volume, the network icon for Wi-Fi or cable, and the clock for date and time.</td></tr>
+<tr><td>Open terminal</td><td>For administration, below the switch. Close the terminal to return to DartDeck.</td></tr>
+<tr><td>Back to the desktop</td><td>Turn “Show only DartDeck” off again.</td></tr></table>
+<p>In pub mode, the switch and the terminal are behind the PIN, and the network icon and clock do nothing. When locking, DartDeck closes an open terminal and the Fedora settings.</p>
+<p>If DartDeck crashes, it restarts by itself. If that fails several times, the normal desktop appears. It also appears if GNOME itself crashes while starting.</p>
+<p>If the computer has a touchscreen, the sign-in screen has an on-screen keyboard too. If it is missing, tap the accessibility icon there and turn it on.</p>
+<h2>Switch off Autodarts</h2>
+<p>If you have no cameras at the board, turn off “Use Autodarts” under “Settings → System → Darts machine”. Autodarts then disappears from the sidebar and from all pages. DartDeck asks first:</p>
+<table>
+<tr><td>Only turn off</td><td>Throw detection no longer runs. Your sign-in, cameras and calibration are kept.</td></tr>
+<tr><td>Delete everything</td><td>Also removes the program, its settings including sign-in and calibration, and turns off Autodarts Layouts and Tools for Autodarts. Extensions you loaded yourself stay.</td></tr></table>
+<p>When you turn it on again, everything is back or gets installed again. After deleting, you have to sign in, choose the cameras and calibrate again. If your throws come from Autodarts, choose another source in DartBridge first.</p>
 <h2>Pub mode</h2>
 <p>So that guests cannot change anything. “Play”, “Unlock” and “Shut down” stay in the sidebar, and DartDeck runs in full screen. The “Arrange” and “Window” buttons disappear.</p>
 <ol>
@@ -190,7 +228,7 @@
 <div class="note">Pub mode only locks DartDeck, not Fedora. Anyone who connects a keyboard or knows their way around Fedora can still get to the desktop.</div>
 <p>Forgot the PIN? Enter <kbd>dartdeck --unlock</kbd> in a terminal, on the computer or over SSH. This turns off pub mode and deletes the PIN.</p>
 <h2>Unused apps</h2>
-<p>Fedora comes with programs that a darts machine does not need, such as LibreOffice, Firefox, Maps and Calendar. You remove them under “Choose apps”. Your files stay. If you choose “Only for darts” during setup, this happens automatically.</p>
+<p>Fedora comes with programs that a darts machine does not need, such as LibreOffice, Firefox, Maps and Calendar. You remove them under “Choose apps”. Your files stay. Setup does this automatically unless you switch it off there.</p>
 <p>“Install again” brings back everything DartDeck has removed.</p>
 <h2>Remote access</h2>
 <table>
@@ -211,7 +249,7 @@
 
 <section id="hilfe"><h1>Troubleshooting</h1>
 <p class="lead">It often helps to quit DartDeck and open it again. You do that under “Settings → Updates and help → Quit DartDeck”.</p>
-<details><summary>The app does not find a board</summary><p>“Board ready” must be shown at the bottom of “Play”. If it says “Bluetooth off”, switch on the virtual board under “Settings → DartBridge”. Then close the app and open it again.</p></details>
+<details><summary>The app does not find a board</summary><p>“DartBridge ready” must be shown at the bottom. If it says “Bluetooth off”, switch on the virtual board under “Settings → DartBridge”. Then close the app and open it again.</p></details>
 <details><summary>The board is connected, but no throws arrive</summary><p>Check in DartBridge that “Source” is set correctly and that “active” is switched on. Tap the drawn board as a test. If that throw arrives, the problem is with the source.</p></details>
 <details><summary>“DartBridge is not running” or “DartBridge is not responding”</summary><p>It takes a moment after switching on. If it stays that way, open “Settings → System → Darts machine → Open setup”.</p></details>
 <details><summary>Android shows no picture or crashes</summary><p>Quit DartDeck and start it again. If that does not help, restart the computer.</p></details>

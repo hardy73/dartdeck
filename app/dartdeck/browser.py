@@ -13,12 +13,16 @@ PROFILE = core.DATA / "autodarts-browser"
 EXTENSION = Path(__file__).with_name("autodarts_fenster")      # Menue: im Vollbild gibt es sonst keine Knoepfe
 EXTENSION_ID = "enndikmfhmcnaldfddghghllodocgjdi"              # folgt aus "key" im manifest.json
 MODE = PROFILE / "vollbild"                                    # schreibt HOST, wenn man im Fenster umschaltet
+LIST = PROFILE / "erweiterungen.json"                         # was im Browser aus dem Store installiert ist, schreibt HOST
+WISH = PROFILE / "erweiterungen-wunsch.json"                  # {Kennung: an}, gilt ab dem naechsten Oeffnen
+MANAGE = PROFILE / "erweiterungen-zeigen"                     # gibt es sie, oeffnet sich die Verwaltung des Browsers
 LOOK = PROFILE / "brett.json"                                 # Dartboard und Statusanzeige, siehe autodarts_brett.py
 HOST = """#!/usr/bin/python3 -I
 # Von DartDeck: Chromium startet das fuer das Menue im Autodarts-Fenster. Es merkt sich Vollbild oder Fenster und
 # steuert die Wurferkennung auf diesem Rechner (Befehle aus Autodarts 2 und 3) und die Lautstaerke des Systems.
 import json, os, re, select, subprocess, sys, urllib.request
 MODE, PORTS, LOOK, INSTALLED, CONFIG, PUB = @MODE@, @PORTS@, @LOOK@, @INSTALLED@, @CONFIG@, @PUB@
+LIST, WISH, MANAGE = @LIST@, @WISH@, @MANAGE@
 DO = {"reset": ("POST", "reset"), "calibrate": ("POST", "config/calibration/auto"), "start": ("PUT", "start")}
 direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -82,6 +86,27 @@ def pairing():             # Kopplungscode fuer dartcade, den DartBridge gerade 
         return ""
 
 
+def extensions(have, done):    # Liste merken; Antwort: was DartDeck umgeschaltet haben will
+    have = [{"id": str(x["id"]), "name": str(x["name"])[:80], "on": x["on"] is True} for x in have][:200]
+    with open(LIST + ".neu", "w") as f:
+        json.dump(have, f)
+    os.replace(LIST + ".neu", LIST)
+    if done:
+        try:
+            os.unlink(WISH)
+        except OSError:
+            pass
+    try:
+        wish = json.load(open(WISH))
+    except (OSError, ValueError):
+        wish = {}
+    try:
+        os.unlink(MANAGE)
+        return {"wish": wish, "manage": True}
+    except OSError:
+        return {"wish": wish, "manage": False}
+
+
 def send(answer):
     answer = json.dumps(answer).encode()
     sys.stdout.buffer.write(len(answer).to_bytes(4, sys.byteorder) + answer)
@@ -111,7 +136,7 @@ def watch():               # bis die Seite zugeht: neues Dartboard und Zustand d
 
 
 size = int.from_bytes(sys.stdin.buffer.read(4), sys.byteorder)
-message = json.loads(sys.stdin.buffer.read(min(size, 1000)))
+message = json.loads(sys.stdin.buffer.read(min(size, 1 << 20)))
 if "full" in message:
     open(MODE, "w").write("1" if message["full"] is True else "0")
 if "watch" in message:
@@ -120,7 +145,8 @@ if "watch" in message:
     except BrokenPipeError:
         os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
     sys.exit()
-send(board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
+send(extensions(message["extensions"], message.get("done")) if "extensions" in message
+     else board(message["board"]) if "board" in message else volume(message["volume"]) if "volume" in message
      else {"solid": solid(), "pub": PUB} if "menu" in message else {"code": pairing()} if "pairing" in message else {"ok": True})
 """
 BROWSERS = ("chromium-browser", "chromium", "google-chrome", "brave-browser")
@@ -145,13 +171,22 @@ def drop_stale_lock(profile):
         f.unlink(missing_ok=True)
 
 
+OWN = core.DATA / "erweiterungen"          # aus Dateien geladene Erweiterungen, siehe erweiterungen.py
+
+
+def own_folders():
+    """Ordner der eingeschalteten Erweiterungen aus Dateien. Neben ausgeschalteten liegt „Name.aus“."""
+    return sorted(m.parent for m in OWN.glob("*/manifest.json") if not Path(f"{m.parent}.aus").exists())
+
+
 def listen(pub):
     """Chromium sagen, welches Programm die Erweiterung fuer Wurferkennung und Vollbild fragt."""
     MODE.unlink(missing_ok=True)
     host = PROFILE / "melder"
     host.write_text(HOST.replace("@MODE@", repr(str(MODE))).replace("@PORTS@", repr(autodarts.ports()))
                     .replace("@LOOK@", repr(str(LOOK))).replace("@INSTALLED@", repr(bool(autodarts.installed())))
-                    .replace("@CONFIG@", repr(str(core.DATA / "config.json"))).replace("@PUB@", repr(bool(pub))))
+                    .replace("@CONFIG@", repr(str(core.DATA / "config.json"))).replace("@PUB@", repr(bool(pub)))
+                    .replace("@LIST@", repr(str(LIST))).replace("@WISH@", repr(str(WISH))).replace("@MANAGE@", repr(str(MANAGE))))
     host.chmod(0o700)
     folder = PROFILE / "NativeMessagingHosts"
     folder.mkdir(exist_ok=True)
@@ -171,7 +206,7 @@ def chosen():
 def flags(url, full, plain=False):
     """plain = gewoehnliches Browserfenster mit Leiste, um Erweiterungen einzustellen."""
     # --password-store=basic: mit automatischer Anmeldung am Rechner ist der Schluesselbund zu und fragt sonst jedes Mal
-    out = [f"--user-data-dir={PROFILE}", f"--load-extension={EXTENSION}", "--password-store=basic", "--no-first-run",
+    out = [f"--user-data-dir={PROFILE}", "--load-extension=" + ",".join(map(str, [EXTENSION, *own_folders()])), "--password-store=basic", "--no-first-run",
            "--no-default-browser-check", "--disable-session-crashed-bubble", "--noerrdialogs",
            "--check-for-update-interval=31536000"]
     if os.environ.get("WAYLAND_DISPLAY"):

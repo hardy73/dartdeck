@@ -18,7 +18,7 @@ class Step:
     title: str
     done: Callable                             # () -> bool, darf etwas dauern
     run: Callable                              # (Helper, say)
-    kind: str = "wahl"                         # pflicht | empfohlen | wahl
+    kind: str = "wahl"                         # pflicht | wahl
     text: str = ""                             # Erklaerung bei der Auswahl
 
 
@@ -46,26 +46,28 @@ STEPS = (
          _language, "pflicht"),
     Step("android", tr("Android mit Play Store einrichten"), android_ready, _root("android"), "pflicht"),
     Step("dartbridge", tr("DartBridge einrichten"), bridge.ready, bridge.install, "pflicht"),
-    Step("performance", tr("Volle Leistung"), system.performance, _root("performance", True), "empfohlen",
+    Step("performance", tr("Volle Leistung"), system.performance, _root("performance", True), "wahl",
          tr("Der Rechner spart keinen Strom, dafür laufen Apps und Wurferkennung flüssiger.")),
-    Step("screen", tr("Bildschirm bleibt an"), system.screen, lambda helper, say: system.set_screen(True), "empfohlen",
+    Step("screen", tr("Bildschirm bleibt an"), system.screen, lambda helper, say: system.set_screen(True), "wahl",
          tr("Kein Abdunkeln, keine Sperre und kein Standby, während du spielst.")),
     Step("keyboard", tr("Bildschirmtastatur"), system.keyboard, lambda helper, say: system.set_keyboard(True), "wahl",
          tr("Tippst du mit dem Finger auf ein Textfeld, öffnet sich eine Tastatur. Nur sinnvoll mit einem Touchscreen.")),
     Step("touch", tr("Größer für den Finger"), touch.is_finger, lambda helper, say: touch.finger(), "wahl",
          tr("Schrift, obere Leiste und Fensterknöpfe von Fedora werden größer. Nur sinnvoll mit einem Touchscreen.")),
-    Step("desktop", tr("Direkt zum Schreibtisch"), system.desktop, lambda helper, say: system.set_desktop(True), "empfohlen",
+    Step("desktop", tr("Direkt zum Schreibtisch"), system.desktop, lambda helper, say: system.set_desktop(True), "wahl",
          tr("Nach der Anmeldung zeigt Fedora gleich den Schreibtisch statt der Aktivitätenübersicht.")),
-    Step("pinned", tr("DartDeck im Dock"), system.pinned, lambda helper, say: system.set_pinned(True), "empfohlen",
+    Step("pinned", tr("DartDeck im Dock"), system.pinned, lambda helper, say: system.set_pinned(True), "wahl",
          tr("DartDeck steht im Dock an erster Stelle.")),
-    Step("dock", tr("Dock immer sichtbar"), system.dock, lambda helper, say: system.set_dock(True, helper, say), "empfohlen",
+    Step("dock", tr("Dock immer sichtbar"), system.dock, lambda helper, say: system.set_dock(True, helper, say), "wahl",
          tr("Das Dock steht unten auf dem Schreibtisch, nicht nur in der Aktivitätenübersicht. Im Vollbild ist es weg.")),
-    Step("network", tr("Schneller starten"), system.network, _root("network", True), "empfohlen",
+    Step("network", tr("Schneller starten"), system.network, _root("network", True), "wahl",
          tr("Beim Einschalten wartet der Rechner nicht auf das Netzwerk.")),
-    Step("video", tr("Videotreiber"), system.video, _root("video"), "empfohlen",
+    Step("video", tr("Videotreiber"), system.video, _root("video"), "wahl",
          tr("Der Grafikchip spielt Videos ab, nicht der Prozessor. Kommt aus der Paketquelle RPM Fusion.")),
-    Step("autodarts", "Autodarts", autodarts.installed, lambda helper, say: autodarts.install(say), "wahl",
-         tr("Automatische Wurferkennung mit Kameras. Nur sinnvoll, wenn du Kameras am Board hast.")),
+    Step("autodarts", "Autodarts", lambda: autodarts.installed() and autodarts.enabled(),
+         lambda helper, say: autodarts.switch_on(say), "wahl",
+         tr("Automatische Wurferkennung mit Kameras. Ohne Kameras am Board schaltest du es hier "
+         "aus, das geht auch später in den Einstellungen.")),
     Step("extensions", tr("Browser-Erweiterungen für Autodarts"), erweiterungen.all_active,
          _root("extensions", dict.fromkeys(erweiterungen.EXTENSIONS, True)), "wahl",
          tr("Autodarts Layouts und Tools for Autodarts, aus dem Chrome Web Store. Sie kommen von anderen Entwicklern "
@@ -79,10 +81,9 @@ STEPS = (
 BY_KEY = {s.key: s for s in STEPS}
 
 
-def preset(only_darts):
-    """Vorauswahl nach der Art des Rechners."""
-    return {s.key for s in STEPS if s.kind == "empfohlen"} | ({"passwordless", "autologin", "unused"} if only_darts else set()) \
-        | ({"keyboard", "touch"} if system.touchscreens() else set())
+def preset():
+    """Vorauswahl: alles; was nur mit einem Touchscreen hilft, nur wenn einer da ist."""
+    return {s.key for s in STEPS if s.kind == "wahl"} - (set() if system.touchscreens() else {"keyboard", "touch"})
 
 
 def ready():
@@ -91,17 +92,16 @@ def ready():
 
 
 def load():
-    """{"phase": "auswahl" | "sprache" | "laeuft" | "play" | "fertig", "choice": [...], "only_darts": bool}"""
+    """{"phase": "auswahl" | "sprache" | "laeuft" | "play" | "fertig", "choice": [...]}"""
     try:
         data = json.loads(FILE.read_text())
-        return {"phase": str(data["phase"]), "only_darts": bool(data["only_darts"]),
-                "choice": [k for k in data["choice"] if k in BY_KEY]}
+        return {"phase": str(data["phase"]), "choice": [k for k in data["choice"] if k in BY_KEY]}
     except (OSError, ValueError, KeyError, TypeError):
-        return {"phase": "", "only_darts": True, "choice": sorted(preset(True))}
+        return {"phase": "", "choice": sorted(preset())}
 
 
-def save(phase, choice, only_darts):
+def save(phase, choice):
     core.DATA.mkdir(parents=True, exist_ok=True)
     tmp = FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"phase": phase, "choice": sorted(choice), "only_darts": only_darts}))
+    tmp.write_text(json.dumps({"phase": phase, "choice": sorted(choice), "only_darts": True}))
     tmp.replace(FILE)

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QAbstractButton, QBoxLayout, QButtonGroup, QCombo
                                QListView, QPushButton, QScrollArea, QScroller, QSizePolicy, QSlider, QToolButton,
                                QVBoxLayout, QWidget)
 
-from . import core, waydroid
+from . import autodarts, core, waydroid, webcam
 from .sprache import tr
 
 TOUCH = 64                                 # Mindesthoehe von allem, was man antippt
@@ -38,6 +38,7 @@ QComboBox QAbstractItemView { background: #1a2029; color: #e8edf3; selection-bac
 QComboBox QAbstractItemView::item { min-height: 46px; padding: 0 12px; }
 QPushButton { background: #263140; color: #e8edf3; border: 2px solid transparent; border-radius: 12px;
   padding: 0 22px; min-height: 60px; }
+QPushButton[head="true"] { min-height: 44px; padding: 0 18px; }
 QPushButton:hover { background: #2d3a4b; }
 QPushButton:pressed { background: #3a4a5f; }
 QPushButton:focus { border: 2px solid #4cc38a; }
@@ -58,6 +59,9 @@ QToolButton#nav:focus { border: 2px solid #364252; }
 QToolButton#nav:checked { background: #1d4634; color: #e8edf3; font-weight: 600; }
 QToolButton#nav[small="true"] { font-size: 13px; padding: 4px 0; border-radius: 12px; }
 QPushButton#panel { background: rgba(26, 32, 41, 236); border-radius: 16px; }
+QPushButton#tray { background: transparent; border-radius: 12px; padding: 0 6px; min-height: 44px; }
+QPushButton#tray[clock="true"] { font-size: 20px; font-weight: 600; }
+QPushButton#tray:pressed { background: #263140; }
 QPushButton#panel:pressed { background: #263140; }
 QPushButton#panel:focus { border: 2px solid #364252; }
 QToolButton#preview { background: transparent; color: #c3ccd6; border: 2px solid transparent; border-radius: 14px;
@@ -85,19 +89,27 @@ def stylesheet():
 # ---------------------------------------------------------------- Zustand
 @dataclass
 class State:
-    """Was die Ansichten anzeigen. board: ok | off | old | bad | missing."""
+    """Was die Ansichten anzeigen. board: ok | off | old | bad | missing. autodarts: "" = gibt es hier nicht, sonst ok |
+    setup | camera | none oder der Anfang von autodarts.state()."""
     problem: str = ""                      # Waydroid fehlt oder ist kaputt
     android: bool = False                  # Android laeuft
     board: str = "missing"
+    autodarts: str = ""
     busy: bool = False                     # eine App laeuft oder startet: nichts anderes anbieten
     ending: bool = False
 
-    BOARD = {"ok": tr("Board bereit"), "off": tr("Bluetooth aus"), "old": tr("DartBridge braucht ein Update"),
+    BOARD = {"ok": tr("DartBridge bereit"), "off": tr("DartBridge: Bluetooth aus"), "old": tr("DartBridge braucht ein Update"),
              "bad": tr("DartBridge nicht bereit"), "missing": tr("DartBridge läuft nicht")}
+    AUTODARTS = {"ok": (tr("Autodarts bereit"), GREEN), "setup": (tr("Autodarts nicht eingerichtet"), AMBER),
+                 "camera": (tr("Autodarts: Kamera fehlt"), RED), "none": (tr("Autodarts läuft nicht"), RED),
+                 "start": (tr("Autodarts startet …"), AMBER), "stopping": (tr("Autodarts hält an …"), AMBER),
+                 "stop": (tr("Autodarts angehalten"), AMBER), "calib": (tr("Autodarts kalibriert …"), AMBER),
+                 "takeout": (tr("Autodarts: Pfeile ziehen"), AMBER), "error": (tr("Autodarts meldet einen Fehler"), RED),
+                 "offline": (tr("Keine Verbindung zu Autodarts"), RED)}
 
     @classmethod
-    def read(cls, cfg, android):
-        """Laeuft im Hintergrund."""
+    def read(cls, cfg, android, known=None):
+        """Laeuft im Hintergrund. known: Zustand von Autodarts, falls er nicht neu gefragt werden soll."""
         if cfg.bt_mode == "off":
             board = "off"
         elif (db := core.dartbridge(cfg)) is None:
@@ -106,7 +118,23 @@ class State:
             board = "old"
         else:
             board = "ok" if db["ok"] else "bad"
-        return cls(waydroid.problem() or "", android.running(), board)
+        return cls(waydroid.problem() or "", android.running(), board, cls.read_autodarts(cfg) if known is None else known)
+
+    @classmethod
+    def read_autodarts(cls, cfg):
+        if cfg.autodarts_off or not autodarts.installed():
+            return ""
+        now, s = autodarts.state(), autodarts.status(cfg)
+        if not now:
+            return "none"
+        if not (s.account and s.cams):
+            return "setup"
+        return "camera" if webcam.missing() else next((k for k in cls.AUTODARTS if now.startswith(k)), "ok")
+
+    @property
+    def autodarts_look(self):
+        text, color = self.AUTODARTS[self.autodarts]
+        return text, "Autodarts", color
 
     @property
     def board_text(self):
@@ -497,7 +525,8 @@ def logo(size):
 
 
 def symbol(name, size=40):
-    """Gezeichnetes Symbol fuer die Leiste: play | target | board | bridge | apps | book | gear | lock | open | power."""
+    """Gezeichnetes Symbol fuer die Leiste: play | target | board | bridge | matrix | apps | book | gear | lock | open | power |
+    sound0-2 | wifi1-3 | wired | offline."""
     icon = QIcon()
     for color, state in ((MUTED, QIcon.Off), (GREEN, QIcon.On)):
         pix = QPixmap(size * 2, size * 2)
@@ -512,6 +541,13 @@ def symbol(name, size=40):
             p.drawPolygon([QPointF(16, 13), QPointF(27, 20), QPointF(16, 27)])
         elif name == "bridge":             # Logo von DartBridge
             draw_logo(p, QRectF(1.6, 1, 38, 38), color, 1)      # Zeichnung von 8 bis 54: so sitzt sie mittig
+        elif name == "matrix":             # Anzeige aus Leuchtpunkten
+            p.drawRoundedRect(QRectF(4, 9, 32, 22), 4, 4)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(color))
+            for x in (11, 17, 23, 29):
+                for y in (15, 20, 25):
+                    p.drawEllipse(QPointF(x, y), 1.7, 1.7)
         elif name == "target":             # Dartscheibe
             for r in (16, 9):
                 p.drawEllipse(QPointF(20, 20), r, r)
@@ -557,6 +593,31 @@ def symbol(name, size=40):
             for _ in range(8):
                 p.drawLine(0, -13, 0, -17)
                 p.rotate(45)
+        elif name.startswith("sound"):     # Lautsprecher mit 0 bis 2 Wellen, 0 = stumm
+            p.drawPolygon([QPointF(5, 15), QPointF(11, 15), QPointF(19, 8), QPointF(19, 32), QPointF(11, 25), QPointF(5, 25)])
+            if name == "sound0":
+                p.drawLine(26, 16, 34, 24)
+                p.drawLine(34, 16, 26, 24)
+            for i in range(int(name[-1])):
+                r = 7 + 7 * i
+                p.drawArc(QRectF(20 - r, 20 - r, 2 * r, 2 * r).translated(3, 0), -50 * 16, 100 * 16)
+        elif name.startswith("wifi"):      # Punkt mit 1 bis 3 Boegen; die fehlenden bleiben blass
+            p.save()
+            p.setBrush(QColor(color))
+            p.drawEllipse(QPointF(20, 31), 1.5, 1.5)
+            p.restore()
+            for i in range(3):
+                p.setOpacity(1 if i < int(name[-1]) else .25)
+                r = 8 + 7 * i
+                p.drawArc(QRectF(20 - r, 31 - r, 2 * r, 2 * r), 45 * 16, 90 * 16)
+        elif name in ("wired", "offline"):     # Netzwerk mit Kabel; durchgestrichen = keines
+            for x, y in ((14, 5), (4, 25), (24, 25)):
+                p.drawRoundedRect(QRectF(x, y, 12, 10), 2, 2)
+            for a, b, c, d in ((20, 15, 20, 20), (10, 20, 30, 20), (10, 20, 10, 25), (30, 20, 30, 25)):
+                p.drawLine(a, b, c, d)
+            if name == "offline":
+                p.setPen(QPen(QColor(RED), 4, Qt.SolidLine, Qt.RoundCap))
+                p.drawLine(5, 35, 35, 5)
         p.end()
         icon.addPixmap(pix, QIcon.Normal, state)
     return icon
@@ -598,7 +659,30 @@ def room(dialog):
     return max(440, size.width() - 24), max(340, size.height() - 90)
 
 
-class Message(QDialog):
+class Dialog(QDialog):
+    """Fenster, das GNOME mittig setzt. Dafuer muss die Groesse schon beim Oeffnen feststehen, sonst sitzt nur die Oberkante in
+    der Mitte und unten ragt das Fenster aus dem Bild. Danach gelten wieder die eigenen Grenzen."""
+
+    limits = None
+
+    def setVisible(self, on):
+        if on and not self.isVisible() and not self.windowState():
+            self.limits = self.limits or (self.minimumSize(), self.maximumSize())      # vor adjustSize: ohne die des Inhalts
+            if not self.testAttribute(Qt.WA_Resized):
+                self.adjustSize()
+            self.setFixedSize(self.size())
+            QTimer.singleShot(400, self, self.release)
+        super().setVisible(on)
+
+    def release(self):
+        self.setMinimumSize(self.limits[0])
+        self.setMaximumSize(self.limits[1])
+        if self.layout():                  # waechst der Inhalt, waechst das Fenster wieder mit
+            self.layout().invalidate()
+            self.layout().activate()
+
+
+class Message(Dialog):
     def __init__(self, parent, title, text, info, buttons):
         """buttons [(Text, Ergebnis, Name)]; der erste ist vorgewaehlt."""
         super().__init__(parent)
@@ -641,30 +725,45 @@ def tell(parent, title, text, warning=False):
 
 
 # ---------------------------------------------------------------- Ansichten
+HEAD = 48                                  # Hoehe der Kopfleiste, so hoch wie ein Knopf
+
+
 class View(QWidget):
     """Eine Seite des Hauptfensters. win = Hauptfenster (siehe „Aktionen“ in main.py)."""
     title, icon = "", ""                   # Text und Symbol in der Leiste
+    short = ""                             # kuerzerer Text fuer die Leiste
+    above = 16                             # Rand ueber der Kopfleiste, siehe fit_nav in main.py
     dim = .35                              # Kraft des Hintergrunds, 1 = wie unter „Spielen“
 
     def __init__(self, win, heading):
         super().__init__()
         self.win, self.cfg = win, win.cfg
         self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(28, 24, 28, 20)
-        self.box.setSpacing(18)
-        self.top = QHBoxLayout()           # Ueberschrift links, rechts Platz fuer Knoepfe
+        self.box.setContentsMargins(28, self.above, 28, 2)         # darunter liegt die Statusleiste
+        self.box.setSpacing(14)
+        self.top = QHBoxLayout()           # Kopfleiste: Ueberschrift links, rechts Knoepfe
         self.top.setSpacing(12)
+        self.top.addStrut(HEAD)            # auch ohne Knoepfe gleich hoch, so beginnt jede Seite an derselben Stelle
         self.top.addWidget(label(heading, "title"))
         self.top.addStretch()
         self.box.addLayout(self.top)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        tight = "QPushButton { padding: 0 8px; }" if self.width() < TIGHT else ""
+        tight = "QPushButton { padding: 0 8px; } QLabel#title { font-size: 24px; }" if self.width() < TIGHT else ""
         if tight != self.styleSheet():
             self.setStyleSheet(tight)
-            side = 16 if tight else 28
-            self.box.setContentsMargins(side, 24, side, 20)
+            self.lift(self.above)
+
+    def lift(self, above):
+        self.above, side = above, 16 if self.styleSheet() else 28
+        self.box.setContentsMargins(side, above, side, 2)
+
+    def add_top(self, *buttons):
+        """Knoepfe rechts in die Kopfleiste."""
+        for b in buttons:
+            b.setProperty("head", True)
+            self.top.addWidget(b)
 
     def refresh(self):
         """Apps oder Einstellungen haben sich geaendert."""

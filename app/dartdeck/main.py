@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, autodarts, autodarts_brett, core, extras, finder, kamera, kneipe, scheibe, schritte, sprache, system, touch, updates, waydroid, webapps
+from . import __version__, autodarts, autodarts_brett, core, darts_hub, extras, finder, kamera, kneipe, scheibe, schritte, sitzung, sprache, system, touch, updates, waydroid, webapps
 from .core import AppError
 from .sprache import tr
 
@@ -23,12 +23,16 @@ def build_window(cfg):
     from .autodarts_seite import Autodarts
     from .browser import Browser, chosen, find
     from .dartbridge_seite import DartBridge, Guide
+    from .lautsprecher import Lautsprecher
+    from .matrix_pflege import Pflege
+    from .matrix_seite import Matrix
     from .dartboard_seite import Dartboard
     from .einrichtung import Einrichtung
     from .einstellungen import Einstellungen
     from .player import DISPLAY, Player, display_size
     from .session import Session
     from .spielen import Spielen
+    from .statusleiste import Leiste
     from .verwalten import Verwalten
     from .wechsel import Wechsel
 
@@ -70,7 +74,7 @@ def build_window(cfg):
             self.opening = False           # eine Browser-App wird vorbereitet
             self.error = ""
             self.quit_after = False
-            self.after = ""                # nach dem Beenden: poweroff | reboot | restart | update | back
+            self.after = ""                # nach dem Beenden: poweroff | reboot | desktop | restart | update | back
             self.offer = None              # updates.Offer
             self.asked_update = False      # der Benutzer hat das Update selbst gestartet
             self.seeking = False
@@ -98,13 +102,13 @@ def build_window(cfg):
             self.painting, self.wall, self.paint_problem = threading.Lock(), None, ""
             self.panels = None             # Hoehe von oberer Leiste und Dock, None = neu nachsehen
             for key, view in (("spielen", Spielen(self)), ("autodarts", Autodarts(self)), ("dartboard", Dartboard(self)),
-                              ("dartbridge", DartBridge(self)), ("verwalten", Verwalten(self)),
+                              ("dartbridge", DartBridge(self)), ("matrix", Matrix(self)), ("verwalten", Verwalten(self)),
                               ("anleitung", Guide(self)),
                               ("einstellungen", Einstellungen(self))):
                 if key == "anleitung":
                     nav.addStretch()
                 self.views[key], page = view, self.pages.addWidget(view)
-                b = ui.nav_button(view.title, view.icon)
+                b = ui.nav_button(view.short or view.title, view.icon)
                 b.clicked.connect(lambda _=False, k=key: self.go(k))
                 self.group.addButton(b, page)
                 nav.addWidget(b)
@@ -117,14 +121,24 @@ def build_window(cfg):
             self.b_power.clicked.connect(self.ask_power)
             nav.addWidget(self.b_power)
             box.addWidget(side)
-            box.addWidget(self.pages, 1)
-            QShortcut(QKeySequence("F11"), self).activated.connect(lambda: self.guarded or self.set_window_full(not cfg.window_full))
+            self.main = QWidget()
+            main = QBoxLayout(QBoxLayout.TopToBottom, self.main)
+            main.setContentsMargins(0, 0, 0, 0)
+            main.setSpacing(0)
+            self.bar = Leiste(self)
+            main.addWidget(self.pages, 1)
+            main.addWidget(self.bar)
+            box.addWidget(self.main, 1)
+            QShortcut(QKeySequence("F11"), self).activated.connect(lambda: self.guarded or sitzung.ACTIVE or self.set_window_full(not cfg.window_full))
             p = self.player
             p.close_requested.connect(self.on_close)
             p.diagnose.connect(self.on_diagnose)
             p.mode_changed.connect(self.on_mode)
             self.android_stopped.connect(self.on_android_stopped)
             self.synced.connect(self.sync)
+            self.pflege, self.speaker = Pflege(self, cfg), Lautsprecher(self, cfg)
+            self.pflege.changed.connect(self.views["einstellungen"].matrix.refresh)
+            self.pflege.changed.connect(self.views["matrix"].show_extension)
             self.offered.connect(self.on_offered)
             self.checked.connect(self.on_checked)
             self.painted.connect(self.on_painted)
@@ -164,11 +178,14 @@ def build_window(cfg):
             tall = self.height() > self.width()
             self.frame.setDirection(QBoxLayout.BottomToTop if tall else QBoxLayout.LeftToRight)
             self.nav.setDirection(QBoxLayout.LeftToRight if tall else QBoxLayout.TopToBottom)
-            small = self.width() < 860 if tall else self.height() < (940 if cfg.pub and not self.guarded else 840)
+            count = sum(not b.isHidden() for b in [*self.group.buttons(), self.b_lock, self.b_power])
+            small = self.width() < 860 if tall else self.height() < 40 + 100 * max(8, count)
             self.brand.setHidden(tall or self.height() < 640)
             self.logo.setHidden(tall or self.height() < 740)
             self.nav.setSpacing(4 if small else 10)
             self.nav.setContentsMargins(*((6, 6, 6, 6) if small else (12, 16, 12, 16)))
+            for view in self.views.values():   # so sitzen Ueberschrift und Knoepfe mittig zum Logo
+                view.lift(6 if small and not tall else 16)
             for b in [*self.group.buttons(), self.b_lock, self.b_power]:
                 ui.shrink_nav(b, small)
                 b.setMinimumWidth(52 if tall and self.width() < 600 else 68)
@@ -180,8 +197,8 @@ def build_window(cfg):
             force = {"strong": .8, "normal": .5}.get(cfg.background, 0) * self.pages.currentWidget().dim
             if not force:
                 return
-            area = self.pages.geometry()
-            below = self.views["spielen"].status.sizeHint().height() + 20      # auf jeder Seite, sonst springt das Board
+            area = self.main.geometry()
+            below = self.bar.sizeHint().height()
             free = area.adjusted(0, 0, 0, -below)
             side = round(min(free.width(), free.height()) * scheibe.FIT * max(50, min(150, cfg.background_size)) / 100)
             ratio = self.devicePixelRatioF()
@@ -199,7 +216,7 @@ def build_window(cfg):
 
         # ------------------------------------------------------- Aktionen
         def go(self, key):
-            """Ansicht wechseln: spielen | autodarts | dartbridge | verwalten | anleitung | einstellungen."""
+            """Ansicht wechseln: spielen | autodarts | dartbridge | matrix | verwalten | anleitung | einstellungen."""
             if self.guarded:
                 key = "spielen"
             view = self.views[key]
@@ -209,21 +226,46 @@ def build_window(cfg):
             view.shown()
             self.update()                  # der Hintergrund ist je Ansicht verschieden stark
 
+        def show_bar(self):
+            """Beim Anordnen auf kleinen Bildschirmen weicht die Statusleiste den Kacheln."""
+            if hasattr(self, "bar"):           # die Ansichten entstehen vorher
+                self.bar.setHidden(self.views["spielen"].editing and self.height() < 700)
+
         def busy(self):
             return self.session is not None or self.browser.running() or self.opening
 
         # ------------------------------------------------------- Kneipenmodus
         def full(self):
-            return cfg.window_full or self.guarded
+            return cfg.window_full or self.guarded or sitzung.ACTIVE
 
         def show_lock(self):
-            for page, b in ((self.group.id(b), b) for b in self.group.buttons()):
-                b.setVisible(not self.guarded or page == self.pages.indexOf(self.views["spielen"]))
+            hidden = {"autodarts": cfg.autodarts_off, "matrix": not cfg.matrix_on}
+            for key, view in self.views.items():
+                self.group.button(self.pages.indexOf(view)).setVisible(key == "spielen" if self.guarded else not hidden.get(key))
             self.b_lock.setVisible(cfg.pub)
             self.b_lock.setText(tr("Freischalten") if self.guarded else tr("Sperren"))
             self.b_lock.setIcon(ui.symbol("lock" if self.guarded else "open"))
-            self.player.set_pub(self.guarded)
+            self.player.set_pub(self.guarded or sitzung.ACTIVE)
             self.fit_nav()
+
+        def set_autodarts(self, on):
+            """Autodarts ueberall zeigen oder verstecken; den Dienst schaltet autodarts_karte.py."""
+            cfg.autodarts_off = not on
+            cfg.save()
+            self.show_lock()
+            self.rebuild()
+            self.look_autodarts()
+            self.bar.set_state(self.state)
+            self.refresh_state()
+
+        def set_matrix(self, on, host=""):
+            """Seite „Dartroom Matrix“ zeigen oder verstecken, host = neue Adresse."""
+            cfg.matrix_on, cfg.matrix = on, host or cfg.matrix
+            cfg.save()
+            if host or not on:
+                self.views["matrix"].moved()
+            self.pflege.look() if on else self.pflege.drop()
+            self.show_lock()
 
         def set_pub(self, on):
             """Kneipenmodus ein- oder ausschalten; eingeschaltet ist gleich gesperrt."""
@@ -239,6 +281,8 @@ def build_window(cfg):
             self.views["spielen"].show_buttons()
             if on:
                 self.go("spielen")
+                if sitzung.ACTIVE:
+                    threading.Thread(target=sitzung.close_tools, daemon=True).start()
             if was != self.full() and not self.busy():
                 self.appear()
 
@@ -255,7 +299,7 @@ def build_window(cfg):
         def lock_tick(self):
             """Vergisst jemand das Sperren, sperrt DartDeck nach fuenf Minuten ohne Eingabe selbst."""
             if cfg.pub and not self.guarded and not (QApplication.activeModalWidget() or self.working()) \
-                    and system.idle() >= kneipe.AGAIN:
+                    and system.idle() >= kneipe.AGAIN and not (sitzung.ACTIVE and sitzung.terminal_busy()):
                 self.guard(True)
 
         def look_reset(self):
@@ -422,8 +466,10 @@ def build_window(cfg):
                 return
             self.checking = True
 
+            known = self.state.autodarts if self.busy() else None      # im Spiel sieht niemand die Leiste
+
             def ask():
-                state = ui.State.read(cfg, self.android)
+                state = ui.State.read(cfg, self.android, known)
                 try:
                     self.checked.emit(state)
                 except RuntimeError:       # Fenster inzwischen geschlossen
@@ -441,6 +487,7 @@ def build_window(cfg):
             self.state.ending = bool(self.session and self.session.stop_event.is_set())
             for view in self.views.values():
                 view.set_state(self.state)
+            self.bar.set_state(self.state)
 
         def look_autodarts(self):
             """Symbol der Kachel holen, falls es noch fehlt."""
@@ -461,8 +508,13 @@ def build_window(cfg):
                 self.show_state()              # die Kachel wieder freigeben
                 return ui.tell(self, tr("Browser"), tr("Dafür fehlt der Browser Chromium.\n\nDartDeck installiert ihn unter "
                                "„Einstellungen → System → Einrichtung öffnen“."), True)
-            self.browser.open(url, cfg.fullscreen or self.guarded, plain, self.guarded)
-            self.show_state()
+            def go():
+                self.opening = False
+                only = self.guarded or sitzung.ACTIVE
+                self.browser.open(url, cfg.fullscreen or only, plain, only)
+                self.show_state()
+            self.opening = self.pflege.before(go)
+            self.show_state() if self.opening else go()
 
         def on_browser(self, problem):
             if (full := chosen()) not in (None, cfg.fullscreen):
@@ -472,6 +524,8 @@ def build_window(cfg):
             self.appear()
             self.activateWindow()
             self.show_state()
+            self.views["autodarts"].show_extensions()      # vielleicht kam im Browser eine dazu
+            self.pflege.look()
             if problem:
                 ui.tell(self, tr("Browser"), problem, True)
 
@@ -510,6 +564,16 @@ def build_window(cfg):
             self.rebuild()
 
 
+        def start_hub(self):
+            """darts-hub im Hintergrund; nach einem Neustart von DartDeck laeuft es meist noch."""
+            def run():
+                try:
+                    if darts_hub.installed() and not darts_hub.running():
+                        darts_hub.start(quiet=True)
+                except AppError as e:
+                    print(e, file=sys.stderr)
+            threading.Thread(target=run, daemon=True).start()
+
         def first_start(self):
             """Beim Programmstart: Autostart einmal einschalten, Einrichtung anbieten oder fortsetzen."""
             if not cfg.autostart_set and core.INSTALLED:
@@ -519,14 +583,17 @@ def build_window(cfg):
                     cfg.save()
                 except OSError:
                     pass                       # beim naechsten Start noch einmal
+            if cfg.darts_hub and not cfg.autodarts_off:
+                QTimer.singleShot(8000, self, self.start_hub)      # nach Autodarts
+            QTimer.singleShot(5000, self, self.pflege.look)
             if self.guarded:
                 return
             saved = schritte.load()
             if saved["phase"] == "sprache":        # im Assistenten wurde die Sprache gewechselt: dort weitermachen
-                schritte.save("fertig" if schritte.ready() else "", saved["choice"], saved["only_darts"])
+                schritte.save("fertig" if schritte.ready() else "", saved["choice"])
                 self.setup()
             elif saved["phase"] == "play":
-                schritte.save("fertig", saved["choice"], saved["only_darts"])
+                schritte.save("fertig", saved["choice"])
                 # nach einer erneuten Einrichtung ist bei Google schon alles fertig
                 if not cfg.play_ready() and ui.ask(
                           self, tr("Einrichtung"), tr("Der Rechner ist eingerichtet. Jetzt das Google-Konto anmelden und "
@@ -548,7 +615,7 @@ def build_window(cfg):
             d.open()
 
         def on_setup(self, d):
-            if d.changed and d.only_darts and not cfg.window_full:
+            if d.changed and d.first and not cfg.window_full:
                 self.set_window_full(True)
                 self.set_wallpaper(True)
             self.refresh_state()
@@ -571,8 +638,9 @@ def build_window(cfg):
         def working(self):
             """Der Benutzer oder DartDeck ist mitten in etwas, das man nicht unterbrechen darf."""
             return (self.views["einstellungen"].setting or self.views["einstellungen"].remote.busy
+                    or self.views["einstellungen"].autodarts.busy
                     or self.views["autodarts"].setting or self.views["autodarts"].working or self.views["spielen"].editing
-                    or self.views["verwalten"].eye_busy)
+                    or self.views["verwalten"].eye_busy or self.views["matrix"].working)
 
         def seek_update(self):
             if self.seeking:
@@ -714,7 +782,7 @@ def build_window(cfg):
             s.synced.connect(self.sync)
             s.finished.connect(self.on_finished)
             p.set_solid(cfg.menu_solid)
-            p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen or self.guarded, self.screen(),
+            p.open(app.name if app else "DartDeck", self.android_size(orientation), cfg.fullscreen or self.guarded or sitzung.ACTIVE, self.screen(),
                    bridge=cfg.dartbridge if app and not tool and cfg.bt_mode == "dartbridge" else "")
             self.picture = QTimer(self, interval=200)
             self.picture.timeout.connect(lambda: s.see(p.has_picture()))
@@ -740,6 +808,8 @@ def build_window(cfg):
                 self.player.hide()
 
         def on_mode(self, full):
+            if sitzung.ACTIVE:
+                return
             cfg.fullscreen = full
             cfg.save()
 
@@ -765,13 +835,13 @@ def build_window(cfg):
             return not (self.guarded or self.browser.running() or self.opening or self.working() or self.player.busy
                         or QApplication.activeModalWidget() or s and (s.stop_event.is_set() or self.player.loading()))
 
-        def ask_over_game(self, *question):
-            """ui.ask, auch mitten im Android-Spiel; bei Nein geht es dort weiter."""
+        def over_game(self, ask, resume=False):
+            """Rueckfrage auch mitten im Android-Spiel. Bei Nein geht es dort weiter, mit resume in jedem Fall."""
             s = self.session
             if s:
                 self.player.hide()
-            yes = ui.ask(self, *question)
-            if not yes:
+            yes = ask()
+            if resume or not yes:
                 self.resume_game(s)
             return yes
 
@@ -804,6 +874,8 @@ def build_window(cfg):
                 e.ignore()
                 QTimer.singleShot(0, self, self.ask_unlock)
                 return
+            if sitzung.ACTIVE and e.spontaneous():     # Alt+F4: Dahinter waere nichts
+                return e.ignore()
             if self.session:               # erst App und Board abmelden
                 self.quit_after = True
                 self.session.stop()
@@ -834,6 +906,9 @@ def build_window(cfg):
 
 
 def gui():
+    if sitzung.double():
+        return 0
+    sitzung.buttons_back()
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
@@ -874,7 +949,8 @@ def gui():
         updates.restart(env)
     if win.after:
         try:
-            system.power(win.after)
+            sitzung.again() if win.after == "desktop" else system.power(win.after)
+            return sitzung.LEAVE if sitzung.ACTIVE else 0
         except AppError as e:
             ui.tell(None, "DartDeck", str(e), True)
     return code

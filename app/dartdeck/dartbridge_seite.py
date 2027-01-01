@@ -1,8 +1,9 @@
 """Ansichten „DartBridge“ und „Anleitung“: Webseiten direkt im Hauptfenster."""
+import json
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtCore import QEvent, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from . import core, ui
@@ -15,10 +16,15 @@ SCROLL = """
 ::-webkit-scrollbar-thumb { background: #364252; border: 4px solid %s; border-radius: 7px }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: %s }""" % (ui.BACK, ui.BACK)
 
-# Farben, Ecken und Raender wie in DartDeck; die Seite nutzt die ganze Breite statt hoechstens 1200 Punkte
+# Farben, Ecken und Raender wie in DartDeck; die Seite nutzt die ganze Breite statt hoechstens 1200 Punkte. Ihre
+# Titelleiste ersetzt die Kopfleiste von DartDeck, nur das Feld „System“ daraus bleibt. In jedem anderen Browser sieht
+# DartBridge aus wie immer.
 LOOK = """:root { --bg: %s; --card: #1a2029; --line: #2a3441; --text: #e8edf3; --mute: #9aa7b5; --acc: %s }
-header { padding: 16px 24px }
-body:not(.bdwin) main { max-width: none; padding: 16px 24px }
+body:not(.bdwin) > header { padding: 0; border: 0; background: none }
+body:not(.bdwin) > header > :not(#devsec) { display: none !important }
+#devsec { position: fixed; top: 0; right: 8px; max-height: calc(100vh - 12px) }
+body:not(.bdwin) .offbanner { margin: 0 8px 16px 0 }
+body:not(.bdwin) main { max-width: none; padding: 0 8px 16px 0 }
 @media (min-width: 1040px) { body:not(.bdwin) main { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
 section { border-radius: 16px }
 button { background: #263140; border-radius: 10px }
@@ -46,8 +52,9 @@ class Site(ui.View):
     def __init__(self, win):
         super().__init__(win, self.title)
         self.web, self.failed, self.live = None, False, False
+        self.glass = None                  # nimmt in der Seite die Eingaben an
+        self.told_text = None              # weiss GNOME, dass dort gerade ein Textfeld aktiv ist?
         self.place = None                  # wo es nach dem Entladen weitergeht
-        self.box.setContentsMargins(0, 0, 0, 0)
         note = QWidget()
         lay = QVBoxLayout(note)
         lay.setContentsMargins(28, 24, 28, 24)
@@ -64,17 +71,11 @@ class Site(ui.View):
         self.stack = QStackedWidget()
         self.stack.addWidget(note)
         self.box.addWidget(self.stack, 1)
-        self.top_row(False)
         self.rest = QTimer(self, singleShot=True, interval=self.rest_time)
         self.rest.timeout.connect(self.unload)
 
-    def top_row(self, on):
-        for i in range(self.top.count()):
-            if w := self.top.itemAt(i).widget():
-                w.setVisible(on)
-
     def resizeEvent(self, e):
-        QWidget.resizeEvent(self, e)       # ohne die Raender der anderen Ansichten
+        super().resizeEvent(e)
         self.fit()
 
     def fit(self):
@@ -164,8 +165,29 @@ class Site(ui.View):
         if ok:
             self.ready()
             self.stack.setCurrentWidget(self.web)
+            if (glass := self.web.focusProxy()) and glass is not self.glass:
+                self.glass = glass
+                glass.installEventFilter(self)
         else:
             self.tell(self.failed_head, self.failed_text)
+
+    def eventFilter(self, thing, e):
+        """Tippt man in ein Textfeld der Seite, erfaehrt GNOME es sonst nicht, und die Bildschirmtastatur bleibt zu."""
+        if thing is self.glass:
+            if e.type() in (QEvent.TouchEnd, QEvent.MouseButtonRelease):
+                QTimer.singleShot(60, self, self.tell_keyboard)
+            elif e.type() in (QEvent.FocusIn, QEvent.FocusOut):
+                self.told_text = None
+        return super().eventFilter(thing, e)
+
+    def tell_keyboard(self):
+        """Qt fragt nur beim Wechsel des aktiven Elements nach Text, innerhalb der Seite wechselt es nicht. Dasselbe Element
+        nimmt es erst wieder an, wenn dazwischen keines aktiv war."""
+        window, text = QGuiApplication.focusWindow(), bool(self.glass.inputMethodQuery(Qt.ImEnabled))
+        if window and QGuiApplication.focusObject() is self.glass and text != self.told_text:
+            self.told_text = text
+            window.focusObjectChanged.emit(None)
+            window.focusObjectChanged.emit(self.glass)
 
     def unload(self):
         """Die Seite zeigt laufend Neues an; im Hintergrund soll sie waehrend eines Spiels keine Leistung kosten."""
@@ -196,11 +218,75 @@ class Site(ui.View):
             self.load(again=True)
 
 
+# Was die Titelleiste von DartBridge gerade zeigt. Fehlt etwas (andere Fassung), fehlt hier auch der Knopf dazu.
+HEADER = """(() => { const e = i => document.getElementById(i), on = e("bridgeon"), dev = e("devbtn"), sec = e("devsec"), conn = e("conn");
+return JSON.stringify({on: on ? on.checked : null, wait: !!(on && on.disabled), lost: !!(conn && conn.classList.contains("off")),
+ system: dev && sec && typeof toggleDev === "function" && dev.style.display !== "none" ? sec.style.display !== "none" : null,
+ help: e("helpbtn") ? e("helpbtn").href : ""}) })()"""
+
+
 class DartBridge(Site):
     title, icon, store, look = "DartBridge", "bridge", "dartbridge", LOOK
     failed_head = tr("DartBridge antwortet nicht")
     failed_text = tr("Nach dem Einschalten dauert es einen Moment. Bleibt es dabei, "
                      "öffne „Einstellungen → System → Einrichtung öffnen“.")
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.told, self.help = False, ""
+        self.b_on = ui.button("", lambda: self.press("document.getElementById('bridgeon').click()"))
+        self.b_system = ui.button(tr("System"), lambda: self.press("toggleDev()"))
+        self.b_help = ui.button(tr("Anleitung"), lambda: self.outside(QUrl(self.help)))
+        self.b_help.setAccessibleName(tr("Anleitung zu DartBridge"))
+        for b in (self.b_on, self.b_system):
+            b.setCheckable(True)
+        for b in (self.b_on, self.b_system, self.b_help):
+            b.setFocusPolicy(Qt.TabFocus)      # sonst bleibt nach dem Tippen ein gruener Rahmen wie bei „an“
+            self.add_top(b)
+        self.watch = QTimer(self, interval=1000)
+        self.watch.timeout.connect(self.look_header)
+        self.show_header(None)
+
+    def press(self, script):
+        """Knopf der Kopfleiste: loest dasselbe auf der Seite aus; gezeigt wird, was die Seite daraus macht."""
+        self.web.page().runJavaScript(script)
+        self.look_header()
+
+    def look_header(self):
+        if self.web and self.live and self.isVisible() and self.stack.currentWidget() is self.web:
+            self.web.page().runJavaScript(HEADER, self.show_header)
+        else:
+            self.show_header(None)
+
+    def show_header(self, answer):
+        s = json.loads(answer) if answer else {}
+        on, system, self.help = s.get("on"), s.get("system"), s.get("help", "")
+        if s.get("lost"):                      # Verbindung weg: Die Seite zeigt nur noch den letzten Stand
+            on = system = None
+        self.b_on.setVisible(on is not None)
+        self.b_on.setChecked(bool(on))
+        if self.width() < 700:                 # sonst fehlt der Platz fuer die Ueberschrift
+            self.b_on.setText(tr("An") if on else tr("Aus"))
+        else:
+            self.b_on.setText(tr("Eingeschaltet") if on else tr("Ausgeschaltet"))
+        self.b_on.setAccessibleName(tr("DartBridge ein- oder ausschalten"))
+        self.b_on.setEnabled(not s.get("wait"))
+        self.b_system.setVisible(system is not None)
+        self.b_system.setChecked(bool(system))
+        self.b_help.setVisible(bool(self.help))
+
+    def shown(self):
+        super().shown()
+        self.look_header()
+        self.watch.start()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.watch.stop()
+
+    def loaded(self, ok):
+        super().loaded(ok)
+        self.look_header()
 
     def home(self):
         return QUrl(self.cfg.dartbridge)
@@ -212,16 +298,17 @@ class DartBridge(Site):
             super().outside(url)
 
     def ready(self):
-        if self.cfg.language and self.cfg.dartbridge_language != self.cfg.language:
-            self.cfg.dartbridge_language = self.cfg.language
-            self.cfg.save()
-            if CODE in ("de", "en"):           # die Seite merkt es sich und laedt sich neu
-                self.web.page().runJavaScript(f"if (LANG !== '{CODE}') setLang('{CODE}')")
+        if not self.told and CODE in ("de", "en"):      # die Seite merkt es sich und laedt sich neu
+            self.told = True
+            self.web.page().runJavaScript(f"if (LANG !== '{CODE}') setLang('{CODE}')")
 
 
 class Guide(Site):
     """Anleitung zu DartDeck; sie liegt dem Programm bei und braucht kein Internet."""
-    title, icon, look, keep = tr("Anleitung"), "book", SCROLL, True
+    title, icon, look, keep = tr("Anleitung"), "book", SCROLL + """
+.page { max-width: none; margin: 0; padding: 0 } nav { padding-top: 0 }
+nav :focus-visible { outline-offset: -3px }
+@media (min-width: 861px) { main { padding-top: 0 } }""", True
 
     def home(self):
         page = GUIDE / f"{CODE}.html"

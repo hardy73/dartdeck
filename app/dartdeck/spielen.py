@@ -301,7 +301,7 @@ class Spielen(ui.View):
 
     def __init__(self, win):
         super().__init__(win, tr("Spielen"))
-        self.locked, self.look, self.editing, self.known = False, None, False, None
+        self.locked, self.editing, self.known = False, False, None
         self.modes, self.group = {}, QButtonGroup(self)
         for mode, text in (("big", tr("Groß")), ("compact", tr("Kompakt")), ("list", tr("Liste"))):
             b = ui.button(text, lambda m=mode: self.win.set_tiles(m))
@@ -311,11 +311,11 @@ class Spielen(ui.View):
             b.setStyleSheet("QPushButton:focus { border: 2px solid #e8edf3; }"      # gruen heisst hier: ausgewaehlt
                             "QPushButton:checked:disabled { background: #1a3328; border: 2px solid #2f6b50; }")
             self.group.addButton(b)
-            self.top.addWidget(b)
+            self.add_top(b)
             self.modes[mode] = b
         self.b_edit = ui.button(tr("Anordnen"), lambda: self.edit(True))
         self.b_edit.setFocusPolicy(Qt.TabFocus)
-        self.top.addWidget(self.b_edit)
+        self.add_top(self.b_edit)
 
         self.tools = ui.card()             # nur beim Anordnen
         bar = self.bar = QBoxLayout(QBoxLayout.LeftToRight, self.tools)
@@ -370,17 +370,6 @@ class Spielen(ui.View):
         self.stack.addWidget(empty)
         self.box.addWidget(self.stack, 1)
 
-        self.status = ui.card()
-        row = QHBoxLayout(self.status)
-        row.setContentsMargins(18, 14, 18, 14)
-        row.setSpacing(12)
-        self.dot, self.board, self.android = ui.label(), ui.label(), ui.label(name="muted", wrap=True)
-        self.dot.setFixedSize(16, 16)
-        row.addWidget(self.dot)
-        row.addWidget(self.board)
-        row.addSpacing(16)
-        row.addWidget(self.android, 1)
-        self.box.addWidget(self.status)
         self.set_state(win.state if hasattr(win, "state") else ui.State())
 
     # ------------------------------------------------------------ Anordnen
@@ -443,7 +432,7 @@ class Spielen(ui.View):
         self.b_edit.setVisible(some and not self.editing and not self.win.guarded)
         self.fetch.setVisible(not self.win.guarded)
         self.tip.setVisible(self.height() >= 700)
-        self.status.setHidden(self.editing and self.height() < 700)
+        self.win.show_bar()
 
     def hideEvent(self, e):
         super().hideEvent(e)
@@ -459,7 +448,7 @@ class Spielen(ui.View):
         mode = self.cfg.tiles if self.cfg.tiles in MODES else "big"
         percent = self.cfg.tile_size if self.cfg.tile_size in SIZES else 100
         apps = [a for a in self.cfg.apps if a.installed] + self.cfg.web
-        if autodarts.installed():
+        if autodarts.installed() and not self.cfg.autodarts_off:
             apps.insert(0, self.win.autodarts)     # ohne eigene Anordnung die erste Kachel
         some = self.some = bool(apps)
         apps = [a for a in apps if a.package not in self.cfg.hidden]
@@ -520,20 +509,3 @@ class Spielen(ui.View):
                 t.update()
         for b in (*self.modes.values(), self.b_edit, self.fetch):
             b.setEnabled(not state.busy)
-        if state.busy:
-            look = ((ui.AMBER, tr("App wird beendet …")) if state.ending else (ui.GREEN, tr("App läuft"))) + ("", False)
-        else:
-            look = (state.board_color, state.board_text, state.android_text, bool(state.problem))
-        if look == self.look:
-            return
-        self.look = look
-        color, board, android, problem = look
-        self.dot.setStyleSheet(f"background: {color}; border-radius: 8px;")
-        self.board.setStyleSheet(f"color: {color};")
-        self.board.setText(board)
-        self.board.setVisible(not problem)         # das Problem braucht den Platz und die Aufmerksamkeit
-        self.dot.setVisible(not problem)
-        self.android.setText(f"⚠  {android}" if problem else android)
-        self.android.setStyleSheet("color: #ffc9c4; font-size: 20px; font-weight: 600;" if problem else "")
-        self.status.setStyleSheet(f"QFrame#card {{ background: #4a2327; border: 2px solid {ui.RED}; }}"
-                                  if problem else "")

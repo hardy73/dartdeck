@@ -1,0 +1,24 @@
+[Unit]
+Description=DartDeck als Desktop
+PartOf=graphical-session.target
+After=gnome-session-initialized.target
+# Startet DartDeck mehrmals hintereinander nicht, kommt der normale Schreibtisch
+StartLimitIntervalSec=120
+StartLimitBurst=4
+OnFailure=dartdeck-notausgang.service
+
+[Service]
+Type=exec
+Environment=DARTDECK_SITZUNG=1
+ExecStartPre=-/opt/dartdeck/bin/fensterknoepfe weg
+ExecStart=/usr/local/bin/dartdeck
+ExecStopPost=-/opt/dartdeck/bin/fensterknoepfe zurueck
+Restart=always
+RestartSec=1
+# Der Notausgang (OnFailure) kommt erst, wenn systemd aufgibt, nicht bei jedem Absturz
+RestartMode=direct
+# 77: DartDeck schaltet den Rechner aus, startet ihn neu oder wechselt den Desktop
+SuccessExitStatus=77
+RestartPreventExitStatus=77
+TimeoutStopSec=30
+Slice=app.slice

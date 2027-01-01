@@ -5,7 +5,7 @@ import time
 
 from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QImage, QImageReader, QPainter, QPen, QTransform
-from PySide6.QtWidgets import QBoxLayout, QButtonGroup, QDialog, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QButtonGroup, QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 
 from . import designs, scheibe, ui
 from .sprache import tr
@@ -174,7 +174,7 @@ class Canvas(QWidget):
         self.editor.last = None
 
 
-class LogoEditor(QDialog):
+class LogoEditor(ui.Dialog):
     HINTS = {"fill": tr("Auf die Farbe tippen, die verschwinden soll."),
              "crop": tr("Rahmen um den Teil ziehen, der bleiben soll."),
              "erase": tr("Mit dem Finger oder der Maus wegradieren."),

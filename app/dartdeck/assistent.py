@@ -4,7 +4,7 @@ import time
 
 from PySide6.QtCore import Qt, QObject, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from . import finder, system, ui, waydroid
 from .core import AppError, Cancelled
@@ -19,7 +19,7 @@ def _label(text, name=""):
     return ui.label(text, name, wrap=True)
 
 
-class Assistent(QDialog):
+class Assistent(ui.Dialog):
     class Bus(QObject):
         done = Signal(object, object)          # Rueckruf, Ergebnis
         failed = Signal(str)

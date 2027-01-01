@@ -27,6 +27,8 @@ MENUE=$W/usr/local/share/applications
 SYMBOL=$W/usr/local/share/icons/hicolor/scalable/apps
 ERWEITERUNGEN=$W/usr/local/share/gnome-shell/extensions
 RECHTE=$W/usr/share/polkit-1/actions
+DIENSTE=$W/usr/local/lib/systemd/user
+TEILE=$W/usr/local/share
 OVERLAY=$W/var/lib/waydroid/overlay
 RC=vendor/etc/init
 DATEN=${HOME:?}/.local/share/dartdeck
@@ -75,7 +77,9 @@ quelle_pruefen() {
     local f
     for f in app/dartdeck/{main.py,core.py,upd_helper.py,fenster.qml,sprachen/en.json} app/THIRD_PARTY.txt LICENSE \
              system/{dartdeck,dartdeck.desktop,dartdeck.svg,de.dartdeck.policy,umgebung.py,pakete.txt} \
-             system/{start,tastatur,touch}@dartdeck/{metadata.json,extension.js} android/{dartdeck_waydroid.cil,hwcomposer-korrektur.py} \
+             system/{start,tastatur,touch,sitzung}@dartdeck/{metadata.json,extension.js} \
+             system/sitzung/{anmeldung.desktop,dartdeck.session,dartdeck.json,ziel.conf,ohne.conf,oberflaeche.conf,anmeldefenster,notausgang,neu-anmelden,fensterknoepfe} \
+             system/sitzung/dartdeck-{sitzung,notausgang}.service android/{dartdeck_waydroid.cil,hwcomposer-korrektur.py} \
              android/overlay/$RC/dartdeck-video.rc; do
         [ -s "$f" ] || fehler "$(t "In der Arbeitskopie fehlt $f." "$f is missing from the package.")"
     done
@@ -161,7 +165,7 @@ programm() {
     dateien app/dartdeck | while IFS= read -r -d '' f; do
         sudo install -D -m644 "app/dartdeck/$f" "$NEU/app.neu/dartdeck/$f" </dev/null
     done
-    sudo chmod 755 "$NEU/app.neu/dartdeck/"{ende,sys,upd,wd}_helper.py       # ruft pkexec direkt auf
+    sudo chmod 755 "$NEU/app.neu/dartdeck/"{ende,kamera,sys,upd,wd}_helper.py       # ruft pkexec direkt auf
     probe "$NEU/app.neu"
     sudo install -D -m644 app/THIRD_PARTY.txt "$NEU/app/THIRD_PARTY.txt"
     sudo install -D -m644 LICENSE "$NEU/app/LICENSE"
@@ -243,14 +247,40 @@ system_eintraege() {
     dateien android | while IFS= read -r -d '' f; do
         sudo install -D -m644 "android/$f" "$NEU/android/$f" </dev/null
     done
-    for f in {start,tastatur,touch}@dartdeck/{metadata.json,extension.js}; do
+    for f in {start,tastatur,touch,sitzung}@dartdeck/{metadata.json,extension.js}; do
         sudo install -D -m644 "system/$f" "$ERWEITERUNGEN/$f"
     done
     sudo install -D -m644 system/de.dartdeck.policy "$RECHTE/de.dartdeck.policy"
-    sudo restorecon -R "$NEU/bin" "$NEU/android" "$ERWEITERUNGEN"/{start,tastatur,touch}@dartdeck "$RECHTE/de.dartdeck.policy"
+    sudo restorecon -R "$NEU/bin" "$NEU/android" "$ERWEITERUNGEN"/{start,tastatur,touch,sitzung}@dartdeck "$RECHTE/de.dartdeck.policy"
     sudo install -D -m644 system/dartdeck.svg "$SYMBOL/dartdeck.svg"
     sudo install -D -m644 system/dartdeck.desktop "$MENUE/dartdeck.desktop"
     sudo restorecon "$BIN/dartdeck" "$SYMBOL/dartdeck.svg" "$MENUE/dartdeck.desktop"
+    sitzung
+    anmeldefenster || t "  Die Bildschirmtastatur im Anmeldefenster ließ sich nicht einschalten" "  Could not turn on the on-screen keyboard for the sign-in screen"
+}
+
+# Anmeldesitzung „DartDeck“ ohne den Schreibtisch von GNOME. Sie steht nur zur Wahl, einschalten kann man sie in DartDeck
+sitzung() {
+    local f
+    sudo install -m755 system/sitzung/{notausgang,neu-anmelden,fensterknoepfe} "$NEU/bin/"
+    sudo install -D -m644 system/sitzung/anmeldung.desktop "$TEILE/wayland-sessions/dartdeck.desktop"
+    sudo install -D -m644 system/sitzung/dartdeck.session "$TEILE/gnome-session/sessions/dartdeck.session"
+    sudo install -D -m644 system/sitzung/dartdeck.json "$TEILE/gnome-shell/modes/dartdeck.json"
+    sudo install -D -m644 system/sitzung/ziel.conf "$DIENSTE/gnome-session@dartdeck.target.d/dartdeck.conf"
+    sudo install -D -m644 system/sitzung/oberflaeche.conf "$DIENSTE/org.gnome.Shell@dartdeck.service.d/dartdeck.conf"
+    for f in gnome-software localsearch-3; do
+        sudo install -D -m644 system/sitzung/ohne.conf "$DIENSTE/$f.service.d/dartdeck.conf"
+    done
+    sudo install -m644 system/sitzung/dartdeck-{sitzung,notausgang}.service "$DIENSTE/"
+    sudo restorecon -R "$NEU/bin" "$DIENSTE" "$TEILE"/{wayland-sessions,gnome-session,gnome-shell/modes}
+}
+
+# Ohne Tastatur kaeme man sonst nicht am Anmeldefenster vorbei. Wer sie dort ausschaltet, behaelt seine Wahl
+anmeldefenster() {
+    local db=$W/etc/dconf/db
+    [ -d "$db/gdm.d" ] || return 0
+    python3 -I -c 'import sys; sys.path.insert(0, "app"); from dartdeck.sys_helper import touchscreens; sys.exit(not touchscreens())' || return 0
+    sudo install -m644 system/sitzung/anmeldefenster "$db/gdm.d/90-dartdeck" && sudo dconf update && sudo restorecon -R "$db"
 }
 
 # Stylus gehoert seit 4.8.0 nicht mehr dazu. Ohne Schalter koennte man es sonst nie mehr loswerden

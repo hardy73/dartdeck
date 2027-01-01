@@ -1,10 +1,10 @@
 """Ansicht „Autodarts“: spielen, Board einrichten, aktualisieren, Browser-Erweiterungen."""
 import threading
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QGridLayout
+from PySide6.QtCore import QStandardPaths, QTimer, Signal
+from PySide6.QtWidgets import QFileDialog, QGridLayout, QVBoxLayout
 
-from . import autodarts, browser, erweiterungen, finder, fokus, ui, waydroid
+from . import autodarts, browser, darts_hub_karte, erweiterungen, finder, fokus, matrix, ui, waydroid
 from .core import AppError
 from .sprache import tr
 
@@ -26,7 +26,7 @@ class Autodarts(ui.View):
         self.doing, self.now = "", None   # laufender Befehl, letzter Zustand (None = noch keiner)
         self.have = self.new = ""
         self.helper = waydroid.Helper("sys_helper.py")
-        self.columns = ui.Columns([[self._play, self._control, self._cameras, self._program], [self._extensions]])
+        self.columns = ui.Columns([[self._play, self._control, self._cameras, self._program, self._hub], [self._extensions]])
         self.box.addWidget(ui.scroll_area(self.columns), 1)
         self.looked.connect(self.on_looked)
         self.read.connect(self.on_read)
@@ -150,6 +150,9 @@ class Autodarts(ui.View):
         self.b_get = ui.button(tr("Installieren"), self.install, "primary")
         lay.addWidget(self.b_get)
 
+    def _hub(self, lay):
+        lay.addWidget(darts_hub_karte.Karte(self.win, self.cfg))
+
     def _extensions(self, lay):
         lay.addWidget(ui.label(tr("Browser-Erweiterungen"), "heading", wrap=True))
         lay.addWidget(ui.label(
@@ -161,6 +164,21 @@ class Autodarts(ui.View):
             self.rows[key] = row = ui.SwitchRow(title, text, lambda on, k=key: self.switch(k, on))
             row.layout().setContentsMargins(0, 0, 0, 0)
             lay.addWidget(row)
+        self.more, self.more_known = QVBoxLayout(), None
+        self.more.setSpacing(12)
+        lay.addSpacing(6)
+        lay.addWidget(ui.label(tr("Weitere Erweiterungen"), "heading", wrap=True))
+        lay.addWidget(ui.label(
+            tr("Im Chrome Web Store tippst du bei der Erweiterung auf „Hinzufügen“, der Hinweis auf Chrome stört nicht. "
+               "Danach schließt du das Fenster, und sie steht hier. Aus Dateien (ZIP oder CRX) geladene Erweiterungen "
+               "aktualisieren sich nicht selbst. Beide gelten nur im Browserfenster von DartDeck."), "muted", wrap=True))
+        lay.addLayout(self.more)
+        self.b_store = ui.button(tr("Chrome Web Store öffnen"), lambda: self.win.open_autodarts(erweiterungen.STORE, plain=True))
+        self.b_file = ui.button(tr("Aus Datei laden …"), self.pick_extension)
+        self.b_manage = ui.button(tr("Im Browser verwalten"), self.manage)
+        for b in (self.b_store, self.b_file, self.b_manage):
+            lay.addWidget(b)
+        lay.addSpacing(6)
         self.b_plain = ui.button(tr("Erweiterungen einstellen"), self.open_plain)
         lay.addWidget(self.b_plain)
         lay.addWidget(ui.label(tr("Öffnet Autodarts in einem Browserfenster mit Leiste. Oben rechts findest du die "
@@ -312,7 +330,74 @@ class Autodarts(ui.View):
         ready = "chromium" in browser.find()
         for key, on in erweiterungen.active().items():
             self.rows[key].set(on, ready and not self.busy)
-        self.b_plain.setEnabled(bool(browser.find()) and not self.busy)
+        free = bool(browser.find()) and not self.busy
+        for b in (self.b_plain, self.b_store, self.b_file, self.b_manage):
+            b.setEnabled(free)
+        self.show_more()
+
+    def show_more(self):
+        """Zeilen fuer selbst geladene Erweiterungen; neu gebaut nur, wenn sich etwas geaendert hat."""
+        store, files = erweiterungen.from_store(), erweiterungen.from_files()
+        self.b_manage.setVisible(bool(store))
+        if (store, files, self.cfg.matrix_on) == self.more_known:
+            return
+        self.more_known = store, files, self.cfg.matrix_on
+        while self.more.count():
+            w = self.more.takeAt(0).widget()
+            w.hide()
+            w.deleteLater()
+        for ident, name, on in store:
+            self.more_row(name, tr("Aus dem Chrome Web Store"), on, lambda on, i=ident: erweiterungen.switch_store(i, on))
+        for folder, name, version, on in files:
+            matrix_ = folder == matrix.FOLDER and self.cfg.matrix_on       # die haelt matrix_pflege.py aktuell
+            row = self.more_row(name, tr("Gehört zur Dartroom Matrix, Version {version}", version=version) if matrix_ else
+                                tr("Aus einer Datei, Version {version}", version=version), on,
+                                lambda on, f=folder: erweiterungen.switch_file(f, on))
+            if matrix_:
+                continue
+            b = ui.button(tr("Entfernen"), lambda f=folder, n=name: self.drop_extension(f, n), "remove")
+            b.setAccessibleName(tr("{name} entfernen", name=name))
+            row.layout().insertWidget(1, b)
+
+    def more_row(self, name, text, on, change):
+        def changed(on):
+            try:
+                change(on)
+            except OSError as e:
+                ui.tell(self.win, tr("Browser-Erweiterungen"), str(e), True)
+            QTimer.singleShot(0, self, self.show_more)
+        row = ui.SwitchRow(name, text, changed)
+        row.layout().setContentsMargins(0, 0, 0, 0)
+        row.set(on)
+        self.more.addWidget(row)
+        return row
+
+    def pick_extension(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("Erweiterung wählen"),
+                                              QStandardPaths.writableLocation(QStandardPaths.DownloadLocation), tr("Browser-Erweiterungen") + " (*.zip *.crx)")
+        if not path:
+            return
+        try:
+            name = erweiterungen.add(path)
+        except AppError as e:
+            return ui.tell(self.win, tr("Browser-Erweiterungen"), str(e), True)
+        self.show_more()
+        ui.tell(self.win, tr("Browser-Erweiterungen"), tr("„{name}“ ist geladen und eingeschaltet.", name=name))
+
+    def drop_extension(self, folder, name):
+        if ui.ask(self.win, tr("Browser-Erweiterungen"), tr("„{name}“ entfernen?", name=name),
+                  tr("Die Datei, aus der du sie geladen hast, bleibt."), tr("Entfernen"), danger=True):
+            try:
+                erweiterungen.remove(folder)
+            except OSError as e:
+                ui.tell(self.win, tr("Browser-Erweiterungen"), str(e), True)
+            self.show_more()
+
+    def manage(self):
+        """Seite des Browsers mit allen Erweiterungen, dort lassen sie sich auch entfernen."""
+        browser.PROFILE.mkdir(parents=True, exist_ok=True)
+        browser.MANAGE.touch()
+        self.win.open_autodarts("about:blank", plain=True)
 
     def switch(self, key, on):
         self.setting = True

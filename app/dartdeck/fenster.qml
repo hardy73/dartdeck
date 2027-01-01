@@ -53,7 +53,7 @@ WaylandCompositor {
         if (/^(offline|error)/i.test(status)) return make(root.tr("Board antwortet nicht"), "#e5484d")
         if (!b.running || /^stopped/i.test(status)) return make(root.tr("Board angehalten"), "#f07a1a")
         if (/takeout/i.test(status)) return make(root.tr("Pfeile ziehen"), "#ffc21a")
-        return make(root.tr("Board bereit"))
+        return make(root.tr("Autodarts bereit"))
     }
     function call(method, path, wait, done) {       // done(Antwort) oder done(null)
         const r = new XMLHttpRequest(), late = wait + Date.now()

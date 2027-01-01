@@ -1,0 +1,19 @@
+#!/bin/bash
+# In der DartDeck-Sitzung haben Fenster nur den Knopf zum Schliessen: Ein Dock zum Minimieren gibt es dort nicht.
+#   fensterknoepfe weg       merkt sich die Einstellung des normalen Schreibtischs und nimmt die beiden Knoepfe weg
+#   fensterknoepfe zurueck   stellt sie wieder her
+datei=${DARTDECK_HOME:-${HOME:?}/.local/share/dartdeck}/fensterknoepfe
+wo=(org.gnome.desktop.wm.preferences button-layout)
+case ${1:-} in
+weg)
+    jetzt=$(gsettings get "${wo[@]}") || exit 1
+    case $jetzt in *minimize*|*maximize*) ;; *) exit 0 ;; esac
+    # Nach einem Stromausfall liegt noch die richtige Einstellung da
+    if [ ! -s "$datei" ]; then
+        mkdir -p "${datei%/*}" && printf '%s\n' "$jetzt" >"$datei.neu" && mv -f "$datei.neu" "$datei" || exit 1
+    fi
+    gsettings set "${wo[@]}" "$(sed -E 's/(minimize|maximize),//g; s/,?(minimize|maximize)//g' <<<"$jetzt")" ;;
+zurueck)
+    [ -s "$datei" ] || exit 0
+    gsettings set "${wo[@]}" "$(cat "$datei")" && rm -f -- "$datei" ;;
+esac

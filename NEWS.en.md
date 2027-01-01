@@ -1,5 +1,69 @@
 # What's new in DartDeck
 
+## 4.20.3
+- Your Bluetooth speaker reconnects by itself after every restart. You can switch this off under “Settings → System”.
+
+## 4.20.2
+- Dartroom Matrix: if the matrix changes outside DartDeck, for example through new firmware, DartDeck reloads the page by itself. If you are in the middle of something there, the “Reload” button appears at the top instead.
+- Dartroom Matrix: DartDeck now installs the browser extension for Autodarts by itself, always matching the firmware of the matrix.
+- Dartroom Matrix: the page now also stays loaded during an online update until it is finished.
+
+## 4.20.1
+- Dartroom Matrix: if an update of the matrix brings a new extension for Autodarts, DartDeck offers it when you open the page.
+
+## 4.20.0
+- New: the Dartroom Matrix has its own page in DartDeck. Switch it on under “Settings → Dartroom Matrix”, DartDeck finds it on the network by itself.
+- The extension that sends the Autodarts score to the matrix is installed there with one tap. DartDeck fills in the address.
+
+## 4.19.1
+- Guide: the green frame around the search field is fully visible again.
+
+## 4.19.0
+- New under “Autodarts”: darts-hub for LED strips, pixel displays and announcements can be installed, opened, started with DartDeck and removed again.
+- Fixed: the on-screen keyboard did not open for text fields in the guide and on the DartBridge page.
+
+## 4.18.7
+- New under “Autodarts”: you can now load your own browser extensions, from the Chrome Web Store or from a file, and switch each one on and off.
+- Dartboard: saving the design for other browsers is gone.
+
+## 4.18.6
+- Dartboard: the tabs at the top are now together exactly as wide as the settings below them.
+
+## 4.18.5
+- The bar at the top of every page sits higher and is slimmer, level with the logo. That leaves more room for the content.
+
+## 4.18.4
+- The top of every page now looks the same: the name on the left, the buttons on the right, always in the same place. For the dartboard, Designs, Colors, Numbers, Texts and Autodarts are up there too.
+- DartBridge has this bar in DartDeck as well, with on/off, System and Guide. Its language follows DartDeck. In other browsers DartBridge looks the same as before.
+
+## 4.18.3
+- The status bar is now at the bottom of every page and shows DartBridge and Autodarts separately. Tap one to open its page.
+- New: the status bar tells you when Autodarts is stopped or a camera is missing.
+- “Board ready” is now called “DartBridge ready”, because that is what it meant.
+
+## 4.18.2
+- DartDeck as the desktop: windows there only have the close button. On the normal desktop, minimize and maximize are back.
+- DartDeck as the desktop: tap the clock at the bottom right to open the date and time settings.
+
+## 4.18.1
+- Fixed: “Show only DartDeck” ended at the sign-in screen when the on-screen keyboard was permanently switched on.
+- If the screen crashes while DartDeck as the desktop is starting, the normal desktop now appears by itself.
+- Computers with a touchscreen now always have the on-screen keyboard on the sign-in screen.
+
+## 4.18.0
+- New: DartDeck as the desktop (test version). With “Show only DartDeck” under “Settings → System → Darts machine”, the computer starts straight into DartDeck, always in full screen. The same switch takes you back to the normal desktop.
+- Volume, network and time are then shown at the bottom right.
+
+## 4.17.0
+- Simpler setup: it no longer asks what kind of computer this is. Everything is switched on, and you switch off what you do not need.
+- You can now switch off Autodarts completely, under “Settings → System → Darts machine”. You choose whether to only turn it off or to delete it with all its settings. When you turn it on again, it is back or gets installed again.
+
+## 4.16.0
+- New: webcam for Android apps, for example for online games. When you plug in a new USB webcam, DartDeck asks whether apps may use it and remembers the answer. Under “Manage apps”, every Android app has a switch for it, and “Webcams” shows all cameras.
+- An app only sees the webcam while it is running. Android never gets the Autodarts cameras.
+- GranDarts may now use GranEye permanently. Android no longer asks for USB access after every restart.
+- DartDeck's questions and other windows now open in the center. They used to sit too low, and large ones ran off the bottom of the screen.
+
 ## 4.15.0
 - You can now control the throw detection on the “Autodarts” page: Start, Stop, Reset and Calibrate. Above the buttons you see what it is doing.
 - Once the board is set up, the “Set up board” button is now called “Board manager”.

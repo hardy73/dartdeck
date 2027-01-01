@@ -5,6 +5,7 @@
 <section id="start"><h1>Erste Schritte</h1>
 <p class="lead">DartDeck startet Android-Dart-Apps und Autodarts aus einer Oberfläche und gibt deine Würfe an sie weiter.</p>
 <ol>
+<li><b>Einrichten.</b> Beim ersten Start ist alles eingeschaltet. Was du nicht brauchst, schaltest du vorher aus.</li>
 <li><b>Google-Konto anmelden.</b> Damit kommen die Dart-Apps aus dem Play Store. Ein Assistent hilft dir, siehe <a href="#apps">Apps holen</a>.</li>
 <li><b>Dart-App installieren.</b> Am schnellsten geht es im Assistenten mit „Alle installieren“.</li>
 <li><b>Quelle für die Würfe wählen.</b> Autodarts oder ein Board mit Bluetooth, siehe <a href="#wuerfe">Würfe erkennen</a>.</li>
@@ -14,7 +15,8 @@
 <tr><td>Spielen</td><td>Alle Apps als Kacheln. Ein Tipp startet sie. Das Schild sagt, ob es eine Android- oder eine Browser-App ist.</td></tr>
 <tr><td>Autodarts</td><td>Autodarts öffnen, Board einrichten, Wurferkennung steuern, Kameras scharfstellen, aktualisieren.</td></tr>
 <tr><td>Dartboard</td><td>Eigenes Board gestalten und in Autodarts verwenden.</td></tr>
-<tr><td>DartBridge</td><td>Verteilt die Würfe an die Apps. Hier stellst du ein, woher sie kommen.</td></tr>
+<tr><td>DartBridge</td><td>Verteilt die Würfe an die Apps. Hier stellst du ein, woher sie kommen. Oben rechts schaltest du DartBridge ein und aus und öffnest seine Systemseite und Anleitung.</td></tr>
+<tr><td>Dartroom Matrix</td><td>LED-Anzeige am Board einrichten. Nur zu sehen, wenn sie in den Einstellungen eingeschaltet ist.</td></tr>
 <tr><td>Apps verwalten</td><td>Android- und Browser-Apps installieren, aktualisieren, ausblenden und entfernen.</td></tr>
 <tr><td>Anleitung</td><td>Diese Seiten. Sie gehen auch ohne Internet.</td></tr>
 <tr><td>Einstellungen</td><td>Anzeige, Bildschirm, Android, Sprache, System und Updates.</td></tr></table>
@@ -46,7 +48,13 @@
 
 <section id="spielen"><h1>Spielen</h1>
 <p class="lead">Tippe auf eine Kachel. Startet Android zum ersten Mal, dauert es etwas länger.</p>
-<figure><img src="bilder/spielen-de.webp" alt="Ansicht Spielen mit Kacheln"><figcaption>Unten siehst du, ob das Board bereit ist.</figcaption></figure>
+<figure><img src="bilder/spielen-de.webp" alt="Ansicht Spielen mit Kacheln"><figcaption>Unten siehst du auf jeder Seite, ob DartBridge und Autodarts bereit sind.</figcaption></figure>
+<h2>Statusleiste</h2>
+<p>Sie steht auf jeder Seite unten. Grün heißt bereit. Tippe auf DartBridge oder Autodarts, um die passende Seite zu öffnen. Auf schmalen Bildschirmen steht bei allem, was bereit ist, nur der Name.</p>
+<table>
+<tr><td>DartBridge bereit</td><td>Android-Apps finden das virtuelle Board.</td></tr>
+<tr><td>Autodarts bereit</td><td>Die Wurferkennung läuft, und alle Kameras sind angesteckt.</td></tr>
+<tr><td>Autodarts: Kamera fehlt</td><td>Prüfe das USB-Kabel der Kameras.</td></tr></table>
 <h2>Menü im Spiel</h2>
 <p>In Android-Apps und in Autodarts sitzt am rechten Rand eine kleine Lasche. Tippe darauf oder ziehe sie nach links, dann kommt das Menü heraus. Ein Tipp daneben schließt es.</p>
 <table>
@@ -90,6 +98,7 @@
 <li>Wähle dort beim Kamerasymbol die Kameras aus.</li></ol>
 <p>Ohne Kameras kannst du Autodarts trotzdem spielen. Dann gibst du die Würfe von Hand ein.</p>
 <p>Ist das Board eingerichtet, heißt der Knopf „Boardmanager“. Er öffnet dieselbe Seite.</p>
+<p>Fehlt „Autodarts“ in der Leiste, ist es ausgeschaltet. Siehe <a href="#system">System und Updates</a>.</p>
 <h2>Autodarts steuern</h2>
 <p>Unter „Autodarts → Steuerung“ siehst du, was die Wurferkennung gerade macht.</p>
 <ul>
@@ -107,11 +116,24 @@
 <li>Mach die Linse fest und warte noch eine Messung ab. Du kannst jede Kamera oben einzeln antippen, auch wenn sie schon fertig ist, oder alle der Reihe nach durchgehen.</li>
 <li>Tippe danach auf „Autodarts → Kalibrieren“.</li></ol>
 <div class="note">Dreh nur leicht und nicht gegen einen Widerstand, sonst leidet das Gewinde.</div>
-<p>Die Töne kommen über die Standard-Soundkarte von Fedora. Ihr Name steht neben dem Knopf „Ton“. Hörst du nichts, prüfe, ob dein Bluetooth-Lautsprecher verbunden ist.</p>
+<p>Die Töne kommen über die Standard-Soundkarte von Fedora. Ihr Name steht neben dem Knopf „Ton“. Hörst du nichts, prüfe, ob dein Bluetooth-Lautsprecher eingeschaltet und verbunden ist. Den zuletzt benutzten verbindet DartDeck nach jedem Start von selbst. Trennst du ihn in Fedora, bleibt er bis zum nächsten Start getrennt.</p>
 <p>Die Kamera schaut schräg aufs Board. Deshalb misst DartDeck hinten, in der Mitte und vorn getrennt und sucht den besten Ausgleich. Das große Bild ist eine Lupe. Tippe ins kleine Bild, um sie zu verschieben.</p>
 <p>Mit dem Testblatt kannst du die Kameras untereinander vergleichen: „Testblatt drucken“, in Originalgröße auf A4 drucken, flach ans Board hängen und „Mit Testblatt“ einschalten. DartDeck zeigt dann, wie breit eine Kante im Bild ist. Kleiner ist schärfer.</p>
 <h2>Browser-Erweiterungen</h2>
 <p>Auf der Seite „Autodarts“ schaltest du Autodarts Layouts und Tools for Autodarts ein. Sie kommen von anderen Entwicklern und können mitlesen, was du auf der Spielseite tust.</p>
+<p>Weitere holst du dir mit „Chrome Web Store öffnen“: Such die Erweiterung, tippe auf „Hinzufügen“ und schließ das Fenster. Mit „Aus Datei laden …“ nimmst du eine ZIP- oder CRX-Datei. Jede bekommt einen eigenen Schalter und gilt nur im Browserfenster von DartDeck. Lade nur, was du kennst: Erweiterungen können oft alles mitlesen, was du im Browser tust.</p>
+<h2>Dartroom Matrix</h2>
+<p>Die Dartroom Matrix ist eine LED-Anzeige für Punkte und Animationen. Sie hat ein eigenes Programm, das DartDeck auf einer eigenen Seite zeigt.</p>
+<ol><li>Schalte sie unter „Einstellungen → Dartroom Matrix“ ein. DartDeck sucht sie im Netz. Findet es sie nicht, trage ihre Adresse ein.</li>
+<li>Öffne Autodarts und spiele. Die Matrix zeigt den Spielstand.</li></ol>
+<p>Die passende Browser-Erweiterung installiert DartDeck von selbst und hält sie auf dem Stand der Matrix. Schaltest du die Matrix in den Einstellungen aus, verschwindet auch die Erweiterung.</p>
+<p>Ändert sich die Matrix außerhalb von DartDeck, lädt DartDeck ihre Seite neu. Bist du dort gerade mitten in etwas, tippe oben auf „Neu laden“, wenn du fertig bist.</p>
+<h2>darts-hub: LEDs, Anzeigen und Ansagen</h2>
+<p>darts-hub ist ein eigenes, englisches Programm von einem anderen Entwickler. Es steuert zum Beispiel LED-Streifen mit WLED passend zu deinen Würfen. Auf der Seite „Autodarts“ kannst du es installieren.</p>
+<ol><li>Tippe auf „darts-hub öffnen“ und richte dort ein, was du brauchst. Für LEDs ist das „darts-wled“ mit der IP-Adresse deines WLED.</li>
+<li>„darts-caller“ muss immer mitlaufen, die anderen bekommen die Würfe von ihm. Er braucht die Nummer deines Boards (Board ID) und eine Anmeldung bei Autodarts.</li>
+<li>Läuft alles, schalte „Mit DartDeck starten“ ein. darts-hub bleibt dann im Hintergrund.</li></ol>
+<p>Zurück zu DartDeck kommst du, indem du neben das Fenster tippst. Das Kreuz oben rechts beendet darts-hub samt seinen Programmen.</p>
 <div class="note">Mehr zu Boards, Quellen, Stick und Dial steht in der <a href="https://hardy73.github.io/dartbridge-install/anleitung/">Anleitung zu DartBridge</a>. Sie öffnet sich im Browser.</div>
 </section>
 
@@ -121,7 +143,8 @@
 <tr><td>Bildformat</td><td>„Auto“ nimmt das Format, das die App vorgibt. Liegt sie falsch, wähle „Quer“ oder „Hoch“.</td></tr>
 <tr><td>Info</td><td>Zeigt Version, Quelle und Hersteller. Von dort öffnest du auch die Webseite.</td></tr>
 <tr><td>Sichtbar</td><td>Mit dem Schalter oben rechts blendest du die App unter „Spielen“ aus. Sie bleibt installiert.</td></tr>
-<tr><td>GranEye</td><td>Nur bei GranDarts, unter „Sichtbar“: Gibt das Kamerasystem GranEye an die App GranDarts weiter. Steckst du es am Rechner an, fragt DartDeck, ob es GranEye einschalten soll. Mit dem Schalter änderst du das später. Ist GranEye abgesteckt, ist der Schalter grau und behält seine Stellung. GranDarts fragt beim ersten Mal, ob es auf die USB-Geräte zugreifen darf: Erlaube das für alle Teile. Andere USB-Geräte sieht Android nicht.</td></tr>
+<tr><td>Webcam</td><td>Gibt der Android-App deine USB-Webcam, etwa für Online-Spiele. Bei jeder neuen Kamera fragt DartDeck einmal, ob Apps sie benutzen dürfen. Mit dem Schalter wählst du die Apps, mit dem Knopf „Webcams“ oben gibst du einzelne Kameras frei oder sperrst sie. Die App sieht die Webcam nur, solange sie läuft. Ohne freigegebene Webcam ist der Schalter grau und behält seine Stellung. Die Kameras, die Autodarts benutzt, bekommt Android nie.</td></tr>
+<tr><td>GranEye</td><td>Nur bei GranDarts, unter „Sichtbar“: Gibt das Kamerasystem GranEye an die App GranDarts weiter. Steckst du es am Rechner an, fragt DartDeck, ob es GranEye einschalten soll. Mit dem Schalter änderst du das später. Ist GranEye abgesteckt, ist der Schalter grau und behält seine Stellung. GranDarts bekommt den Zugriff dauerhaft. Fragt Android doch einmal danach, erlaube ihn für alle Teile. Andere USB-Geräte sieht Android nicht.</td></tr>
 <tr><td>Zum Play Store</td><td>Erscheint bei Apps aus einer Datei, die es auch im Play Store gibt. Die Daten der App können dabei verloren gehen.</td></tr>
 <tr><td>Entfernen</td><td>Löscht die App mit allen Daten. Bei Browser-Apps verschwindet nur die Kachel.</td></tr></table>
 <h2>Apps aktualisieren</h2>
@@ -147,7 +170,7 @@
 <h2>Dartboard gestalten</h2>
 <p>Unter „Dartboard“ wählst du eine Vorlage und änderst Farben, Zahlenring, Texte und Schriften. Auf jeden der beiden Plätze passt statt Text auch ein Logo. „Als neues Design speichern“ legt es unter eigenem Namen ab, bis zu zwölf sind möglich. „Wie in DartBridge“ übernimmt das Design aus DartBridge.</p>
 <p>Mit „Mit DartBridge abgleichen“ haben beide Programme immer dasselbe Design und dieselben eigenen Designs und Logos, egal wo du etwas änderst oder löschst. Änderst du dasselbe Design auf beiden Seiten, bleiben beide Fassungen. Was beim Abgleich ersetzt oder gelöscht wurde, findest du unter „Frühere Designs“.</p>
-<p>Im Reiter „Autodarts“ schaltest du „In Autodarts verwenden“ ein. Dein Design erscheint dann auf dem gezeichneten Board, nicht auf dem Kamerabild. Dort wählst du auch die Statusanzeige: Ring, Glow, Zahlenring oder beides zusammen. Für andere Browser speicherst du alles als Datei für die Erweiterung Stylus.</p>
+<p>Im Reiter „Autodarts“ schaltest du „In Autodarts verwenden“ ein. Dein Design erscheint dann auf dem gezeichneten Board, nicht auf dem Kamerabild. Dort wählst du auch die Statusanzeige: Ring, Glow, Zahlenring oder beides zusammen.</p>
 <figure><img src="bilder/dartboard-de.webp" alt="Ansicht Dartboard mit eigenem Design"><figcaption>Eigenes Design unter „Dartboard“</figcaption></figure>
 <h2>Dartboard im Hintergrund</h2>
 <p>Im Hintergrund hängt das Board, das du unter „Dartboard“ gewählt hast. Unter „Einstellungen → Anzeige“ stellst du ein, wie kräftig es zu sehen ist. Mit „Größe in DartDeck“ machst du die Scheibe kleiner oder größer. Auf Wunsch hängt das Board auch auf dem Schreibtisch von Fedora.</p>
@@ -179,6 +202,21 @@
 <tr><td>Automatische Anmeldung</td><td>Praktisch im Dartkeller. Jeder, der den Rechner einschaltet, kommt dann aber an deine Daten.</td></tr>
 <tr><td>Ohne Passwortabfragen</td><td>DartDeck fragt nicht mehr nach dem Passwort. Andere Programme fragen weiterhin.</td></tr></table>
 <p>„Einrichtung öffnen“ installiert nach, was noch fehlt.</p>
+<h2>DartDeck als Desktop</h2>
+<p>Schalte unter „Einstellungen → System → Dartrechner“ „Nur DartDeck zeigen“ ein. Der Rechner startet dann direkt in DartDeck, immer im Vollbild. Leiste, Dock und Schreibtisch von GNOME sind nicht zu sehen. Beim Umschalten werden alle Programme geschlossen, und der Rechner meldet sich neu an.</p>
+<table>
+<tr><td>Lautstärke, Netzwerk, Uhrzeit</td><td>Stehen auf jeder Seite unten rechts. Tippe auf den Lautsprecher, um die Lautstärke zu ändern, auf das Netzwerk für WLAN oder Kabel und auf die Uhr für Datum und Uhrzeit.</td></tr>
+<tr><td>Terminal öffnen</td><td>Für die Verwaltung, unter dem Schalter. Schließe das Terminal, um zu DartDeck zurückzukehren.</td></tr>
+<tr><td>Zurück zum Schreibtisch</td><td>Schalte „Nur DartDeck zeigen“ wieder aus.</td></tr></table>
+<p>Im Kneipenmodus liegen Schalter und Terminal hinter der PIN, und Netzwerk und Uhr lassen sich nicht antippen. Beim Sperren schließt DartDeck ein offenes Terminal und die Einstellungen von Fedora.</p>
+<p>Stürzt DartDeck ab, startet es von selbst neu. Klappt das mehrmals nicht, erscheint der normale Schreibtisch. Er erscheint auch, wenn schon die Oberfläche von GNOME beim Start abstürzt.</p>
+<p>Hat der Rechner einen Touchscreen, gibt es auch im Anmeldefenster eine Bildschirmtastatur. Fehlt sie, tippe dort auf das Symbol für Barrierefreiheit und schalte sie ein.</p>
+<h2>Autodarts ausschalten</h2>
+<p>Hast du keine Kameras am Board, schalte unter „Einstellungen → System → Dartrechner“ „Autodarts benutzen“ aus. Autodarts verschwindet dann aus der Leiste und von allen Seiten. DartDeck fragt vorher:</p>
+<table>
+<tr><td>Nur deaktivieren</td><td>Die Wurferkennung läuft nicht mehr. Anmeldung, Kameras und Kalibrierung bleiben erhalten.</td></tr>
+<tr><td>Alles löschen</td><td>Entfernt auch das Programm, seine Einstellungen samt Anmeldung und Kalibrierung und schaltet Autodarts Layouts und Tools for Autodarts aus. Selbst geladene Erweiterungen bleiben.</td></tr></table>
+<p>Schaltest du es wieder ein, ist alles wieder da oder wird neu installiert. Nach dem Löschen musst du dich neu anmelden, die Kameras auswählen und kalibrieren. Kommen deine Würfe von Autodarts, wähle in DartBridge vorher eine andere Quelle.</p>
 <h2>Kneipenmodus</h2>
 <p>Damit Gäste nichts verstellen. In der Leiste bleiben „Spielen“, „Freischalten“ und „Ausschalten“, und DartDeck läuft im Vollbild. Die Knöpfe „Anordnen“ und „Fenster“ verschwinden.</p>
 <ol>
@@ -189,7 +227,7 @@
 <div class="note">Der Kneipenmodus sperrt nur DartDeck, nicht Fedora. Wer eine Tastatur anschließt oder sich mit Fedora auskennt, kommt trotzdem zum Schreibtisch.</div>
 <p>PIN vergessen? Gib im Terminal <kbd>dartdeck --unlock</kbd> ein, am Rechner oder über SSH. Das schaltet den Kneipenmodus aus und löscht die PIN.</p>
 <h2>Unbenutzte Apps</h2>
-<p>Fedora bringt Programme mit, die ein Dartrechner nicht braucht, zum Beispiel LibreOffice, Firefox, Karten und Kalender. Unter „Apps auswählen“ entfernst du sie. Deine Dateien bleiben. Bei der Einrichtung als „Nur zum Dartspielen“ passiert das automatisch.</p>
+<p>Fedora bringt Programme mit, die ein Dartrechner nicht braucht, zum Beispiel LibreOffice, Firefox, Karten und Kalender. Unter „Apps auswählen“ entfernst du sie. Deine Dateien bleiben. Bei der Einrichtung passiert das automatisch, wenn du es dort nicht ausschaltest.</p>
 <p>„Wieder installieren“ holt alles zurück, was DartDeck entfernt hat.</p>
 <h2>Fernzugriff</h2>
 <table>
@@ -210,7 +248,7 @@
 
 <section id="hilfe"><h1>Hilfe bei Problemen</h1>
 <p class="lead">Oft hilft es schon, DartDeck zu beenden und neu zu öffnen. Das geht unter „Einstellungen → Updates und Hilfe → DartDeck beenden“.</p>
-<details><summary>Die App findet kein Board</summary><p>Unter „Spielen“ muss unten „Board bereit“ stehen. Steht dort „Bluetooth aus“, schalte unter „Einstellungen → DartBridge“ das virtuelle Board ein. Schließe danach die App und öffne sie neu.</p></details>
+<details><summary>Die App findet kein Board</summary><p>Unten muss „DartBridge bereit“ stehen. Steht dort „Bluetooth aus“, schalte unter „Einstellungen → DartBridge“ das virtuelle Board ein. Schließe danach die App und öffne sie neu.</p></details>
 <details><summary>Das Board ist verbunden, aber es kommen keine Würfe an</summary><p>Prüfe in DartBridge, ob unter „Quelle“ das Richtige steht und ob dort „aktiv“ eingeschaltet ist. Tippe zum Test auf das gezeichnete Board. Kommt dieser Wurf an, liegt es an der Quelle.</p></details>
 <details><summary>„DartBridge läuft nicht“ oder „DartBridge antwortet nicht“</summary><p>Nach dem Einschalten dauert es einen Moment. Bleibt es dabei, öffne „Einstellungen → System → Dartrechner → Einrichtung öffnen“.</p></details>
 <details><summary>Android zeigt kein Bild oder stürzt ab</summary><p>Beende DartDeck und starte es neu. Hilft das nicht, starte den Rechner neu.</p></details>

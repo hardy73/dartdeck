@@ -6,12 +6,13 @@ import json
 import re
 from pathlib import Path
 
-from . import system
-from .core import AppError
+from . import sitzung, system
+from .core import DATA, AppError
 from .sprache import tr
 
 BAR = "touch@dartdeck"                         # Erweiterung fuer die obere Leiste
 FACE, WINDOWS = "org.gnome.desktop.interface", "org.gnome.desktop.wm.preferences"
+KEPT = DATA / "fensterknoepfe"                 # von system/sitzung/fensterknoepfe
 FILE = Path.home() / ".config/dartdeck/touch.json"
 CSS = tuple(Path.home() / f".config/gtk-{n}.0/gtk.css" for n in (3, 4))
 START, END = "/* --- DartDeck: Fensterknoepfe --- */", "/* --- DartDeck: Ende --- */"
@@ -41,6 +42,12 @@ def _text(path):
         return ""
 
 
+def _buttons():
+    """Knoepfe der Fenster auf dem normalen Schreibtisch; in der DartDeck-Sitzung liegen sie so lange in einer Datei."""
+    kept = _text(KEPT).strip() if sitzung.ACTIVE else ""
+    return (kept or system._run("gsettings", "get", WINDOWS, "button-layout")[1]).strip("'")
+
+
 def read():
     """{"text", "bar", "buttons": Prozent, "extra": Minimieren und Maximieren da?}"""
     saved = _saved()
@@ -50,7 +57,7 @@ def read():
         text = 100
     return {"text": text, "bar": saved.get("bar", 100) if BAR in (system._extensions() or []) else 100,
             "buttons": saved.get("buttons", 100) if START in _text(CSS[1]) else 100,
-            "extra": "maximize" in system._run("gsettings", "get", WINDOWS, "button-layout")[1]}
+            "extra": "maximize" in _buttons()}
 
 
 def panels():
@@ -104,7 +111,7 @@ def set_buttons(value):
 
 def set_extra(on):
     """Minimieren und Maximieren neben dem Schliessen-Knopf; die Seite im Fenster bleibt."""
-    now = system._run("gsettings", "get", WINDOWS, "button-layout")[1].strip("'")
+    now = _buttons()
     left, _, right = now.partition(":")
     sides = [[x for x in side.split(",") if x and x not in ("minimize", "maximize", "close")] for side in (left, right)]
     names = ["minimize", "maximize", "close"] if on else ["close"]
@@ -112,7 +119,11 @@ def set_extra(on):
         sides[0] = [*(reversed(names)), *sides[0]]
     else:
         sides[1] += names
-    system._set(WINDOWS, "button-layout", ":".join(",".join(s) for s in sides))
+    new = ":".join(",".join(s) for s in sides)
+    if sitzung.ACTIVE:
+        KEPT.write_text(f"'{new}'\n")
+    else:
+        system._set(WINDOWS, "button-layout", new)
 
 
 def finger(say=None):

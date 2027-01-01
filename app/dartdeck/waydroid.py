@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import graneye
 from .core import INSTALLED, LOGS, AppError, Cancelled, Refused
 from .sprache import INFO, incoming, tr
 
@@ -71,6 +72,7 @@ class Android:
             for attempt in range(2):
                 if status().get("Session") == "RUNNING":      # fremde oder nach einem Absturz verwaiste Sitzung
                     tool("session", "stop", timeout=60)
+                graneye.allow(ICONS.parent)
                 self._boot(cancelled)
                 wrong = self._wrong()
                 if attempt or not wrong:
@@ -149,6 +151,22 @@ class Android:
     def launch(package):
         tool("app", "launch", package)
         Android.show_all()
+
+    @staticmethod
+    def cameras(package, nodes):
+        """Genau diese Webcams in Android zeigen, [] = keine. Ergebnis: Hat Android sie alle angenommen?"""
+        if not INSTALLED and "DARTDECK_WD_ROOT" not in os.environ:
+            return False
+        helper = Helper("kamera_helper.py")
+        try:
+            if nodes:
+                return helper.ask("show", {"package": package, "cams": nodes})["count"] >= len(nodes)
+            helper.ask("hide")
+            return True
+        except (AppError, OSError):
+            return False
+        finally:
+            helper.close()
 
     @staticmethod
     def end(package):

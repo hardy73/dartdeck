@@ -1,0 +1,6 @@
+[Unit]
+Description=Von der DartDeck-Sitzung zum normalen Schreibtisch
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dartdeck/bin/notausgang

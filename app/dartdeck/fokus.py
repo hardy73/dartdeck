@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRect, QRectF, QStandardPaths, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QDialog, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import core, kamera, schaerfe, testblatt, ui
 from .core import AppError
@@ -293,7 +293,7 @@ class Curve(QWidget):
 
 
 # ---------------------------------------------------------------- Fenster
-class Fokus(QDialog):
+class Fokus(ui.Dialog):
     told = Signal(object, str, object)     # Worker, was, Wert
     ready = Signal(object, str)            # Kameras, Fehlertext
     back = Signal(str)                     # Autodarts laeuft wieder: "" oder Fehlertext

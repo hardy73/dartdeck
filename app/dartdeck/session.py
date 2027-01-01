@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-from . import core
+from . import core, webcam
 from .core import AppError, Cancelled
 from .waydroid import BLUETOOTH_PORT, Helper
 from .sprache import tr
@@ -46,6 +46,7 @@ class Session(QObject):
         self.picture = threading.Event()   # setzt das Hauptfenster, sobald Android ein Bild liefert
         self.lost = threading.Event()      # das Bild war zwischendurch weg
         self.board = self.opened = False
+        self.cams = []                     # diese Webcams sieht Android gerade
 
     def start(self):
         threading.Thread(target=self._run, daemon=False).start()
@@ -96,6 +97,7 @@ class Session(QObject):
                 if package:
                     self._install(package)
             boots = self._boots_again()        # vor dem Oeffnen: gerade dabei stuerzt Android am ehesten ab
+            self._cameras()                    # vor dem Oeffnen: Manche Apps suchen nur beim Start nach einer Kamera
             self._launch()
             self._connect_board()
             self.ready.emit()
@@ -103,6 +105,7 @@ class Session(QObject):
             while not self.stop_event.wait(1):
                 if not self.android.running():
                     raise AppError(tr("Android wurde unerwartet beendet."))
+                self._cameras()
                 if self.lost.is_set():
                     self.lost.clear()
                     now = self._boots_again()
@@ -121,9 +124,19 @@ class Session(QObject):
         finally:
             if self.board:
                 core.dartbridge(self.cfg, {"on": False}, timeout=20)
+            if self.cams and self.android.running():
+                self.android.cameras(self.app.package, [])
             if self.opened and self.android.running():
                 self.android.end(self.app.package)     # sonst laeuft sie unsichtbar weiter und haelt etwa GranEye fest
             self.finished.emit()
+
+    def _cameras(self):
+        """Webcams zeigen, wenn der Schalter der App an ist; auch wenn man sie erst waehrend des Spiels ansteckt."""
+        want = webcam.find(self.cfg) if not self.tool and self.app.package in self.cfg.cam_apps else []
+        if want != self.cams:
+            self.cams = want
+            if not self.android.cameras(self.app.package, [c.node for c in want]):
+                self.notice.emit(tr("Android hat die Webcam nicht angenommen."))
 
     def _boots_again(self):
         """Startzaehler von Android; wartet, solange die Oberflaeche gerade neu hochfaehrt."""

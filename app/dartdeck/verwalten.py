@@ -6,12 +6,12 @@ import urllib.parse
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QFileDialog, QHBoxLayout, QLineEdit, QProgressBar, QPushButton, QVBoxLayout,
-                               QWidget)
+                               QDialog, QWidget)
 
-from . import autodarts, core, finder, graneye, ui, waydroid, webapps
+from . import autodarts, core, finder, graneye, ui, waydroid, webapps, webcam
 from .sprache import tr
 
-GRANDARTS = "jp.luxza.GranDarts"          # die einzige App fuer GranEye
+GRANDARTS = graneye.APP
 FORMATS = {"landscape": tr("Quer"), "portrait": tr("Hoch")}
 KINDS = {"android": tr("Android-App"), "web": tr("Browser-App")}
 JOINED = """
@@ -22,6 +22,138 @@ QPushButton#first { border-top-left-radius: 12px; border-bottom-left-radius: 12p
 QPushButton#last { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
 QPushButton:checked:disabled { background: #24382f; color: #8fa399; border-color: #3a5a4b; }
 """
+
+
+class CamBox(ui.Dialog):
+    """Neue Kameras: Welche darf Android haben, und beim ersten Mal, welche Apps?"""
+
+    def __init__(self, win, cams, apps):
+        """cams [(webcam.Cam, sieht aus wie eine Board-Kamera?)], apps [(Paketname, Name)] oder [] = schon gewaehlt"""
+        super().__init__(win)
+        self.setWindowTitle(tr("Webcam"))
+        width, height = ui.room(self)
+        self.setFixedWidth(min(660, width))
+        box = QVBoxLayout(self)
+        box.setContentsMargins(32, 28, 32, 24)
+        box.setSpacing(18)
+        one = len(cams) == 1
+        self.cams = [c for c, _ in cams]
+        head = tr("{name} ist angeschlossen", name=cams[0][0].name) if one else tr("Neue Kameras sind angeschlossen")
+        if one:
+            text = tr("Welche Apps dürfen sie benutzen?") if apps else tr("Dürfen die Apps mit eingeschalteter Webcam sie benutzen?")
+            if cams[0][1]:
+                text = tr("Gleiche Bauart wie deine Autodarts-Kameras. Gehört sie ans Board, wähle „Nein“.") + "\n" + text
+        else:
+            text = tr("Welche dürfen Android-Apps als Webcam benutzen? Kameras für dein Board lässt du aus.")
+        text += "\n" + tr("Eine App sieht die Webcam nur, solange sie läuft. Unter „Apps verwalten“ änderst du das jederzeit.")
+        for lab in (ui.label(head, "heading", wrap=True), ui.label(text, "muted", wrap=True)):
+            box.addWidget(lab)
+            lab.ensurePolished()
+            lab.setMinimumHeight(lab.heightForWidth(self.width() - 64))
+        inner = QWidget()
+        self.rows = QVBoxLayout(inner)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        self.rows.setSpacing(4)
+        self.of_cams, self.of_apps = [], {}
+        if not one:
+            for cam, board in cams:
+                self.of_cams.append(self.add(cam.name, not board, tr("Gleiche Bauart wie am Board") if board else ""))
+            if apps:
+                self.rows.addSpacing(8)
+                self.rows.addWidget(ui.label(tr("Für diese Apps:"), "muted"))
+        for package, title in apps:
+            self.of_apps[package] = self.add(title, True)
+        lines = len(self.of_cams) + len(apps)
+        if lines:
+            area = ui.scroll_area(inner)
+            inner.ensurePolished()
+            area.setFixedHeight(max(100, min(inner.sizeHint().height() + 4, height - 360)))
+            box.addWidget(area)
+        last = QHBoxLayout()
+        last.setSpacing(16)
+        last.addStretch()
+        last.addWidget(ui.button(tr("Nein"), self.reject))
+        self.b_ok = ui.button(tr("Freigeben"), self.accept, "primary")
+        last.addWidget(self.b_ok)
+        box.addLayout(last)
+        self.count()
+
+    def add(self, title, on, note=""):
+        row, words, t = QHBoxLayout(), QVBoxLayout(), ui.Toggle(title, lambda _: self.count())
+        words.setSpacing(0)
+        words.addWidget(ui.label(title, wrap=True))
+        if note:
+            words.addWidget(ui.label(note, "small"))
+        t.setChecked(on)
+        row.addLayout(words, 1)
+        row.addWidget(t)
+        self.rows.addLayout(row)
+        return t
+
+    def count(self):
+        self.b_ok.setEnabled((not self.of_cams or any(t.isChecked() for t in self.of_cams))
+                             and (not self.of_apps or bool(self.apps())))
+
+    def apps(self):
+        return [p for p, t in self.of_apps.items() if t.isChecked()]
+
+    def answers(self, yes):
+        return [(c, yes and (not self.of_cams or self.of_cams[i].isChecked())) for i, c in enumerate(self.cams)]
+
+
+class CamList(ui.Dialog):
+    """Alle angesteckten Kameras, jede laesst sich freigeben oder sperren."""
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.cfg, self.seen = win.cfg, None
+        self.setWindowTitle(tr("Webcams"))
+        width, self.most = ui.room(self)
+        self.setFixedWidth(min(720, width))
+        box = QVBoxLayout(self)
+        box.setContentsMargins(32, 28, 32, 24)
+        box.setSpacing(18)
+        text = ui.label(tr("Freigegebene Webcams bekommen alle Apps, bei denen der Webcam-Schalter an ist. Kameras von "
+                           "Autodarts bleiben immer gesperrt."), "muted", wrap=True)
+        box.addWidget(text)
+        text.ensurePolished()
+        text.setMinimumHeight(text.heightForWidth(self.width() - 64))
+        self.area = ui.scroll_area(QWidget())
+        box.addWidget(self.area)
+        box.addWidget(ui.button(tr("Schließen"), self.accept, "primary"), 0, Qt.AlignRight)
+        self.fill()
+        self.timer = QTimer(self, interval=1500)
+        self.timer.timeout.connect(self.fill)
+        self.timer.start()
+
+    def fill(self):
+        now = webcam.look(self.cfg)
+        if now == self.seen:
+            return
+        self.seen = now
+        inner = QWidget()
+        rows = QVBoxLayout(inner)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(8)
+        for cam, state in now:
+            text = {webcam.BOARD: tr("Von Autodarts benutzt"), True: tr("Für Android-Apps freigegeben"),
+                    False: tr("Gesperrt")}.get(state, tr("Noch nicht freigegeben"))
+            if state is not webcam.BOARD and webcam.like_board(self.cfg, cam):
+                text += " · " + tr("Gleiche Bauart wie am Board")
+            row = ui.SwitchRow(cam.name, text, lambda on, c=cam: self.switch(c, on))
+            row.set(state is True, state is not webcam.BOARD)
+            rows.addWidget(row)
+        if not now:
+            rows.addWidget(ui.label(tr("Es ist keine Webcam angeschlossen."), wrap=True))
+        rows.addStretch()
+        self.area.setWidget(inner)
+        inner.ensurePolished()
+        self.area.setFixedHeight(max(90, min(inner.sizeHint().height() + 4, self.most - 220)))
+        QTimer.singleShot(0, self, self.adjustSize)
+
+    def switch(self, cam, on):
+        webcam.decide(self.cfg, [(cam, on)])
+        QTimer.singleShot(0, self, self.fill)  # erst wenn der Schalter fertig ist: fill ersetzt ihn
 
 
 class Row:
@@ -61,6 +193,12 @@ class Row:
             self.eye_text = ui.label("", "small")
             corner.addWidget(self.eye, 0, Qt.AlignRight)
             corner.addWidget(self.eye_text, 0, Qt.AlignRight)
+        self.cam = None
+        if have and kind == "android":
+            self.cam = ui.Toggle(tr("Webcam für {name}", name=self.known), lambda on: view.set_cam(app.package, on))
+            self.cam_text = ui.label("", "small")
+            corner.addWidget(self.cam, 0, Qt.AlignRight)
+            corner.addWidget(self.cam_text, 0, Qt.AlignRight)
         corner.addStretch()
         head.addLayout(corner)
         last = QHBoxLayout()
@@ -111,6 +249,11 @@ class Row:
             on = app.package not in cfg.hidden
             self.shown.setChecked(on)
             self.shown_text.setText(tr("Sichtbar") if on else tr("Ausgeblendet"))
+        if self.cam:
+            on = app.package in cfg.cam_apps
+            self.cam.setChecked(on)
+            self.cam.setEnabled(bool(view.cams))       # behaelt abgesteckt seine Stellung
+            self.cam_text.setText(tr("Webcam an") if on else tr("Webcam aus"))
         eye = ""
         if self.eye:
             on = graneye.enabled()
@@ -214,6 +357,7 @@ class Verwalten(ui.View):
         self.offered = list(finder.BUILTIN)
         self.eye_busy = False              # Android wird gerade fuer GranEye umgestellt
         self.eye_there, self.eye_gone = bool(graneye.find()), 0        # angesteckt? sonst: seit wie vielen Blicken weg
+        self.cams, self.unknown = webcam.find(self.cfg), []        # freigegebene und unbekannte Kameras
         self.eye_set.connect(self.on_eye_set)
         self.eye_end.connect(win.on_close)
         self.busy = self.searching = self.searched = self.adding = False
@@ -225,9 +369,11 @@ class Verwalten(ui.View):
         self.icons.connect(self.refresh)
         self.page.connect(self.on_page)
         self.b_own = ui.button(tr("Eigene App laden"), self.to_own)
-        self.top.addWidget(self.b_own)
+        self.add_top(self.b_own)
+        self.b_cams = ui.button(tr("Webcams"), self.list_cams)
+        self.add_top(self.b_cams)
         self.b_again = ui.button(tr("Neu suchen"), self.search)
-        self.top.addWidget(self.b_again)
+        self.add_top(self.b_again)
         self.hint = ui.label(tr("Erst die laufende App schließen, dann kannst du hier etwas ändern."), "muted", wrap=True)
         self.hint.hide()
         self.box.addWidget(self.hint)
@@ -291,7 +437,7 @@ class Verwalten(ui.View):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         tight = self.width() < 700
-        self.b_own.setHidden(tight)        # sonst fehlt der Platz fuer die Ueberschrift
+        self.b_own.setHidden(self.width() < 900)        # sonst fehlt der Platz fuer die Ueberschrift
         self.own_row.setDirection(QBoxLayout.TopToBottom if tight else QBoxLayout.LeftToRight)
 
     def shown(self):
@@ -305,6 +451,7 @@ class Verwalten(ui.View):
 
     def set_state(self, state):
         self.look_eye()
+        self.look_cam()
         if state.busy == self.busy:
             return
         self.busy = state.busy
@@ -315,7 +462,7 @@ class Verwalten(ui.View):
         """[(App, Art, installiert, Hersteller)] in der Reihenfolge der Anzeige."""
         cfg = self.cfg
         makers = {p: maker for p, _, maker in self.offered}
-        out = [(self.win.autodarts, "web", autodarts.installed(), "Autodarts")]
+        out = [] if cfg.autodarts_off else [(self.win.autodarts, "web", autodarts.installed(), "Autodarts")]
         out += [(a, "android", a.installed, makers.get(a.package, "")) for a in cfg.apps]
         out += [(a, "web", True, "") for a in cfg.web]
         there = {a.package for a in cfg.apps + cfg.web}
@@ -401,11 +548,9 @@ class Verwalten(ui.View):
             self.cfg.eye_asked = True
             self.cfg.save()
         game = self.win.session            # gibt es nur bei der Frage von selbst, sonst ist die Karte gesperrt
-        if on and not self.win.ask_over_game(tr("GranEye über USB"), question, tr(
-                "Das laufende Spiel und Android werden dafür beendet. Öffne danach GranDarts. Es fragt beim ersten Mal, ob es "
-                "auf die USB-Geräte zugreifen darf. Erlaube das für alle Teile von GranEye.") if game else tr(
-                "Android wird dafür beendet und startet mit der nächsten App neu. GranDarts fragt danach beim ersten Mal, ob es "
-                "auf die USB-Geräte zugreifen darf. Erlaube das für alle Teile von GranEye."), tr("Einschalten"), tr("Nein")):
+        if on and not self.win.over_game(lambda: ui.ask(self.win, tr("GranEye über USB"), question, tr(
+                "Das laufende Spiel und Android werden dafür beendet. Öffne danach GranDarts.") if game else tr(
+                "Android wird dafür beendet und startet mit der nächsten App neu."), tr("Einschalten"), tr("Nein"))):
             return self.show_eye()
         self.eye_busy = True
         self.show_eye()
@@ -441,6 +586,50 @@ class Verwalten(ui.View):
         if problem:
             ui.tell(self.win, tr("GranEye über USB"), problem, True)
         self.win.resume_game(game)         # laeuft noch, wenn das Passwort abgelehnt wurde
+
+    # ------------------------------------------------------------ Webcam
+    def look_cam(self):
+        """Alle paar Sekunden: Was ist angesteckt, und ist etwas Unbekanntes dabei?"""
+        webcam.remember(self.cfg)
+        now = webcam.look(self.cfg)
+        cams, unknown = [c for c, s in now if s is True], [c for c, s in now if s is None]
+        changed, calm = bool(cams) != bool(self.cams), unknown == self.unknown
+        self.cams, self.unknown = cams, unknown
+        if changed:
+            self.show_cams()
+        if calm and self.may_ask_cam():        # erst wenn sich alle gemeldet haben: mehrere zugleich, eine Frage
+            QTimer.singleShot(0, self, self.offer_cam)
+
+    def show_cams(self):
+        for row in self.rows.values():
+            if row.cam:
+                row.show()
+
+    def may_ask_cam(self):
+        return bool(self.unknown and any(r.cam for r in self.rows.values()) and self.win.can_ask())
+
+    def offer_cam(self):
+        if not self.may_ask_cam():
+            return
+        apps = [(p, r.known) for p, r in self.rows.items() if r.cam]
+        chosen = any(p in self.cfg.cam_apps for p, _ in apps)
+        window = CamBox(self.win, [(c, webcam.like_board(self.cfg, c)) for c in self.unknown], [] if chosen else apps)
+        yes = self.win.over_game(lambda: window.exec() == QDialog.Accepted, True)
+        if yes and window.of_apps:
+            self.cfg.cam_apps = window.apps()
+        webcam.decide(self.cfg, window.answers(yes))       # ein laufendes Spiel bekommt sie gleich, siehe session.py
+        self.look_cam()
+        self.show_cams()
+
+    def list_cams(self):
+        CamList(self.win).exec()
+        self.look_cam()
+        self.show_cams()
+
+    def set_cam(self, package, on):
+        self.cfg.cam_apps = [p for p in self.cfg.cam_apps if p != package] + ([package] if on else [])
+        self.cfg.save()
+        self.show_cams()
 
     # ------------------------------------------------------------ Suche
     def search(self):

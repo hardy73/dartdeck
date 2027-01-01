@@ -5,12 +5,12 @@ import json
 import threading
 import time
 
-from PySide6.QtCore import QBuffer, QIODevice, QPointF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPointF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPen, QPixmap, QRadialGradient
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit,
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from . import abgleich, autodarts_brett, designs, logo_editor, scheibe, ui
+from . import abgleich, designs, logo_editor, scheibe, ui
 from .core import AppError
 from .farben import Chooser, Dot, Dots, choose
 from .sprache import CODE, tr
@@ -23,6 +23,7 @@ RINGS = ((tr("Wie Autodarts"), ""), (tr("Ring"), "ring"), (tr("Glow"), "glow"), 
          (tr("Zahlenring + Glow"), "numbers_glow"), (tr("Aus"), "off"))
 BLINKS = ((tr("Blinken"), "blink"), (tr("Pulsieren"), "pulse"), (tr("Ruhig"), "off"))
 READY = "#1fbf4a"
+SCROLL = 16                                # so breit ist der Rollbalken, siehe STYLE in ui.py
 TABS = (tr("Designs"), tr("Farben"), tr("Zahlen"), tr("Texte"), "Autodarts")
 
 
@@ -91,7 +92,7 @@ class Board(QWidget):
                      self.pix)
 
 
-class NameBox(QDialog):
+class NameBox(ui.Dialog):
     def __init__(self, parent, title, name):
         super().__init__(parent)
         self.setWindowTitle(title)
@@ -119,7 +120,7 @@ class NameBox(QDialog):
         return box.name.text().strip() if box.exec() == QDialog.Accepted else ""
 
 
-class Earlier(QDialog):
+class Earlier(ui.Dialog):
     """Designs aus den Sicherungen des Abgleichs"""
 
     def __init__(self, parent, items):
@@ -166,19 +167,31 @@ class Dartboard(ui.View):
         lay = QVBoxLayout(self.side)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
-        row, self.tabs, self.stack = QHBoxLayout(), QButtonGroup(self), QStackedWidget()
+        self.tab_row, self.tabs, self.stack = QWidget(), QButtonGroup(self), QStackedWidget()
+        self.tab_row.setMinimumWidth(1)        # sonst liesse sich das Fenster nicht schmaler ziehen
+        row = QHBoxLayout(self.tab_row)
+        row.setContentsMargins(0, 0, SCROLL, 0)
         row.setSpacing(8)
+        self.tab_row.setStyleSheet("QPushButton { padding: 0 6px; }")
         for i, (name, build) in enumerate(zip(TABS, (self._designs, self._colors, self._numbers, self._texts, self._autodarts))):
             b = ui.button(name, lambda i=i: self.open_tab(i))
             b.setCheckable(True)
-            b.setStyleSheet("QPushButton { padding: 0 6px; min-height: 52px; }")
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setFocusPolicy(Qt.TabFocus)
+            b.setProperty("head", True)
             self.tabs.addButton(b, i)
             row.addWidget(b, 1)
-            self.stack.addWidget(ui.scroll_area(ui.Columns([[build]] if i != 3 else [[lambda l: self._slot(l, 1),
-                                                                                       lambda l: self._slot(l, 2)]])))
-        lay.addLayout(row)
+            area = ui.scroll_area(ui.Columns([[build]] if i != 3 else [[lambda l: self._slot(l, 1),
+                                                                        lambda l: self._slot(l, 2)]]))
+            # Auch ohne Rollbalken bleibt sein Platz frei: So sind alle Reiter gleich breit
+            area.verticalScrollBar().rangeChanged.connect(
+                lambda _low, high, a=area: a.setViewportMargins(0, 0, 0 if high else SCROLL, 0))
+            area.setViewportMargins(0, 0, SCROLL, 0)
+            self.stack.addWidget(area)
+        self.side_lay = lay
         lay.addWidget(self.stack, 1)
+        self.top.addWidget(self.tab_row)
+        self.side.installEventFilter(self)
         self.frame.addWidget(self.side, 1)
         self.box.addLayout(self.frame, 1)
         self.saver = QTimer(self, singleShot=True, interval=600)
@@ -198,6 +211,25 @@ class Dartboard(ui.View):
         self.board.setMaximumHeight(max(200, round(self.height() * .36)) if tall else 16777215)
         self.side.setMaximumWidth(16777215 if tall else 640)
         self.side.setMinimumWidth(0 if tall else 480)
+        if tall == (self.top.indexOf(self.tab_row) >= 0):
+            if tall:                           # untereinander: die Reiter stehen direkt ueber den Einstellungen
+                self.tab_row.setMinimumWidth(1)
+                self.tab_row.setMaximumWidth(ui.Columns.MOST + SCROLL)      # breiter werden auch die Karten nicht
+                self.side_lay.insertWidget(0, self.tab_row)
+            else:
+                self.top.addWidget(self.tab_row)
+            self.tab_row.show()
+        self.fit_tabs()
+
+    def fit_tabs(self):
+        """Die Reiter in der Kopfleiste sind zusammen genau so breit wie die Einstellungen darunter."""
+        if self.top.indexOf(self.tab_row) >= 0:
+            self.tab_row.setFixedWidth(self.side.width())
+
+    def eventFilter(self, thing, e):
+        if e.type() == QEvent.Resize:
+            self.fit_tabs()
+        return False
 
     def open_tab(self, i):
         self.stack.setCurrentIndex(i)
@@ -411,11 +443,6 @@ class Dartboard(ui.View):
                                "Rot: nicht erreichbar."), "muted", wrap=True))
         self.ring_note = ui.label(tr("Für den Zahlenring muss „In Autodarts verwenden“ an sein."), "muted", wrap=True)
         lay.addWidget(self.ring_note)
-        lay.addSpacing(6)
-        lay.addWidget(ui.label(tr("Andere Browser"), "heading"))
-        lay.addWidget(ui.label(tr("Speichert Design und Statusanzeige als Datei für die Browser-Erweiterung Stylus. Nach "
-                               "einer Änderung musst du sie dort neu laden."), "muted", wrap=True))
-        lay.addWidget(ui.button(tr("Als Datei speichern …"), self.export))
         lay.addWidget(ui.label(tr("Ändert nur das Aussehen im Browser und kommt nicht von Autodarts."), "muted", wrap=True))
         self.sync.append(self.show_autodarts)
 
@@ -658,22 +685,6 @@ class Dartboard(ui.View):
         self.cfg.save()
         self.win.paint_board()
 
-    def export(self):
-        if not self.cfg.autodarts_board and not self.cfg.ring:
-            return ui.tell(self, tr("Andere Browser"), tr("Schalte zuerst „In Autodarts verwenden“ ein oder wähle eine "
-                           "Statusanzeige."))
-        self.store()
-        name, _ = QFileDialog.getSaveFileName(self, tr("Als Datei speichern"), "dartdeck-board.user.css", "Stylus (*.user.css)")
-        if not name:
-            return
-        try:
-            with open(name, "w") as f:
-                f.write(autodarts_brett.stylus(self.cfg))
-        except OSError as e:
-            return ui.tell(self, tr("Als Datei speichern"), str(e), True)
-        ui.tell(self, tr("Als Datei speichern"), tr("Gespeichert.") + "\n\n" + tr("Zieh die Datei im anderen Browser in die "
-                "Verwaltung von Stylus und bestätige dort „Stil installieren“."))
-
     # ------------------------------------------------------------ DartBridge
     def ask_bridge(self):
         """Design aus DartBridge holen: zum Zeigen, solange man ihm folgt, sonst fuer die Kachel."""
@@ -706,6 +717,12 @@ class Dartboard(ui.View):
         if new:
             self.waiting.append("own")
             self.drawer.start()
+
+    def refresh(self):
+        off, last = self.cfg.autodarts_off, len(TABS) - 1
+        self.tabs.button(last).setVisible(not off)
+        if off and self.stack.currentIndex() == last:
+            self.open_tab(0)
 
     def shown(self):
         self.asked = time.monotonic()

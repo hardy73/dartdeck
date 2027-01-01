@@ -1,0 +1,3 @@
+#!/bin/bash
+# Laeuft per pkexec als root, laut de.dartdeck.policy ohne Passwort: beendet die Sitzung und meldet neu an. Nimmt nichts an.
+exec /usr/bin/systemctl --no-block restart gdm.service

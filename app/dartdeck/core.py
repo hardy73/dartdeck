@@ -58,7 +58,6 @@ class Config:
     android_language: str = ""       # diese Sprache hat Android schon uebernommen
     android_keyboard: str = ""       # ebenso seine Tastatur
     android_slim: dict = field(default_factory=dict)       # {"night": Design davor}, wenn Android aufgeraeumt ist
-    dartbridge_language: str = ""    # ebenso DartBridge im eingebauten Browser
     bt_mode: str = "dartbridge"      # dartbridge | off
     dartbridge: str = "http://127.0.0.1:3190"
     fullscreen: bool = True          # Android-Apps im Vollbild
@@ -79,10 +78,20 @@ class Config:
     board: str = "own"               # Design des Boards: own = aus DartBridge | mine = aus designs.py | Schluessel aus
                                      # scheibe.DESIGNS (bis 4.7)
     board_file: str = ""             # zuletzt gezeichnetes Bild
+    speaker_auto: bool = True        # Bluetooth-Lautsprecher nach dem Start verbinden, siehe lautsprecher.py
+    speaker: str = ""                # der zuletzt verbundene (Pfad bei BlueZ)
+    matrix_on: bool = False          # Dartroom Matrix hat eine eigene Seite, siehe matrix_seite.py
+    matrix: str = ""                 # ihre Adresse im Netz, "" = noch nie gefunden
+    autodarts_off: bool = False      # Autodarts ist abgeschaltet und nirgends zu sehen, siehe autodarts_karte.py
+    autodarts_ext: list = field(default_factory=list)      # Browser-Erweiterungen, die beim Loeschen eingeschaltet waren
+    darts_hub: bool = False          # darts-hub mit DartDeck starten, siehe darts_hub.py
     autodarts_board: bool = False    # dieses Design auch in Autodarts
     ring: str = ""                   # Statusanzeige in Autodarts, siehe autodarts_brett.RINGS
     ring_size: int = 4               # ihre Staerke, 1 bis 10
     ring_blink: str = "blink"        # solange das Board startet oder kalibriert: blink | pulse | off
+    cam_apps: list = field(default_factory=list)    # Paketnamen, die eine Webcam bekommen, siehe webcam.py
+    cams: dict = field(default_factory=dict)        # {Kamera: darf Android sie haben?}, siehe webcam.py
+    board_cams: list = field(default_factory=list)  # Kameras von Autodarts, nie fuer Android
     eye_asked: bool = False          # nach dem angesteckten GranEye schon gefragt; gilt bis zum Abstecken
     board_sync: bool = False         # Designs mit DartBridge abgleichen, siehe abgleich.py
     wallpaper: bool = False          # dasselbe Board auch auf dem Schreibtisch
@@ -147,6 +156,7 @@ class Config:
     def removed(self, package):
         """Die vorgemerkte App ist in Android jetzt wirklich weg."""
         self.remove = [p for p in self.remove if p != package]
+        self.cam_apps = [p for p in self.cam_apps if p != package]
         self.save()
 
     def play_ready(self):

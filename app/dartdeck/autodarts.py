@@ -2,6 +2,7 @@
 import json
 import os
 import platform
+import shutil
 import subprocess
 import time
 import tomllib
@@ -234,6 +235,22 @@ def install(say):
     (core.LOGS / "autodarts.log").write_text(out)
     if p.returncode or not installed():
         raise AppError(tr("Autodarts ließ sich nicht installieren.\n\n") + out.strip()[-500:])
+    switch_on(say)
+
+
+def enabled():
+    """Startet der Dienst von selbst?"""
+    try:
+        return subprocess.run(["systemctl", "--user", "is-enabled", "--quiet", "autodarts.service"], stdin=subprocess.DEVNULL,
+                              timeout=10, check=False).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def switch_on(say):
+    """Dienst einschalten; fehlt Autodarts, wird es vorher installiert."""
+    if not installed():
+        return install(say)
     say(tr("Autodarts wird gestartet …"))
     if not UNIT.exists():
         UNIT.parent.mkdir(parents=True, exist_ok=True)
@@ -241,3 +258,25 @@ def install(say):
     _systemctl("daemon-reload")
     _systemctl("enable", "autodarts.service")
     start()
+
+
+def switch_off():
+    """Beenden und nicht mehr von selbst starten; alle Einstellungen bleiben."""
+    if UNIT.exists():
+        _systemctl("disable", "--now", "autodarts.service")
+
+
+def delete():
+    """Programm, Einstellungen, Anmeldung und Kalibrierung loeschen, wie „--headless --purge“ des Installers, nur ohne
+    Internet. Vorher switch_off(). Autodarts Desktop, ein eigenes Programm, bleibt."""
+    for name in ("autodarts", "ad"):
+        link = Path.home() / ".local/bin" / name
+        if link.is_symlink() and link.resolve() == BINARY:
+            link.unlink()
+    UNIT.unlink(missing_ok=True)
+    _systemctl("daemon-reload")
+    for folder in (BINARY.parent, CONFIG.parent, Path.home() / ".local/state/autodarts"):
+        if folder.is_symlink():
+            folder.unlink()
+        elif folder.exists():
+            shutil.rmtree(folder)

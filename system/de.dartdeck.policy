@@ -31,6 +31,26 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/ende_helper.py</annotate>
   </action>
+  <!-- Ohne Passwort: Der angemeldete Benutzer darf seine Kameras ohnehin benutzen. -->
+  <action id="de.dartdeck.camera">
+    <description>Share a webcam with an app in Android</description>
+    <description xml:lang="de">Webcam an eine App in Android geben</description>
+    <message>DartDeck wants to share a webcam with an app in Android.</message>
+    <message xml:lang="de">DartDeck möchte eine Webcam an eine App in Android geben.</message>
+    <icon_name>dartdeck</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/app/dartdeck/kamera_helper.py</annotate>
+  </action>
+  <!-- Ohne Passwort: Abmelden und neu starten darf der angemeldete Benutzer ohnehin. -->
+  <action id="de.dartdeck.session">
+    <description>Switch between DartDeck and the normal desktop</description>
+    <description xml:lang="de">Zwischen DartDeck und dem normalen Schreibtisch wechseln</description>
+    <message>DartDeck wants to switch the desktop.</message>
+    <message xml:lang="de">DartDeck möchte den Desktop wechseln.</message>
+    <icon_name>dartdeck</icon_name>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/dartdeck/bin/neu-anmelden</annotate>
+  </action>
   <!-- Ohne Passwort: Der Helfer nimmt nichts vom Benutzer an und installiert nur unterschriebene neuere Fassungen. -->
   <action id="de.dartdeck.update">
     <description>Update DartDeck</description>
