@@ -1,11 +1,11 @@
 {
-  "version": "0.9.5",
+  "version": "0.9.6",
   "date": "2027-01-01",
-  "notes": "Behoben: In manchen WLANs wurde dartmatrix.local zwei Minuten nach dem Start nicht mehr gefunden, dann kamen zum Beispiel die Würfe von DartBridge nicht an.",
+  "notes": "Gibt es mehrere WLAN-Zugangspunkte mit demselben Namen, nimmt die Matrix den stärksten und wechselt später, wenn der Empfang schwach wird. Bei schlechtem Netz bleibt sie beim Update nicht mehr minutenlang stehen; hängt sie doch einmal fest, startet sie von selbst neu.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5338480,
-    "sha256": "426be2d6bdabf5cf7e00c93242f6a4f20fd053e1e3467fc792e0215be86d82d2"
+    "size": 5339504,
+    "sha256": "7c27a7311609673ec0df66ac1e5cf69536e396cade11e5ffddfca8fdf36f20cd"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
