@@ -20,6 +20,10 @@ ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, http.client.
 _OPEN = urllib.request.build_opener(urllib.request.ProxyHandler({})).open     # nur fuer Geraete im eigenen Netz
 
 
+class Aborted(AppError):
+    """Die Matrix hat das Update nicht zu Ende gebracht und laeuft mit der alten Fassung weiter."""
+
+
 @dataclass
 class Part:
     key: str                             # "dartbridge" | "matrix"
@@ -179,7 +183,20 @@ def look_matrix(cfg):
 
 
 def install_matrix(part, say):
+    """Ein Abbruch laesst die alte Firmware stehen, also darf es einen zweiten Versuch geben, etwa bei schwachem WLAN."""
     url = f"http://{part.host}/api/online"
+    try:
+        return _load_matrix(part, say, url)
+    except Aborted:
+        say(tr("Das Update der Matrix wurde unterbrochen, zweiter Versuch"))
+    try:
+        _json(url + "/check", b"", timeout=25)       # nach einem Neustart kennt sie die neue Fassung nicht mehr
+    except ERRORS:
+        pass
+    _load_matrix(part, say, url)
+
+
+def _load_matrix(part, say, url):
     say(tr("Dartroom Matrix {new} wird geladen", new=part.new))
     try:
         answer = _json(url + "/install?part=app", b"", timeout=15)
@@ -192,7 +209,7 @@ def install_matrix(part, say):
         raise AppError(tr("Die Matrix antwortet nicht.")) from e
     if not answer.get("ok"):
         raise AppError(tr("Die Matrix meldet: {error}", error=str(answer.get("error", ""))[:300]))
-    done, quiet = False, 0
+    done, quiet, idle = False, 0, 0
     for _ in range(600):                 # Laden und Schreiben dauert meist ein bis zwei Minuten
         time.sleep(1)
         try:
@@ -207,7 +224,11 @@ def install_matrix(part, say):
             return
         upd = info.get("update") or {}
         if upd.get("state") == 3:
-            raise AppError(tr("Die Matrix meldet: {error}", error=str(upd.get("error", ""))[:300]))
+            raise Aborted(tr("Die Matrix meldet: {error}", error=str(upd.get("error", ""))[:300]))
+        idle = 0 if upd.get("state") else idle + 1
+        if idle > 2:                     # sie laedt nicht mehr und hat noch die alte Fassung
+            raise Aborted(tr("Das Update wurde unterbrochen, auf der Matrix läuft weiter Version {have}. Steht sie weit vom "
+                             "Router weg, kann schwaches WLAN der Grund sein. Versuche es noch einmal.", have=part.have))
         if upd.get("state") == 1 and upd.get("total"):
             say(tr("Dartroom Matrix {new} wird geladen: {percent} %", new=part.new,
                    percent=int(100 * upd.get("done", 0) / upd["total"])))
@@ -218,6 +239,21 @@ def install_matrix(part, say):
 
 
 # ------------------------------------------------------------ zusammen
+def versions(cfg):
+    """Nur die installierten Versionen, schnell und ohne Internet: {key: Version}; wer nicht antwortet, fehlt."""
+    found = {}
+    if have := str((bridge_status(cfg, 2) or {}).get("version", "")):
+        found["dartbridge"] = have
+    if cfg.matrix_on and cfg.matrix:
+        try:
+            info = _json(f"http://{cfg.matrix}/api/online", timeout=4)
+            if not (info.get("update") or {}).get("state"):
+                found["matrix"] = str(info.get("current", ""))
+        except ERRORS:
+            pass
+    return found
+
+
 def look(cfg, beta):
     """Teile, die es auf diesem Rechner und im Netz gibt; ein Teil, das nicht antwortet, fehlt einfach."""
     found = []

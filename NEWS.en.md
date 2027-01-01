@@ -1,5 +1,9 @@
 # What's new in DartDeck
 
+## 4.23.2
+- Updates: if the Dartroom Matrix update is interrupted, DartDeck notices right away and tries once more. If it fails again, the reason is shown.
+- The “Updates” page notices by itself when DartBridge or the matrix has changed. “Search again” lets you check at any time.
+
 ## 4.23.1
 - Dartroom Matrix: corrected the German wording of the start animation.
 

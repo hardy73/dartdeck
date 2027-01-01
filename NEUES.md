@@ -1,5 +1,9 @@
 # Neues in DartDeck
 
+## 4.23.2
+- Updates: Bricht das Update der Dartroom Matrix ab, merkt DartDeck das sofort und versucht es einmal neu. Klappt es wieder nicht, steht dort der Grund.
+- Die Seite „Updates“ merkt von selbst, wenn sich DartBridge oder die Matrix geändert hat. Mit „Erneut suchen“ kannst du jederzeit neu nachsehen.
+
 ## 4.23.1
 - Dartroom Matrix: Beim Öffnen einer App steht dort jetzt „Starte“ statt „Startet“ über dem Namen.
 

@@ -1114,6 +1114,9 @@
   "Ohne Autodarts spielen": "Play without Autodarts",
   "Zum Spielen ohne Autodarts braucht DartBridge Version {new}, installiert ist {have}. Du findest sie unter „Einstellungen → Updates und Hilfe“, solange sie neu ist mit „Beta-Versionen“.": "To play without Autodarts, DartBridge needs version {new}, installed is {have}. You find it under “Settings → Updates and help”, and while it is new only with “Beta versions”.",
   "Zum Spielen ohne Autodarts braucht die Matrix eine neuere Firmware. Du findest sie unter „Einstellungen → Updates und Hilfe“.": "To play without Autodarts, the matrix needs newer firmware. You find it under “Settings → Updates and help”.",
-  "starte": "starting"
+  "starte": "starting",
+  "Erneut suchen": "Search again",
+  "Das Update der Matrix wurde unterbrochen, zweiter Versuch": "The matrix update was interrupted, second attempt",
+  "Das Update wurde unterbrochen, auf der Matrix läuft weiter Version {have}. Steht sie weit vom Router weg, kann schwaches WLAN der Grund sein. Versuche es noch einmal.": "The update was interrupted, the matrix is still running version {have}. If it is far from the router, weak Wi-Fi may be the cause. Please try again."
  }
 }

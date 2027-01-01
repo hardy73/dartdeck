@@ -48,6 +48,7 @@ class Einstellungen(ui.View):
     slim_set = Signal(str)                 # "" oder Fehlertext
     parts_step = Signal(str)               # Zwischenstand beim Aktualisieren von DartBridge und Matrix
     parts_done = Signal(str)               # "" oder Fehlertext
+    parts_now = Signal(object)             # teile.versions: gerade installierte Versionen
 
     def __init__(self, win):
         super().__init__(win, tr("Einstellungen"))
@@ -441,7 +442,15 @@ class Einstellungen(ui.View):
         lay.addWidget(row)
         self.b_update = ui.button(tr("Nach Updates suchen"), self.update_now)
         lay.addWidget(self.b_update)
-        self.update_asked = False
+        self.b_again = ui.button(tr("Erneut suchen"), self.search_again)      # solange der Knopf darueber installiert
+        lay.addWidget(self.b_again)
+        self.update_asked = self.comparing = False
+        self.compared = None               # teile.versions, fuer die zuletzt neu gesucht wurde
+        self.updates_page = lay.parentWidget()
+        self.parts_now.connect(self.on_parts_now)
+        self.compare = QTimer(self, interval=15_000)
+        self.compare.timeout.connect(self.compare_parts)
+        self.compare.start()
         self.show_update()
 
     def _older(self, lay):
@@ -487,6 +496,7 @@ class Einstellungen(ui.View):
         self.stack.setCurrentIndex(index)
         self.section_group.button(index).setChecked(True)
         self.pick.setCurrentIndex(index)
+        QTimer.singleShot(0, self, self.compare_parts)
 
     def refresh(self):
         for group, values, read in self.switches:
@@ -511,6 +521,7 @@ class Einstellungen(ui.View):
         return self.cfg.tile_size if self.cfg.tile_size in SIZES else 100
 
     def shown(self):
+        self.compare_parts()
         self.refresh()
         self.show_older()
         self.read_system()
@@ -551,6 +562,37 @@ class Einstellungen(ui.View):
         self.update_hint.setVisible(bool(hint))
         self.b_update.setText(tr("Alles aktualisieren") if offer or news else tr("Nach Updates suchen"))
         self.b_update.setEnabled(core.INSTALLED and not self.busy and not self.update_asked)
+        self.b_again.setText(tr("Erneut suchen"))
+        self.b_again.setVisible(bool(offer or news))
+        self.b_again.setEnabled(not self.update_asked)
+
+    def search_again(self):
+        self.update_asked = True
+        for b in (self.b_update, self.b_again):
+            b.setEnabled(False)
+        self.b_again.setText(tr("Wird gesucht …"))
+        self.win.seek_update()
+
+    def compare_parts(self):
+        """Matrix und DartBridge koennen sich auch ausserhalb dieser Seite aendern: Ist sie offen, von selbst nachziehen."""
+        if self.comparing or self.parts_busy or self.win.seeking or not self.updates_page.isVisible():
+            return
+        self.comparing = True
+
+        def run():
+            now = teile.versions(self.cfg)
+            try:
+                self.parts_now.emit(now)
+            except RuntimeError:           # Fenster inzwischen geschlossen
+                pass
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_parts_now(self, now):
+        self.comparing = False
+        shown = {p.key: p.have for p in self.win.parts}
+        if now != self.compared and any(shown.get(key) != have for key, have in now.items()) and not self.parts_busy:
+            self.compared = now            # je Aenderung einmal, auch wenn die Suche nichts daran aendert
+            self.win.seek_update()
 
     def show_older(self):
         version = updates.previous()
@@ -599,6 +641,7 @@ class Einstellungen(ui.View):
         self.update_asked = True
         self.b_update.setEnabled(False)
         self.b_update.setText(tr("Wird gesucht …"))
+        self.b_again.hide()
         threading.Thread(target=lambda: teile.set_bridge_channel(self.cfg, on), daemon=True).start()
         self.win.seek_update()
 
@@ -621,6 +664,7 @@ class Einstellungen(ui.View):
             return self.win.leave_for("update")
         self.parts_busy = True
         self.b_update.setEnabled(False)
+        self.b_again.setEnabled(False)
         self.b_back.setEnabled(False)
 
         def run():
