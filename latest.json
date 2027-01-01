@@ -1,11 +1,11 @@
 {
-  "version": "0.8.3",
+  "version": "0.8.4",
   "date": "2027-01-01",
-  "notes": "Neue Seite „Panels“ in der App: eine eindeutige Stelle für Anzahl und Anordnung der Panels, mit Bild der Kette und Speichern auf der Matrix.",
+  "notes": "Online-Update repariert: Der Download läuft jetzt im Hauptprogramm statt in einer eigenen Aufgabe, die der verschlüsselten Verbindung den Speicher wegnahm. Dazu die neue Seite „Panels“.",
   "firmware": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix.bin",
-    "size": 5339296,
-    "sha256": "44ac56fc63da0d9576cb9564e71a16911420f58e8bfcb763bbce1bd2cdcc79c9"
+    "size": 5340192,
+    "sha256": "0b10972abe0e562438ea267cfd7c857d4fb7c037791462b55223ba2be143725d"
   },
   "data": {
     "url": "https://raw.githubusercontent.com/hardy73/dartdeck/matrix-updates/dartroom-matrix-daten.bin",
