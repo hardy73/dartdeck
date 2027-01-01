@@ -24,6 +24,7 @@ def build_window(cfg):
     from .browser import Browser, chosen, find
     from .dartbridge_seite import DartBridge, Guide
     from .lautsprecher import Lautsprecher
+    from .matrix_bruecke import Bruecke
     from .matrix_pflege import Pflege
     from .matrix_seite import Matrix
     from .dartboard_seite import Dartboard
@@ -137,9 +138,10 @@ def build_window(cfg):
             p.mode_changed.connect(self.on_mode)
             self.android_stopped.connect(self.on_android_stopped)
             self.synced.connect(self.sync)
-            self.pflege, self.speaker = Pflege(self, cfg), Lautsprecher(self, cfg)
+            self.pflege, self.speaker, self.bruecke = Pflege(self, cfg), Lautsprecher(self, cfg), Bruecke(self, cfg)
             self.pflege.changed.connect(self.views["einstellungen"].matrix.refresh)
             self.pflege.changed.connect(self.views["matrix"].show_extension)
+            self.bruecke.changed.connect(self.views["einstellungen"].matrix.refresh)
             self.offered.connect(self.on_offered)
             self.checked.connect(self.on_checked)
             self.painted.connect(self.on_painted)
@@ -266,6 +268,7 @@ def build_window(cfg):
             if host or not on:
                 self.views["matrix"].moved()
             self.pflege.look() if on else self.pflege.drop()
+            self.bruecke.look()
             self.show_lock()
 
         def set_pub(self, on):
@@ -587,6 +590,7 @@ def build_window(cfg):
             if cfg.darts_hub and not cfg.autodarts_off:
                 QTimer.singleShot(8000, self, self.start_hub)      # nach Autodarts
             QTimer.singleShot(5000, self, self.pflege.look)
+            QTimer.singleShot(9000, self, self.bruecke.look)       # DartBridge startet gleichzeitig mit dem Rechner
             if self.guarded:
                 return
             saved = schritte.load()

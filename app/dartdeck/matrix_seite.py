@@ -37,9 +37,9 @@ BRIDGE = """(() => {
   const now = () => performance.now(), $ = s => [...document.querySelectorAll(s)];
   let wish = false, sending = 0, last = -1e9, wrote = -1e9, touched = -1e9;
   window.dartdeck = { installExtension() { wish = true; },
-    look() { const w = wish; wish = false;
+    look() { const w = wish; wish = false; const game = !!document.querySelector("section[data-v=spiel]");
       const text = document.activeElement && document.activeElement.matches("input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea");
-      return JSON.stringify({ wish: w, deep: location.pathname !== "/", busy: sending > 0 || now() - last < 25000, wrote: now() - wrote,
+      return JSON.stringify({ wish: w, play: game && location.hash !== "#spiel", deep: location.pathname !== "/", busy: sending > 0 || now() - last < 25000, wrote: now() - wrote,
         editing: !!text || now() - touched < 60000 || $("#editor, #defForm").some(e => e.offsetParent) || $("#pnSave").some(e => !e.hidden) || $("input[type=file]").some(e => e.files.length)
           || $("textarea").some(e => !e.readOnly && e.value !== e.defaultValue) }); } };
   for (const kind of ["pointerdown", "keydown", "input"])
@@ -77,7 +77,10 @@ class Matrix(Site):
         self.b_new.setFocusPolicy(Qt.TabFocus)
         self.b_new.setToolTip(tr("Die Matrix hat sich geändert, diese Seite ist nicht mehr aktuell."))
         self.b_new.hide()
-        self.add_top(self.b_new, self.b_back)
+        self.b_play = ui.button(tr("Ohne Autodarts spielen"), self.play)
+        self.b_play.setFocusPolicy(Qt.TabFocus)
+        self.b_play.hide()
+        self.add_top(self.b_new, self.b_back, self.b_play)
         self.count, self.base, self.old, self.said = 0, None, False, {}
         self.comparing = False
         self.compared.connect(self.on_compared)
@@ -100,6 +103,11 @@ class Matrix(Site):
 
     def home(self):
         return QUrl(f"http://{self.cfg.matrix or matrix.USUAL}/")
+
+    def play(self):
+        """Zur Seite „Spiel“ der Matrix, es gibt sie ab Firmware 0.9.3."""
+        if self.web and self.live and not self.failed:
+            self.web.page().runJavaScript("location.hash = '#spiel'")
 
     def back(self):
         self.web.setUrl(self.home())
@@ -179,6 +187,7 @@ class Matrix(Site):
         self.working = bool(said.get("busy"))
         self.freshen()
         self.b_back.setVisible(bool(said.get("deep")))
+        self.b_play.setVisible(bool(said.get("play")))
         if said.get("wish"):               # „In DartDeck installieren“; geschieht sonst von selbst
             self.win.pflege.look()
 

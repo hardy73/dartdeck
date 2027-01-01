@@ -83,6 +83,7 @@ class Config:
     speaker: str = ""                # der zuletzt verbundene (Pfad bei BlueZ)
     matrix_on: bool = False          # Dartroom Matrix hat eine eigene Seite, siehe matrix_seite.py
     matrix: str = ""                 # ihre Adresse im Netz, "" = noch nie gefunden
+    matrix_linked: str = ""          # an diese Adresse schickt DartBridge die Wuerfe, siehe matrix_bruecke.py
     autodarts_off: bool = False      # Autodarts ist abgeschaltet und nirgends zu sehen, siehe autodarts_karte.py
     autodarts_ext: list = field(default_factory=list)      # Browser-Erweiterungen, die beim Loeschen eingeschaltet waren
     darts_hub: bool = False          # darts-hub mit DartDeck starten, siehe darts_hub.py

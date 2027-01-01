@@ -1103,6 +1103,16 @@
   "Die Matrix meldet: {error}": "The matrix reports: {error}",
   "Jetzt installieren: {names}?": "Install now: {names}?",
   "{name} {version} ist da.\n{news}": "{name} {version} is available.\n{news}",
-  "{name}: {error}": "{name}: {error}"
+  "{name}: {error}": "{name}: {error}",
+  "Bereit zum Spielen ohne Autodarts.": "Ready to play without Autodarts.",
+  "DartBridge erreicht die Matrix gerade nicht.": "DartBridge cannot reach the matrix right now.",
+  "DartBridge läuft nicht. Ohne sie zeigt die Matrix nur Spiele auf Autodarts.": "DartBridge is not running. Without it, the matrix only shows games on Autodarts.",
+  "Das Zählen ohne Autodarts ist auf der Matrix ausgeschaltet.": "Scoring without Autodarts is switched off on the matrix.",
+  "Der Ausgang „Dartroom Matrix“ ist in DartBridge ausgeschaltet. Die Matrix zeigt nur Spiele auf Autodarts.": "The “Dartroom Matrix” output is switched off in DartBridge. The matrix only shows games on Autodarts.",
+  "Gerade zählt Autodarts.": "Autodarts is scoring right now.",
+  "Gerade zählt die Matrix selbst.": "The matrix is scoring right now.",
+  "Ohne Autodarts spielen": "Play without Autodarts",
+  "Zum Spielen ohne Autodarts braucht DartBridge Version {new}, installiert ist {have}. Du findest sie unter „Einstellungen → Updates und Hilfe“, solange sie neu ist mit „Beta-Versionen“.": "To play without Autodarts, DartBridge needs version {new}, installed is {have}. You find it under “Settings → Updates and help”, and while it is new only with “Beta versions”.",
+  "Zum Spielen ohne Autodarts braucht die Matrix eine neuere Firmware. Du findest sie unter „Einstellungen → Updates und Hilfe“.": "To play without Autodarts, the matrix needs newer firmware. You find it under “Settings → Updates and help”."
  }
 }

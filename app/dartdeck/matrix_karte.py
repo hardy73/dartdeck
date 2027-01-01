@@ -48,6 +48,8 @@ class Karte(QWidget):
         lay.addWidget(self.state)
         self.ext = ui.label("", "muted", wrap=True)
         lay.addWidget(self.ext)
+        self.bridge = ui.label("", "muted", wrap=True)
+        lay.addWidget(self.bridge)
         self.found.connect(self.on_found)
         self.refresh()
 
@@ -63,6 +65,9 @@ class Karte(QWidget):
         keeper = getattr(self.win, "pflege", None)     # entsteht erst nach den Ansichten
         self.ext.setText(keeper.text if keeper else "")
         self.ext.setVisible(on and bool(self.ext.text()))
+        link = getattr(self.win, "bruecke", None)
+        self.bridge.setText(link.text if link else "")
+        self.bridge.setVisible(on and bool(self.bridge.text()))
 
     def tell(self, text):
         self.state.setText(text)
